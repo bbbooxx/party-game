@@ -138,6 +138,35 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
     expect(xiaoColored!.style.color).toBe(probe0.style.color)
     expect(jiColored!.style.color).toBe(probe1.style.color)
   })
+
+  it('renders 龍、鳥、烏、馬 dedicated SVG radicals with currentColor and accessible labels without leaking raw PUA codepoints', () => {
+    const decomposed = decomposeWord('龍鳥烏馬', { depth: 'standard' })
+    const layout = layoutParts(decomposed.parts)
+
+    render(<PuzzleCanvas layout={layout} colorByChar={true} />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const parts = within(canvas).getAllByTestId('puzzle-part')
+
+    for (const rawPua of ['\uE003', '\uE004', '\uE005', '\uE006']) {
+      expect(canvas.textContent).not.toContain(rawPua)
+    }
+
+    const expectedLabels = [
+      '龍字右半部件',
+      '鳥字上半部件',
+      '烏字上半部件',
+      '馬字上半部件',
+    ]
+    for (const label of expectedLabels) {
+      const partEl = parts.find((el) => el.textContent === label)
+      expect(partEl, `expected ${label} on canvas`).toBeDefined()
+      const svg = partEl!.querySelector('svg')
+      expect(svg, `expected SVG for ${label}`).not.toBeNull()
+      expect(svg?.getAttribute('stroke')).toBe('currentColor')
+      expect(svg?.querySelectorAll('path').length).toBeGreaterThanOrEqual(6)
+    }
+  })
 })
 
 describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {

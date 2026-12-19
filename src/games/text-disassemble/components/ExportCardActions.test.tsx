@@ -240,6 +240,7 @@ describe('ExportCardActions', () => {
     })
 
     render(<TextDisassembleApp />)
+    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好明')
