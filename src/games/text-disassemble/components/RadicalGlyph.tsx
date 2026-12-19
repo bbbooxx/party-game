@@ -15,6 +15,8 @@ export function RadicalGlyph({ text }: RadicalGlyphProps) {
     return <>{text}</>
   }
 
+  const accessibleLabel = spec.ariaLabel ?? text
+
   return (
     <>
       <svg
@@ -33,7 +35,7 @@ export function RadicalGlyph({ text }: RadicalGlyphProps) {
           <path key={idx} d={d} />
         ))}
       </svg>
-      <span className="sr-only">{text}</span>
+      <span className="sr-only">{accessibleLabel}</span>
     </>
   )
 }

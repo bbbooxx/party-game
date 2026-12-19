@@ -1,6 +1,7 @@
 import { ATOMIC_COMPONENT_WHITELIST } from './data/atomicWhitelist'
 import { isIansuiSupportedCodePoint } from './data/iansuiCodepoints'
 import rawIdsMap from './data/idsMap.json'
+import { IDS_OVERRIDES } from './data/idsOverrides'
 import { hasRadicalSvg } from './data/radicalSvgs'
 import type {
   CharTree,
@@ -14,7 +15,10 @@ export { ATOMIC_COMPONENT_WHITELIST }
 
 export const MAX_PUZZLE_CHARS = 6
 
-const DEFAULT_IDS_MAP: Readonly<Record<string, string>> = rawIdsMap
+const DEFAULT_IDS_MAP: Readonly<Record<string, string>> = {
+  ...rawIdsMap,
+  ...IDS_OVERRIDES,
+}
 
 const CJK_UNIFIED_REGEX = /\p{Script=Han}/u
 

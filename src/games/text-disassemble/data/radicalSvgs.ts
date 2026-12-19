@@ -10,18 +10,27 @@ export interface RadicalSvgSpec {
   readonly viewBox: '0 0 100 100'
   readonly strokeWidth: number
   readonly paths: readonly string[]
+  readonly ariaLabel?: string
 }
+
+/**
+ * Dedicated Unicode PUA codepoint representing the faithful top-left component
+ * of 「祭」(𠂊 enclosing two inner dots, distinct from 夕 which only has one dot).
+ */
+export const JI_TOP_LEFT_RADICAL = '\uE001'
 
 const DEFAULT_STROKE_WIDTH = 7.5
 
 function makeSpec(
   paths: readonly string[],
   strokeWidth: number = DEFAULT_STROKE_WIDTH,
+  ariaLabel?: string,
 ): RadicalSvgSpec {
   return {
     viewBox: '0 0 100 100',
     strokeWidth,
     paths,
+    ...(ariaLabel ? { ariaLabel } : {}),
   }
 }
 
@@ -259,6 +268,25 @@ const XIAO_TOP = makeSpec([
   'M74 34 Q68 48 62 60',
 ])
 
+// ⺌ (U+2E8C, 小字頭三點，如 曾、尚、常): center vertical stroke + left dot + right flick
+const XIAO_STANDARD_TOP = makeSpec([
+  'M50 22 L50 66',
+  'M26 36 Q32 46 36 56',
+  'M76 34 Q69 46 62 56',
+])
+
+// 祭字頭左上角 (𠂊 內含兩點，忠實保留兩點筆畫不失真)
+const JI_TOP_LEFT = makeSpec(
+  [
+    'M44 16 Q32 40 16 60',
+    'M38 28 Q56 26 74 24 Q60 54 24 84',
+    'M36 42 Q43 46 49 51',
+    'M30 56 Q37 60 43 65',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '祭字頭左上部件',
+)
+
 const ZUO_HAND = makeSpec([
   'M18 36 Q50 33 84 32',
   'M50 14 Q42 54 18 84',
@@ -369,6 +397,8 @@ export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   '彡': SHAN,
   '彐': JI_SNOUT,
   '⺍': XIAO_TOP,
+  '⺌': XIAO_STANDARD_TOP,
+  [JI_TOP_LEFT_RADICAL]: JI_TOP_LEFT,
   '𠂇': ZUO_HAND,
   '𠂉': REN_TOP,
   '龴': YONG_TOP,
