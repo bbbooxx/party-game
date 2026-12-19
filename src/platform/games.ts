@@ -1,6 +1,7 @@
 export const TEXT_DISASSEMBLE_GAME_ID = 'text-disassemble'
 export const BOPOMOFO_PARTY_GAME_ID = 'bopomofo-party'
 export const FLASH_MATH_GAME_ID = 'flash-math'
+export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble'
 
 export interface PartyGameEntry {
   id: string
@@ -26,6 +27,11 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   {
     id: FLASH_MATH_GAME_ID,
     name: '算什麼東西',
+    status: 'active',
+  },
+  {
+    id: ENGLISH_SCRAMBLE_GAME_ID,
+    name: '瞎拼英文',
     status: 'active',
   },
 ]
