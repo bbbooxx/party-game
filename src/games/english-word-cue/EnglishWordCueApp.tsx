@@ -149,6 +149,7 @@ export function EnglishWordCueApp({
 
   const handleRerollTopic = () => {
     if (mode !== 'topic') return
+    setSelectedTopic(RANDOM_TOPIC_OPTION)
     const nextRound = drawWordCueRound({
       mode: 'topic',
       allowDuplicate,
@@ -371,22 +372,24 @@ export function EnglishWordCueApp({
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <label
-            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={allowDuplicate}
-              onChange={(e) => setAllowDuplicate(e.target.checked)}
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={allowDuplicate} />
-            <span>允許重複字母</span>
-          </label>
+          {mode === 'bookend' && (
+            <label
+              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={allowDuplicate}
+                onChange={(e) => setAllowDuplicate(e.target.checked)}
+                className="peer sr-only"
+              />
+              <SwitchTrack checked={allowDuplicate} />
+              <span>允許重複字母</span>
+            </label>
+          )}
 
           <label
             className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"

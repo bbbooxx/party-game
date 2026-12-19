@@ -210,6 +210,16 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       expect(msg.state).not.toHaveProperty('answerLayout')
       expect(msg.state).not.toHaveProperty('hintText')
       expect(msg.state).not.toHaveProperty('firstLetters')
+
+      const layout = msg.state?.layout as {
+        items?: Array<Record<string, unknown>>
+      }
+      expect(layout?.items).toHaveLength(6)
+      layout?.items?.forEach((item, idx) => {
+        expect(item).not.toHaveProperty('targetIndex')
+        expect(item).not.toHaveProperty('wordIndex')
+        expect(item.id).toBe(`tile-${idx}`)
+      })
     }
 
     // Enabling hints syncs only the enabled hint fields
@@ -220,7 +230,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
     fireEvent.click(host.getByRole('checkbox', { name: '顯示中文提示' }))
     expect(projector.getByTestId('hint-text')).toHaveTextContent('黃色水果')
 
-    // Reveal syncs answer and answerLayout to projector
+    // Reveal syncs answer and answerLayout to projector with matching opaque ids
     fireEvent.click(host.getByRole('button', { name: /公布解答/ }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
@@ -228,6 +238,25 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
     expect(
       projector.getByTestId('scramble-revealed-answer'),
     ).toHaveTextContent('BANANA')
+
+    const revealedMessages = MockBroadcastChannel.postedMessages
+      .filter((m) => m.channel === 'es-live-sync')
+      .map((m) => m.data as { type?: string; state?: Record<string, unknown> })
+      .filter((d) => d.type === 'SYNC_STATE' && d.state?.phase === 'revealed')
+    const latestRevealed = revealedMessages[revealedMessages.length - 1]
+    const revLayout = latestRevealed?.state?.layout as {
+      items: Array<Record<string, unknown>>
+    }
+    const revAnswerLayout = latestRevealed?.state?.answerLayout as {
+      items: Array<Record<string, unknown>>
+    }
+    const scrambledIds = new Set(revLayout.items.map((item) => item.id))
+    const answerIds = new Set(revAnswerLayout.items.map((item) => item.id))
+    expect(answerIds).toEqual(scrambledIds)
+    for (const item of [...revLayout.items, ...revAnswerLayout.items]) {
+      expect(item).not.toHaveProperty('targetIndex')
+      expect(item).not.toHaveProperty('wordIndex')
+    }
 
     // Restore scrambled syncs back
     fireEvent.click(host.getByRole('button', { name: /復原打亂/ }))

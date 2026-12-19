@@ -2,7 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnglishWordCueApp } from './EnglishWordCueApp'
-import { DEFAULT_TOPICS } from './englishWordCueEngine'
+import {
+  DEFAULT_TOPICS,
+  RANDOM_TOPIC_OPTION,
+} from './englishWordCueEngine'
 
 describe('EnglishWordCueApp', () => {
   beforeEach(() => {
@@ -85,11 +88,38 @@ describe('EnglishWordCueApp', () => {
     expect(topicEl()).toBe(targetTopic)
     expect(letterEl()).not.toBe(beforeLetter)
 
-    // Reroll topic keeps letter unchanged
+    // Reroll topic keeps letter unchanged and resets selectedTopic back to 隨機
     const keptLetter = letterEl()
     await user.click(screen.getByRole('button', { name: /換主題/ }))
     expect(letterEl()).toBe(keptLetter)
     expect(topicEl()).not.toBe(targetTopic)
+    expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
+      RANDOM_TOPIC_OPTION,
+    )
+
+    // Next round after 換主題 should not stay locked to the previous fixed topic
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
+      RANDOM_TOPIC_OPTION,
+    )
+    expect(topicEl()).not.toBe(targetTopic)
+  })
+
+  it('shows 允許重複字母 toggle only in bookend mode and hides it in topic mode', async () => {
+    const user = userEvent.setup()
+    render(<EnglishWordCueApp channelName="word-cue-app-test-duplicate" />)
+
+    expect(
+      screen.getByRole('checkbox', { name: '允許重複字母' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '主題＋單字母' }))
+    expect(
+      screen.queryByRole('checkbox', { name: '允許重複字母' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: '含全部 26 個字母' }),
+    ).toBeInTheDocument()
   })
 
   it('shows popupBlocked alert when window.open returns null and focuses popup when allowed', async () => {

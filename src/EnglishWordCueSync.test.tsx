@@ -159,7 +159,7 @@ describe('English Word Cue game switching and dual-window sync', () => {
     ).toBeInTheDocument()
   })
 
-  it('syncs 下一題, 換開頭, 換結尾, case switch, and mode switches to the projector in real time', async () => {
+  it('syncs 下一題, 換開頭, 換結尾, and mode switches to the projector in real time', async () => {
     const user = userEvent.setup()
 
     window.history.replaceState({}, '', '/?game=english-word-cue')

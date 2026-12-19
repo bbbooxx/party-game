@@ -44,6 +44,8 @@ import type {
   EnglishScrambleProjectorState,
   LayoutMode,
   MotionPreference,
+  ProjectedPlacedLetter,
+  ProjectedScrambleLayout,
   ScrambleLayout,
   ScramblePhase,
   ScramblePreset,
@@ -77,6 +79,22 @@ function resolveInitialViewMode(): AppViewMode {
   return params.get('mode') === 'host' ? 'host' : 'solo'
 }
 
+function toProjectedPlacedLetter(
+  item: ScrambleLayout['items'][number],
+  opaqueId: string,
+): ProjectedPlacedLetter {
+  return {
+    id: opaqueId,
+    displayChar: item.displayChar,
+    x: item.x,
+    y: item.y,
+    width: item.width,
+    height: item.height,
+    fontSize: item.fontSize,
+    rotation: item.rotation,
+  }
+}
+
 function toSafeProjectorState(
   record: ProjectedRecord,
 ): EnglishScrambleProjectorState {
@@ -84,11 +102,22 @@ function toSafeProjectorState(
     return { phase: 'standby' }
   }
 
+  const opaqueIdByOriginalId = new Map<string, string>()
+  const safeLayout: ProjectedScrambleLayout = {
+    canvasSize: record.layout.canvasSize,
+    scaleFactor: record.layout.scaleFactor,
+    items: record.layout.items.map((item, scrambledIndex) => {
+      const opaqueId = `tile-${scrambledIndex}`
+      opaqueIdByOriginalId.set(item.id, opaqueId)
+      return toProjectedPlacedLetter(item, opaqueId)
+    }),
+  }
+
   const base: EnglishScrambleProjectorState = {
     phase: record.phase,
     layoutMode: record.layoutMode,
     caseMode: record.caseMode,
-    layout: record.layout,
+    layout: safeLayout,
     showWordLengths: record.showWordLengths,
     showFirstLetter: record.showFirstLetter,
     showHintText: record.showHintText,
@@ -107,12 +136,22 @@ function toSafeProjectorState(
   }
   if (record.phase === 'revealed') {
     base.answer = applyCaseMode(record.answer, record.caseMode)
-    base.answerLayout = computeAnswerRowLayout(
+    const rawAnswerLayout = computeAnswerRowLayout(
       record.answer,
       record.caseMode,
       record.layout.canvasSize,
       record.puzzleKey,
     )
+    base.answerLayout = {
+      canvasSize: rawAnswerLayout.canvasSize,
+      scaleFactor: rawAnswerLayout.scaleFactor,
+      items: rawAnswerLayout.items.map((item, idx) =>
+        toProjectedPlacedLetter(
+          item,
+          opaqueIdByOriginalId.get(item.id) ?? `tile-${idx}`,
+        ),
+      ),
+    }
   }
 
   return base
@@ -163,7 +202,6 @@ export function EnglishScrambleApp({
     }
   })
 
-  const [showWordLengths, setShowWordLengths] = useState(true)
   const [showFirstLetter, setShowFirstLetter] = useState(false)
   const [showHintText, setShowHintText] = useState(false)
   const [phase, setPhase] = useState<ScramblePhase>('scrambled')
@@ -246,7 +284,7 @@ export function EnglishScrambleApp({
     caseMode,
     layout,
     wordLengths: puzzle.wordLengths,
-    showWordLengths,
+    showWordLengths: true,
     showFirstLetter,
     showHintText,
     hintText: activeHintText,
@@ -279,7 +317,7 @@ export function EnglishScrambleApp({
       caseMode,
       layout,
       wordLengths: puzzle.wordLengths,
-      showWordLengths,
+      showWordLengths: true,
       showFirstLetter,
       showHintText,
       hintText: activeHintText,
@@ -304,7 +342,6 @@ export function EnglishScrambleApp({
     revealRunId,
     showFirstLetter,
     showHintText,
-    showWordLengths,
   ])
 
   const handleSetStandby = useCallback(() => {
@@ -398,14 +435,11 @@ export function EnglishScrambleApp({
   )
 
   const handleToggleHint = useCallback(
-    (key: 'showWordLengths' | 'showFirstLetter' | 'showHintText') => {
-      const nextWord =
-        key === 'showWordLengths' ? !showWordLengths : showWordLengths
+    (key: 'showFirstLetter' | 'showHintText') => {
       const nextFirst =
         key === 'showFirstLetter' ? !showFirstLetter : showFirstLetter
       const nextText = key === 'showHintText' ? !showHintText : showHintText
 
-      if (key === 'showWordLengths') setShowWordLengths(nextWord)
       if (key === 'showFirstLetter') setShowFirstLetter(nextFirst)
       if (key === 'showHintText') setShowHintText(nextText)
 
@@ -413,29 +447,26 @@ export function EnglishScrambleApp({
       if (current.mode === 'playing' && isDraftSyncedRef.current) {
         broadcastProjected({
           ...current,
-          showWordLengths: nextWord,
           showFirstLetter: nextFirst,
           showHintText: nextText,
         })
       }
     },
-    [broadcastProjected, showFirstLetter, showHintText, showWordLengths],
+    [broadcastProjected, showFirstLetter, showHintText],
   )
 
   const handleToggleRevealAnimation = useCallback(() => {
-    setEnableRevealAnimation((prev) => {
-      const nextEnabled = !prev
-      const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
-      const current = projectedRef.current
-      if (current.mode === 'playing' && isDraftSyncedRef.current) {
-        broadcastProjected({
-          ...current,
-          motionPreference: nextPref,
-        })
-      }
-      return nextEnabled
-    })
-  }, [broadcastProjected])
+    const nextEnabled = !enableRevealAnimation
+    setEnableRevealAnimation(nextEnabled)
+    const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
+    const current = projectedRef.current
+    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+      broadcastProjected({
+        ...current,
+        motionPreference: nextPref,
+      })
+    }
+  }, [broadcastProjected, enableRevealAnimation])
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
