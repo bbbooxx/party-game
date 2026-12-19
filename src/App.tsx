@@ -5,6 +5,9 @@ import type { BopomofoProjectorState } from './games/bopomofo-party/types'
 import { EnglishScrambleApp } from './games/english-scramble/EnglishScrambleApp'
 import { EnglishScrambleProjector } from './games/english-scramble/EnglishScrambleProjector'
 import type { EnglishScrambleProjectorState } from './games/english-scramble/types'
+import { EnglishWordCueApp } from './games/english-word-cue/EnglishWordCueApp'
+import { EnglishWordCueProjector } from './games/english-word-cue/EnglishWordCueProjector'
+import type { WordCueProjectorState } from './games/english-word-cue/types'
 import { FlashMathApp } from './games/flash-math/FlashMathApp'
 import { FlashMathProjector } from './games/flash-math/FlashMathProjector'
 import type { FlashMathProjectorState } from './games/flash-math/types'
@@ -13,6 +16,7 @@ import { TextDisassembleProjector } from './games/text-disassemble/TextDisassemb
 import {
   BOPOMOFO_PARTY_GAME_ID,
   ENGLISH_SCRAMBLE_GAME_ID,
+  ENGLISH_WORD_CUE_GAME_ID,
   FLASH_MATH_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
@@ -56,6 +60,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     useState<FlashMathProjectorState | null>(null)
   const [lastEnglishScrambleState, setLastEnglishScrambleState] =
     useState<EnglishScrambleProjectorState | null>(null)
+  const [lastEnglishWordCueState, setLastEnglishWordCueState] =
+    useState<WordCueProjectorState | null>(null)
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
@@ -71,6 +77,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
           setLastEnglishScrambleState(
             message.state as EnglishScrambleProjectorState,
           )
+        } else if (message.gameId === ENGLISH_WORD_CUE_GAME_ID) {
+          setLastEnglishWordCueState(message.state as WordCueProjectorState)
         }
         setProjectedGameId(message.gameId)
       }
@@ -104,6 +112,15 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
       <EnglishScrambleProjector
         channelName={channelName}
         initialState={lastEnglishScrambleState}
+      />
+    )
+  }
+
+  if (projectedGameId === ENGLISH_WORD_CUE_GAME_ID) {
+    return (
+      <EnglishWordCueProjector
+        channelName={channelName}
+        initialState={lastEnglishWordCueState}
       />
     )
   }
@@ -206,6 +223,9 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
       )}
       {activeGameId === ENGLISH_SCRAMBLE_GAME_ID && (
         <EnglishScrambleApp channelName={channelName} />
+      )}
+      {activeGameId === ENGLISH_WORD_CUE_GAME_ID && (
+        <EnglishWordCueApp channelName={channelName} />
       )}
     </div>
   )
