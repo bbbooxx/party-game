@@ -4,10 +4,10 @@
 
 **Blocked by:** 03: 高頻偏旁 SVG 向量庫與缺字自動退回保護, 06: 主持人／觀眾雙視窗同步與純淨投影模式, 07: 1:1 高解析度 PNG 題目卡匯出
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 專案內隨附芫荽體本地 WOFF2 字型備援與 `OFL.txt`（SIL OFL 1.1）授權文件，斷網時字型不退化為系統預設字體
-- [ ] 配置 `vite-plugin-pwa` 預快取（Precache）所有靜態資源、IDS 資料集、SVG 庫與字型檔
-- [ ] 支援正確的靜態託管路徑配置（相容 Vercel 與 GitHub Pages）
-- [ ] `npm run build` 與全部自動化測試（Vitest）全數通過無警告錯誤
-- [ ] 透過預覽伺服器驗證：離線模式（Offline）下仍可開啟單機遊玩、彈出投影視窗同步操作與匯出 PNG 圖卡
+- [x] 專案內隨附芫荽體本地 WOFF2 字型備援與 `OFL.txt`（SIL OFL 1.1）授權文件，斷網時字型不退化為系統預設字體
+- [x] 配置 `vite-plugin-pwa` 預快取（Precache）所有靜態資源、IDS 資料集、SVG 庫與字型檔
+- [x] 支援正確的靜態託管路徑配置（相容 Vercel 與 GitHub Pages）
+- [x] `npm run build` 與全部自動化測試（Vitest）全數通過無警告錯誤
+- [x] 透過預覽伺服器驗證：離線模式（Offline）下仍可開啟單機遊玩、彈出投影視窗同步操作與匯出 PNG 圖卡
