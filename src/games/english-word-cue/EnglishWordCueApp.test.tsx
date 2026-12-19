@@ -13,8 +13,7 @@ describe('EnglishWordCueApp', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders bookend mode by default with 開頭/結尾 labels and supports case switching', async () => {
-    const user = userEvent.setup()
+  it('renders bookend mode by default with uppercase letters and 開頭/結尾 labels (no case toggle)', () => {
     render(<EnglishWordCueApp channelName="word-cue-app-test-1" />)
 
     const stage = screen.getByRole('region', { name: '英文聯想搶答舞台' })
@@ -29,19 +28,9 @@ describe('EnglishWordCueApp', () => {
     expect(initialLetters[0]).toMatch(/^[A-Z]$/)
     expect(initialLetters[1]).toMatch(/^[A-Z]$/)
 
-    // Switch to lowercase
-    await user.click(screen.getByRole('button', { name: '全小寫' }))
-    const lowerLetters = within(stage)
-      .getAllByTestId('word-cue-letter')
-      .map((el) => el.textContent ?? '')
-    expect(lowerLetters).toEqual(initialLetters.map((l) => l.toLowerCase()))
-
-    // Switch back to uppercase
-    await user.click(screen.getByRole('button', { name: '全大寫' }))
-    const upperLetters = within(stage)
-      .getAllByTestId('word-cue-letter')
-      .map((el) => el.textContent ?? '')
-    expect(upperLetters).toEqual(initialLetters)
+    expect(
+      screen.queryByRole('group', { name: '大小寫切換' }),
+    ).not.toBeInTheDocument()
   })
 
   it('rerolls only the targeted bookend side when clicking 換開頭 or 換結尾', async () => {

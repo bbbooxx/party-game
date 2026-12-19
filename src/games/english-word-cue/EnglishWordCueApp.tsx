@@ -26,7 +26,6 @@ import {
   rerollTopicLetter,
 } from './englishWordCueEngine'
 import type {
-  WordCueCase,
   WordCueMode,
   WordCueProjectorState,
   WordCueRound,
@@ -40,7 +39,6 @@ export function EnglishWordCueApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: EnglishWordCueAppProps) {
   const [mode, setMode] = useState<WordCueMode>('bookend')
-  const [letterCase, setLetterCase] = useState<WordCueCase>('upper')
   const [allowDuplicate, setAllowDuplicate] = useState(false)
   const [includeAllLetters, setIncludeAllLetters] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
@@ -55,29 +53,30 @@ export function EnglishWordCueApp({
   )
 
   const syncChannelRef = useRef<SyncChannel<WordCueProjectorState> | null>(null)
-  const stateRef = useRef<WordCueProjectorState>({ mode, letterCase, round })
+  const stateRef = useRef<WordCueProjectorState>({
+    mode,
+    letterCase: 'upper',
+    round,
+  })
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
-    stateRef.current = { mode, letterCase, round }
-  }, [mode, letterCase, round])
+    stateRef.current = { mode, letterCase: 'upper', round }
+  }, [mode, round])
 
-  const broadcastState = useCallback(
-    (nextRound: WordCueRound, nextCase: WordCueCase = stateRef.current.letterCase) => {
-      const payload: WordCueProjectorState = {
-        mode: nextRound.mode,
-        letterCase: nextCase,
-        round: nextRound,
-      }
-      stateRef.current = payload
-      syncChannelRef.current?.postMessage({
-        type: 'SYNC_STATE',
-        gameId: ENGLISH_WORD_CUE_GAME_ID,
-        state: payload,
-      })
-    },
-    [],
-  )
+  const broadcastState = useCallback((nextRound: WordCueRound) => {
+    const payload: WordCueProjectorState = {
+      mode: nextRound.mode,
+      letterCase: 'upper',
+      round: nextRound,
+    }
+    stateRef.current = payload
+    syncChannelRef.current?.postMessage({
+      type: 'SYNC_STATE',
+      gameId: ENGLISH_WORD_CUE_GAME_ID,
+      state: payload,
+    })
+  }, [])
 
   useEffect(() => {
     const channel = createSyncChannel<WordCueProjectorState>(channelName)
@@ -124,12 +123,6 @@ export function EnglishWordCueApp({
     })
     setRound(nextRound)
     broadcastState(nextRound)
-  }
-
-  const handleCaseChange = (nextCase: WordCueCase) => {
-    if (nextCase === letterCase) return
-    setLetterCase(nextCase)
-    broadcastState(round, nextCase)
   }
 
   const handleNextRound = () => {
@@ -263,47 +256,9 @@ export function EnglishWordCueApp({
             )
           })}
         </div>
-
-        <div
-          role="group"
-          aria-label="大小寫切換"
-          className="inline-flex rounded-xl border p-1 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          {(
-            [
-              { id: 'upper', label: '全大寫' },
-              { id: 'lower', label: '全小寫' },
-            ] as const
-          ).map((item) => {
-            const isActive = letterCase === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => handleCaseChange(item.id)}
-                className="cursor-pointer rounded-lg px-3.5 py-1.5 text-sm tracking-wider transition"
-                style={{
-                  backgroundColor: isActive
-                    ? PAPER_THEME.frameOuter
-                    : 'transparent',
-                  color: isActive
-                    ? PAPER_THEME.canvasBackground
-                    : PAPER_THEME.inkDefault,
-                }}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </div>
       </div>
 
-      <WordCueStage round={round} letterCase={letterCase} variant="host" />
+      <WordCueStage round={round} letterCase="upper" variant="host" />
 
       <div className="flex w-full max-w-[min(92vw,720px)] flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2.5">

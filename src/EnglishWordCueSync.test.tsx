@@ -197,11 +197,6 @@ describe('English Word Cue game switching and dual-window sync', () => {
     await user.click(host.getByRole('button', { name: /換結尾/ }))
     expect(getLetters(projector)).toEqual(getLetters(host))
 
-    // Switch case to lowercase
-    await user.click(host.getByRole('button', { name: '全小寫' }))
-    expect(getLetters(projector)).toEqual(getLetters(host))
-    expect(getLetters(projector)[0]).toMatch(/^[a-z]$/)
-
     // Switch to topic mode
     await user.click(host.getByRole('button', { name: /主題＋單字母/ }))
     const projStage = projector.getByRole('region', { name: '英文聯想搶答舞台' })
