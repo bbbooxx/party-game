@@ -1,4 +1,4 @@
-import { JI_TOP_LEFT_RADICAL } from './radicalSvgs'
+import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './radicalSvgs'
 
 /**
  * Curated Taiwan Traditional Chinese IDS overrides.
@@ -24,4 +24,7 @@ export const IDS_OVERRIDES: Readonly<Record<string, string>> = {
   卿: '⿲卩艮卩',
   婁: '⿱串女',
   其: '⿱甘八',
+  劉: `⿰⿱⿰${LIU_TOP_LEFT_RADICAL}刀金刂`,
+  留: `⿱⿰${LIU_TOP_LEFT_RADICAL}刀田`,
+  貿: `⿱⿰${LIU_TOP_LEFT_RADICAL}刀貝`,
 }

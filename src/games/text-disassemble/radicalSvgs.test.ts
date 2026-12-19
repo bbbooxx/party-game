@@ -3,6 +3,7 @@ import {
   getRadicalSvg,
   hasRadicalSvg,
   JI_TOP_LEFT_RADICAL,
+  LIU_TOP_LEFT_RADICAL,
   RADICAL_SVG_MAP,
   SUPPORTED_RADICAL_SVGS,
 } from './data/radicalSvgs'
@@ -47,10 +48,48 @@ describe('radicalSvgs library', () => {
     expect(jiTopLeft?.ariaLabel).toBe('祭字頭左上部件')
   })
 
+  it('provides SVG specs with accessible labels for the 12 high-frequency bottleneck radicals, U+FA5D 艹, and LIU_TOP_LEFT_RADICAL', () => {
+    const bottleneckRadicals = [
+      '⺆',
+      '𠂊',
+      '𧘇',
+      '㔾',
+      '⺊',
+      '㠯',
+      '龶',
+      '冘',
+      '𫝀',
+      '㐄',
+      '龰',
+    ]
+
+    for (const radical of bottleneckRadicals) {
+      expect(hasRadicalSvg(radical), `missing SVG for bottleneck radical ${radical}`).toBe(true)
+      const spec = getRadicalSvg(radical)
+      expect(spec).toBeDefined()
+      expect(spec?.viewBox).toBe('0 0 100 100')
+      expect(spec?.paths.length).toBeGreaterThan(0)
+      expect(spec?.ariaLabel?.trim().length).toBeGreaterThan(0)
+    }
+
+    // Compatibility ideograph 艹 (U+FA5D) shares the exact 艹 vector definition
+    expect(hasRadicalSvg('艹')).toBe(true)
+    expect(getRadicalSvg('艹')).toBe(getRadicalSvg('艹'))
+
+    // Dedicated Liu/Liu/Mao top-left 3-stroke radical
+    expect(Array.from(LIU_TOP_LEFT_RADICAL)).toHaveLength(1)
+    expect(hasRadicalSvg(LIU_TOP_LEFT_RADICAL)).toBe(true)
+    const liuTopLeft = getRadicalSvg(LIU_TOP_LEFT_RADICAL)
+    expect(liuTopLeft).toBeDefined()
+    expect(liuTopLeft?.viewBox).toBe('0 0 100 100')
+    expect(liuTopLeft?.paths).toHaveLength(3)
+    expect(liuTopLeft?.ariaLabel).toBe('留字頭左上部件')
+  })
+
   it('returns false / undefined for regular characters and unsupported glyphs', () => {
     expect(hasRadicalSvg('工')).toBe(false)
     expect(hasRadicalSvg('口')).toBe(false)
-    expect(hasRadicalSvg('𧘇')).toBe(false)
+    expect(hasRadicalSvg('⺄')).toBe(false)
     expect(getRadicalSvg('工')).toBeUndefined()
   })
 })

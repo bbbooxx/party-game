@@ -1,4 +1,4 @@
-import { JI_TOP_LEFT_RADICAL } from './radicalSvgs'
+import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './radicalSvgs'
 
 /**
  * Atomic Component Whitelist (~400 characters)
@@ -17,7 +17,7 @@ const KANGXI_RADICALS =
   '竹米糸缶网羊羽老而耒耳聿肉臣自至臼舌舛舟艮色艸虍虫血行衣襾' +
   '見角言谷豆豕豸貝赤走足身車辛辰辵邑酉釆里' +
   '金長門阜隶隹雨青非' +
-  '面革韋韭音頁風飛食首香' +
+  '面革韭音頁風飛食首香' +
   '馬骨高髟鬥鬯鬲鬼' +
   '魚鳥鹵鹿麥麻' +
   '黃黍黑黹' +
@@ -28,7 +28,8 @@ const KANGXI_RADICALS =
 const RADICAL_VARIANTS =
   '亻氵扌忄犭艹辶阝刂灬爫牜王礻衤钅釒訁飠糹彑攵母旡' +
   '罒覀耂丷⺌⺍⺆⺈⺊⺋⺐⺑⺒⺓⺔⺕⺖⺗⺘⺙⺛⺜⺝⺞⺟⺠⺡⺢⺣⺤⺥⺦⺧⺨⺩⺪⺫⺬⺭⺮⺯⺰' +
-  '⺶⺷⺸⺹⺺⺻⺼⺽⺾⺿⻀⻁⻂⻃⻄⻅⻆⻇⻈⻉⻊⻋⻌⻍⻎⻏⻐⻑⻒⻓⻔⻕⻖⻗⻘⻙'
+  '⺶⺷⺸⺹⺺⺻⺼⺽⺾⺿⻀⻁⻂⻃⻄⻅⻆⻇⻈⻉⻊⻋⻌⻍⻎⻏⻐⻑⻒⻓⻔⻕⻖⻗⻘⻙' +
+  '艹𠂊𧘇㔾㠯龶冘𫝀㐄龰'
 
 // 3. Common solo / atomic glyphs (獨體字與高頻原子部件，排除明顯可猜合體字)
 const VERIFIED_SOLO_ATOMS =
@@ -50,4 +51,5 @@ const VERIFIED_SOLO_ATOMS =
 export const ATOMIC_COMPONENT_WHITELIST: ReadonlySet<string> = new Set([
   ...Array.from(KANGXI_RADICALS + RADICAL_VARIANTS + VERIFIED_SOLO_ATOMS),
   JI_TOP_LEFT_RADICAL,
+  LIU_TOP_LEFT_RADICAL,
 ])

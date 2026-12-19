@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './data/radicalSvgs'
 import { TextDisassembleApp } from './TextDisassembleApp'
 
 function mockReducedMotion(matches: boolean) {
@@ -388,5 +389,61 @@ describe('TextDisassembleApp', () => {
     expect(getCanvasParts()).toEqual(['相', '心'])
 
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('renders dedicated SVG radicals via RadicalGlyph in 單字拆解微調 panel without leaking raw PUA codepoints (蔡 & 劉)', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '蔡劉')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    // Expand 「蔡」 one level so 祭 unfolds to JI_TOP_LEFT_RADICAL + 又 + 示
+    await user.click(screen.getByRole('button', { name: /再拆一層：蔡/ }))
+
+    const tweakPanel = screen.getByRole('region', { name: '單字拆解微調' })
+    expect(tweakPanel.textContent).not.toContain(JI_TOP_LEFT_RADICAL)
+    expect(tweakPanel.textContent).not.toContain(LIU_TOP_LEFT_RADICAL)
+    expect(within(tweakPanel).getByText('祭字頭左上部件')).toBeInTheDocument()
+    expect(within(tweakPanel).getByText('留字頭左上部件')).toBeInTheDocument()
+    expect(tweakPanel.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    expect(canvas.textContent).not.toContain(JI_TOP_LEFT_RADICAL)
+    expect(canvas.textContent).not.toContain(LIU_TOP_LEFT_RADICAL)
+    expect(within(canvas).getByText('祭字頭左上部件')).toBeInTheDocument()
+    expect(within(canvas).getByText('留字頭左上部件')).toBeInTheDocument()
+  })
+
+  it('expands only 韋 and keeps 王 intact when tweaking 瑋 in the UI', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '瑋')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const tweakPanel = screen.getByRole('region', { name: '單字拆解微調' })
+
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['王', '韋'])
+
+    const expandBtn = screen.getByRole('button', { name: /再拆一層：瑋/ })
+    await user.click(expandBtn)
+
+    // 韋 unfolds into 韋字頭 (𫝀), 口, 韋字底 (㐄); 王 stays intact and button disables
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['王', '韋字頭', '口', '韋字底'])
+    expect(expandBtn).toBeDisabled()
+    expect(within(tweakPanel).getByText('韋字頭')).toBeInTheDocument()
+    expect(within(tweakPanel).getByText('韋字底')).toBeInTheDocument()
   })
 })

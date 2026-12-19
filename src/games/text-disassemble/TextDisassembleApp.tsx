@@ -25,6 +25,7 @@ import { getCharColor, PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { ExportCardActions } from './components/ExportCardActions'
 import { PuzzleCanvas } from './components/PuzzleCanvas'
+import { RadicalGlyph } from './components/RadicalGlyph'
 import {
   createSettingsForDifficulty,
   DIFFICULTY_LABELS,
@@ -757,7 +758,6 @@ export function TextDisassembleApp({
               {charTrees.map((tree) => {
                 const expandable = canExpandCharTree(tree)
                 const collapsible = canCollapseCharTree(tree)
-                const partPreview = tree.parts.map((p) => p.text).join('・')
                 return (
                   <div
                     key={`${tree.charIndex}-${tree.char}`}
@@ -769,7 +769,7 @@ export function TextDisassembleApp({
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className="text-base font-medium"
+                        className="shrink-0 text-base font-medium"
                         style={{
                           color: settings.colorByChar
                             ? getCharColor(tree.charIndex)
@@ -778,12 +778,29 @@ export function TextDisassembleApp({
                       >
                         {tree.char}
                       </span>
-                      <span
-                        className="truncate text-xs"
+                      <div
+                        className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm leading-none"
                         style={{ color: PAPER_THEME.inkMuted }}
                       >
-                        {partPreview}
-                      </span>
+                        {tree.parts.map((part, idx) => (
+                          <span
+                            key={part.id}
+                            className="inline-flex items-center"
+                          >
+                            {idx > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="mx-0.5 opacity-60"
+                              >
+                                ·
+                              </span>
+                            )}
+                            <span className="inline-flex h-[1.15em] min-w-[1em] items-center justify-center">
+                              <RadicalGlyph text={part.text} />
+                            </span>
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
