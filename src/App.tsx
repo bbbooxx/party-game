@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { BopomofoPartyApp } from './games/bopomofo-party/BopomofoPartyApp'
 import { BopomofoPartyProjector } from './games/bopomofo-party/BopomofoPartyProjector'
 import type { BopomofoProjectorState } from './games/bopomofo-party/types'
+import { FlashMathApp } from './games/flash-math/FlashMathApp'
+import { FlashMathProjector } from './games/flash-math/FlashMathProjector'
+import type { FlashMathProjectorState } from './games/flash-math/types'
 import { TextDisassembleApp } from './games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from './games/text-disassemble/TextDisassembleProjector'
 import {
   BOPOMOFO_PARTY_GAME_ID,
+  FLASH_MATH_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './platform/games'
@@ -44,6 +48,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
   const [projectedGameId, setProjectedGameId] = useState<string>(resolveInitialGameId)
   const [lastBopomofoState, setLastBopomofoState] =
     useState<BopomofoProjectorState | null>(null)
+  const [lastFlashMathState, setLastFlashMathState] =
+    useState<FlashMathProjectorState | null>(null)
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
@@ -53,6 +59,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
       } else if (message.type === 'SYNC_STATE' && isActiveGameId(message.gameId)) {
         if (message.gameId === BOPOMOFO_PARTY_GAME_ID) {
           setLastBopomofoState(message.state as BopomofoProjectorState)
+        } else if (message.gameId === FLASH_MATH_GAME_ID) {
+          setLastFlashMathState(message.state as FlashMathProjectorState)
         }
         setProjectedGameId(message.gameId)
       }
@@ -68,6 +76,15 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
       <BopomofoPartyProjector
         channelName={channelName}
         initialState={lastBopomofoState}
+      />
+    )
+  }
+
+  if (projectedGameId === FLASH_MATH_GAME_ID) {
+    return (
+      <FlashMathProjector
+        channelName={channelName}
+        initialState={lastFlashMathState}
       />
     )
   }
@@ -171,6 +188,9 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
       )}
       {activeGameId === BOPOMOFO_PARTY_GAME_ID && (
         <BopomofoPartyApp channelName={channelName} />
+      )}
+      {activeGameId === FLASH_MATH_GAME_ID && (
+        <FlashMathApp channelName={channelName} />
       )}
     </div>
   )

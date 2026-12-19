@@ -1,0 +1,416 @@
+import type {
+  FlashMathConfig,
+  FlashMathOperator,
+  FlashMathQuestion,
+  FlashMathRound,
+  FlashMathStep,
+  NumberRange,
+  QuestionType,
+} from './types'
+
+export const MIN_STEP_COUNT = 3
+export const MAX_STEP_COUNT = 15
+export const MIN_INTERVAL_SECONDS = 0.3
+export const MAX_INTERVAL_SECONDS = 3.0
+export const MAX_MUL_RESULT_ABS = 200
+
+export const NUMBER_RANGE_LIMITS: Record<
+  NumberRange,
+  { min: number; max: number; label: string }
+> = {
+  '1-9': { min: 1, max: 9, label: '1～9' },
+  '1-20': { min: 1, max: 20, label: '1～20' },
+  '1-99': { min: 1, max: 99, label: '1～99' },
+}
+
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  sum: '最終總和（= ?）',
+  nth_step: '第 k 個出現的是什麼？',
+  max_value: '最大的單張數字',
+  min_value: '最小的單張數字',
+  op_count: '運算子出現次數',
+  second_last: '倒數第 2 張',
+}
+
+export const ALL_QUESTION_TYPES: readonly QuestionType[] = [
+  'sum',
+  'nth_step',
+  'max_value',
+  'min_value',
+  'op_count',
+  'second_last',
+]
+
+export const DEFAULT_FLASH_MATH_CONFIG: FlashMathConfig = {
+  stepCount: 5,
+  intervalSeconds: 1.2,
+  numberRange: '1-9',
+  allowNegative: false,
+  allowMulDiv: false,
+  allowSquare: false,
+  allowSqrt: false,
+  questionMode: 'sum',
+  manualQuestionType: 'sum',
+}
+
+let roundSequence = 0
+
+function randomInt(min: number, max: number, rng: () => number): number {
+  const low = Math.ceil(min)
+  const high = Math.floor(max)
+  if (high <= low) return low
+  return low + Math.floor(rng() * (high - low + 1))
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+function getDivisors(value: number): number[] {
+  const abs = Math.abs(value)
+  if (abs < 2) return []
+  const divisors: number[] = []
+  for (let d = 2; d <= 9; d++) {
+    if (abs % d === 0) divisors.push(d)
+  }
+  return divisors
+}
+
+function getMulFactors(value: number): number[] {
+  const abs = Math.abs(value)
+  if (abs === 0) return []
+  const factors: number[] = []
+  for (let f = 2; f <= 5; f++) {
+    if (abs * f <= MAX_MUL_RESULT_ABS) factors.push(f)
+  }
+  return factors
+}
+
+function isInterestingPerfectSquare(value: number): boolean {
+  if (value < 4) return false
+  const root = Math.sqrt(value)
+  return Number.isInteger(root)
+}
+
+function canSquare(value: number): boolean {
+  const abs = Math.abs(value)
+  return abs >= 2 && abs <= 12
+}
+
+function operatorSymbolForPrompt(op: FlashMathOperator): string {
+  return op === '-' ? '−' : op
+}
+
+export function normalizeConfig(config: FlashMathConfig): FlashMathConfig {
+  const stepCount = Math.round(
+    clamp(config.stepCount, MIN_STEP_COUNT, MAX_STEP_COUNT),
+  )
+  const intervalSeconds = Math.round(
+    clamp(config.intervalSeconds, MIN_INTERVAL_SECONDS, MAX_INTERVAL_SECONDS) *
+      10,
+  ) / 10
+
+  return {
+    ...config,
+    stepCount,
+    intervalSeconds,
+  }
+}
+
+export function formatStepDisplay(
+  operator: FlashMathOperator,
+  operand: number | null,
+): string {
+  switch (operator) {
+    case 'start':
+      return String(operand ?? 0)
+    case '+':
+      return `+${operand ?? 0}`
+    case '-':
+      return `-${operand ?? 0}`
+    case '×':
+      return `×${operand ?? 1}`
+    case '÷':
+      return `÷${operand ?? 1}`
+    case '²':
+      return 'x²'
+    case '√':
+      return '√'
+  }
+}
+
+export function formatEquationText(
+  steps: readonly FlashMathStep[],
+  finalResult: number,
+): string {
+  return `${steps.map((s) => s.displayText).join(' → ')} = ${finalResult}`
+}
+
+function buildAddSubStep(
+  index: number,
+  current: number,
+  config: FlashMathConfig,
+  rng: () => number,
+  preferNegative: boolean,
+): FlashMathStep {
+  const { max } = NUMBER_RANGE_LIMITS[config.numberRange]
+  const canSubWithoutGoingNegative = current >= 1
+  const allowSub = config.allowNegative || canSubWithoutGoingNegative
+
+  let operator: '+' | '-' = '+'
+  if (allowSub) {
+    if (preferNegative) {
+      operator = '-'
+    } else {
+      operator = rng() < 0.45 ? '-' : '+'
+    }
+  }
+
+  let operand: number
+  if (operator === '-') {
+    const subMax = config.allowNegative ? max : Math.min(max, current)
+    operand = randomInt(1, Math.max(1, subMax), rng)
+    const resultAfter = current - operand
+    return {
+      index,
+      operator: '-',
+      operand,
+      displayText: formatStepDisplay('-', operand),
+      resultAfter,
+    }
+  }
+
+  operand = randomInt(1, max, rng)
+  const resultAfter = current + operand
+  return {
+    index,
+    operator: '+',
+    operand,
+    displayText: formatStepDisplay('+', operand),
+    resultAfter,
+  }
+}
+
+function buildNextStep(
+  index: number,
+  current: number,
+  config: FlashMathConfig,
+  rng: () => number,
+): FlashMathStep {
+  const candidates: Array<{ op: FlashMathOperator; weight: number }> = []
+
+  candidates.push({ op: '+', weight: 4 })
+  if (config.allowNegative || current >= 1) {
+    candidates.push({ op: '-', weight: 4 })
+  }
+
+  if (config.allowMulDiv) {
+    if (getMulFactors(current).length > 0) {
+      candidates.push({ op: '×', weight: 2.5 })
+    }
+    if (getDivisors(current).length > 0) {
+      candidates.push({ op: '÷', weight: 2.5 })
+    }
+  }
+
+  if (config.allowSquare && canSquare(current)) {
+    candidates.push({ op: '²', weight: 2 })
+  }
+
+  if (config.allowSqrt && isInterestingPerfectSquare(current)) {
+    candidates.push({ op: '√', weight: 3 })
+  }
+
+  const totalWeight = candidates.reduce((sum, item) => sum + item.weight, 0)
+  let pick = rng() * totalWeight
+  let chosenOp: FlashMathOperator = '+'
+
+  for (const candidate of candidates) {
+    pick -= candidate.weight
+    if (pick <= 0) {
+      chosenOp = candidate.op
+      break
+    }
+  }
+
+  if (chosenOp === '×') {
+    const factors = getMulFactors(current)
+    if (factors.length > 0) {
+      const operand = factors[randomInt(0, factors.length - 1, rng)]
+      return {
+        index,
+        operator: '×',
+        operand,
+        displayText: formatStepDisplay('×', operand),
+        resultAfter: current * operand,
+      }
+    }
+  }
+
+  if (chosenOp === '÷') {
+    const divisors = getDivisors(current)
+    if (divisors.length > 0) {
+      const operand = divisors[randomInt(0, divisors.length - 1, rng)]
+      return {
+        index,
+        operator: '÷',
+        operand,
+        displayText: formatStepDisplay('÷', operand),
+        resultAfter: current / operand,
+      }
+    }
+  }
+
+  if (chosenOp === '²' && canSquare(current)) {
+    return {
+      index,
+      operator: '²',
+      operand: null,
+      displayText: formatStepDisplay('²', null),
+      resultAfter: current * current,
+    }
+  }
+
+  if (chosenOp === '√' && isInterestingPerfectSquare(current)) {
+    return {
+      index,
+      operator: '√',
+      operand: null,
+      displayText: formatStepDisplay('√', null),
+      resultAfter: Math.sqrt(current),
+    }
+  }
+
+  return buildAddSubStep(index, current, config, rng, chosenOp === '-')
+}
+
+function buildQuestion(
+  steps: readonly FlashMathStep[],
+  finalResult: number,
+  config: FlashMathConfig,
+  rng: () => number,
+): FlashMathQuestion {
+  let type: QuestionType
+  if (config.questionMode === 'sum') {
+    type = 'sum'
+  } else if (config.questionMode === 'manual') {
+    type = config.manualQuestionType
+  } else {
+    // Random surprise question: keep 'sum' possible alongside surprise twists
+    type = ALL_QUESTION_TYPES[randomInt(0, ALL_QUESTION_TYPES.length - 1, rng)]
+  }
+
+  switch (type) {
+    case 'sum':
+      return {
+        type: 'sum',
+        promptText: '= ?',
+        answerText: String(finalResult),
+        explanation: formatEquationText(steps, finalResult),
+      }
+    case 'nth_step': {
+      const idx = randomInt(0, steps.length - 1, rng)
+      const target = steps[idx]
+      return {
+        type: 'nth_step',
+        promptText: `第 ${idx + 1} 個出現的是什麼？`,
+        answerText: target.displayText,
+        explanation: `完整序列：${steps.map((s) => s.displayText).join(' → ')}`,
+      }
+    }
+    case 'max_value': {
+      const numericOperands = steps
+        .map((s) => s.operand)
+        .filter((n): n is number => n !== null)
+      const maxVal = Math.max(...numericOperands)
+      return {
+        type: 'max_value',
+        promptText: '剛剛出現過最大的單張數字是什麼？',
+        answerText: String(maxVal),
+        explanation: `出現過的數字：${numericOperands.join('、')}`,
+      }
+    }
+    case 'min_value': {
+      const numericOperands = steps
+        .map((s) => s.operand)
+        .filter((n): n is number => n !== null)
+      const minVal = Math.min(...numericOperands)
+      return {
+        type: 'min_value',
+        promptText: '剛剛出現過最小的單張數字是什麼？',
+        answerText: String(minVal),
+        explanation: `出現過的數字：${numericOperands.join('、')}`,
+      }
+    }
+    case 'op_count': {
+      const activeOps = Array.from(
+        new Set(
+          steps
+            .filter((s) => s.operator !== 'start')
+            .map((s) => s.operator),
+        ),
+      )
+      const targetOp =
+        activeOps.length > 0
+          ? activeOps[randomInt(0, activeOps.length - 1, rng)]
+          : '+'
+      const count = steps.filter((s) => s.operator === targetOp).length
+      const displayOp = operatorSymbolForPrompt(targetOp)
+      return {
+        type: 'op_count',
+        promptText: `剛剛總共出現幾次「${displayOp}」？`,
+        answerText: `${count} 次`,
+        explanation: `完整序列：${steps.map((s) => s.displayText).join(' → ')}`,
+      }
+    }
+    case 'second_last': {
+      const target = steps[steps.length - 2] ?? steps[0]
+      return {
+        type: 'second_last',
+        promptText: '倒數第 2 張出現的數字是什麼？',
+        answerText: target.displayText,
+        explanation: `倒數兩張為：${target.displayText} → ${steps[steps.length - 1].displayText}`,
+      }
+    }
+  }
+}
+
+export function generateFlashMathRound(
+  rawConfig: FlashMathConfig,
+  rng: () => number = Math.random,
+): FlashMathRound {
+  const config = normalizeConfig(rawConfig)
+  const { min, max } = NUMBER_RANGE_LIMITS[config.numberRange]
+
+  const startValue = randomInt(min, max, rng)
+  const steps: FlashMathStep[] = [
+    {
+      index: 0,
+      operator: 'start',
+      operand: startValue,
+      displayText: formatStepDisplay('start', startValue),
+      resultAfter: startValue,
+    },
+  ]
+
+  let current = startValue
+  for (let i = 1; i < config.stepCount; i++) {
+    const step = buildNextStep(i, current, config, rng)
+    steps.push(step)
+    current = step.resultAfter
+  }
+
+  const finalResult = current
+  const fullEquation = formatEquationText(steps, finalResult)
+  const question = buildQuestion(steps, finalResult, config, rng)
+
+  roundSequence += 1
+  return {
+    id: `fm-${roundSequence}`,
+    config,
+    steps,
+    finalResult,
+    fullEquation,
+    question,
+  }
+}
