@@ -734,8 +734,8 @@ export function FlashMathApp({
 
         {/* Operator Switches */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
-            <span>允許負數</span>
+          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+            <span>答案允許負數</span>
             <input
               type="checkbox"
               className="peer sr-only"

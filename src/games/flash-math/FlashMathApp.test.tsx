@@ -69,7 +69,7 @@ describe('FlashMathApp', () => {
     ).not.toBeInTheDocument()
 
     // Toggle all four operator switches
-    for (const label of ['允許負數', '乘除 ×÷', '平方 x²', '開根號 √']) {
+    for (const label of ['答案允許負數', '乘除 ×÷', '平方 x²', '開根號 √']) {
       const checkbox = screen.getByRole('checkbox', { name: label })
       expect(checkbox).not.toBeChecked()
       await user.click(checkbox)
