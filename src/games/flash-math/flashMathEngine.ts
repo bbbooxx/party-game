@@ -350,9 +350,13 @@ function buildQuestion(
       const candidates = Array.from(indexSet).sort((a, b) => a - b)
       const idx = candidates[randomInt(0, candidates.length - 1, rng)]
       const target = steps[idx]
+      const isFromEnd = len > 3 && idx >= len - 3 && idx >= 3
+      const promptText = isFromEnd
+        ? `倒數第 ${len - idx} 個出現的是什麼？`
+        : `第 ${idx + 1} 個出現的是什麼？`
       return {
         type: 'nth_step',
-        promptText: `第 ${idx + 1} 個出現的是什麼？`,
+        promptText,
         answerText: target.displayText,
         explanation: `完整序列：${steps.map((s) => s.displayText).join(' → ')}`,
       }

@@ -269,12 +269,17 @@ describe('flashMathEngine', () => {
           const secondLast = round.steps[round.steps.length - 2]
           expect(round.question.answerText).toBe(secondLast.displayText)
         } else if (type === 'nth_step') {
-          const match = round.question.promptText.match(/第 (\d+) 個/)
-          expect(match).not.toBeNull()
-          const k = Number(match![1])
-          expect(k).toBeGreaterThanOrEqual(1)
-          expect(k).toBeLessThanOrEqual(round.steps.length)
-          expect(round.question.answerText).toBe(round.steps[k - 1].displayText)
+          const forwardMatch = round.question.promptText.match(/^第 (\d+) 個出現的是什麼？$/)
+          const reverseMatch = round.question.promptText.match(/^倒數第 (\d+) 個出現的是什麼？$/)
+          expect(forwardMatch || reverseMatch).not.toBeNull()
+          const targetIdx = forwardMatch
+            ? Number(forwardMatch[1]) - 1
+            : round.steps.length - Number(reverseMatch![1])
+          expect(targetIdx).toBeGreaterThanOrEqual(0)
+          expect(targetIdx).toBeLessThan(round.steps.length)
+          expect(round.question.answerText).toBe(
+            round.steps[targetIdx].displayText,
+          )
         } else if (type === 'max_value') {
           const numericOperands = round.steps
             .map((s) => s.operand)

@@ -81,7 +81,7 @@ describe('FlashMathApp', () => {
     expect(screen.getByRole('button', { name: '最終答案' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '第 k 張' }))
     expect(screen.getByTestId('host-question-preview').textContent).toMatch(
-      /第 \d+ 個出現的是什麼？/,
+      /(?:倒數)?第 \d+ 個出現的是什麼？/,
     )
     expect(screen.getAllByTestId('running-total').length).toBeGreaterThan(0)
   })
