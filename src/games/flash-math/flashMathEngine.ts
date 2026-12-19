@@ -86,6 +86,17 @@ function getMulFactors(value: number): number[] {
   return factors
 }
 
+function isInterestingPerfectSquare(value: number): boolean {
+  if (value < 4) return false
+  const root = Math.sqrt(value)
+  return Number.isInteger(root)
+}
+
+function canSquare(value: number): boolean {
+  const abs = Math.abs(value)
+  return abs >= 2 && abs <= 12
+}
+
 function operatorSymbolForPrompt(op: FlashMathOperator): string {
   return op === '-' ? '−' : op
 }
@@ -251,6 +262,16 @@ function buildNextStep(
   }
 
   if (chosenOp === '²') {
+    // Allow either unary squaring of the current value (when small enough) or inline +/- base² term
+    if (canSquare(current) && rng() < 0.4) {
+      return {
+        index,
+        operator: '²',
+        operand: null,
+        displayText: formatStepDisplay('²', null),
+        resultAfter: current * current,
+      }
+    }
     const base = randomInt(2, 5, rng)
     const value = base * base
     const canSub = config.allowNegative || current >= value
@@ -266,6 +287,16 @@ function buildNextStep(
   }
 
   if (chosenOp === '√') {
+    // Allow either unary sqrt of the current perfect square or inline +/- √n term
+    if (isInterestingPerfectSquare(current) && rng() < 0.5) {
+      return {
+        index,
+        operator: '√',
+        operand: null,
+        displayText: formatStepDisplay('√', null),
+        resultAfter: Math.sqrt(current),
+      }
+    }
     const root = randomInt(2, 9, rng)
     const radicand = root * root
     const canSub = config.allowNegative || current >= root

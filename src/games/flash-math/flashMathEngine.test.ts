@@ -35,13 +35,21 @@ function replayRound(round: ReturnType<typeof generateFlashMathRound>): number {
         acc /= step.operand ?? Number.NaN
         break
       case '²': {
-        const sign = step.displayText.startsWith('-') ? -1 : 1
-        acc += sign * (step.operand ?? Number.NaN)
+        if (step.operand === null) {
+          acc = acc * acc
+        } else {
+          const sign = step.displayText.startsWith('-') ? -1 : 1
+          acc += sign * step.operand
+        }
         break
       }
       case '√': {
-        const sign = step.displayText.startsWith('-') ? -1 : 1
-        acc += sign * (step.operand ?? Number.NaN)
+        if (step.operand === null) {
+          acc = Math.sqrt(acc)
+        } else {
+          const sign = step.displayText.startsWith('-') ? -1 : 1
+          acc += sign * step.operand
+        }
         break
       }
     }
@@ -120,11 +128,19 @@ describe('flashMathEngine', () => {
         expect(step.displayText).not.toMatch(/-\(-/)
         expect(step.displayText).not.toContain('--')
         expect(step.displayText).not.toContain('+-')
-        expect(step.operand).not.toBeNull()
-        expect(Number.isInteger(step.operand)).toBe(true)
-        expect(step.operand as number).toBeGreaterThanOrEqual(0)
-        if (step.operator !== 'start') {
-          expect(step.operand as number).toBeGreaterThan(0)
+        if (step.operand === null) {
+          expect(step.operator === '²' || step.operator === '√').toBe(true)
+          if (step.operator === '√') {
+            expect(round.steps[step.index - 1].resultAfter).toBeGreaterThanOrEqual(0)
+          } else {
+            expect(Math.abs(round.steps[step.index - 1].resultAfter)).toBeLessThanOrEqual(12)
+          }
+        } else {
+          expect(Number.isInteger(step.operand)).toBe(true)
+          expect(step.operand).toBeGreaterThanOrEqual(0)
+          if (step.operator !== 'start') {
+            expect(step.operand).toBeGreaterThan(0)
+          }
         }
       }
     }
@@ -155,13 +171,25 @@ describe('flashMathEngine', () => {
         expect(step.displayText).not.toContain('--')
         expect(step.displayText).not.toContain('+-')
         if (step.operator === '√') {
-          expect(step.displayText).toMatch(/^[+-]√(4|9|16|25|36|49|64|81)$/)
-          expect(step.operand).toBeGreaterThanOrEqual(2)
-          expect(step.operand).toBeLessThanOrEqual(9)
+          if (step.operand === null) {
+            expect(step.displayText).toBe('√')
+            expect(round.steps[step.index - 1].resultAfter).toBeGreaterThanOrEqual(4)
+          } else {
+            expect(step.displayText).toMatch(/^[+-]√(4|9|16|25|36|49|64|81)$/)
+            expect(step.operand).toBeGreaterThanOrEqual(2)
+            expect(step.operand).toBeLessThanOrEqual(9)
+          }
         }
         if (step.operator === '²') {
-          expect(step.displayText).toMatch(/^[+-][2-5]²$/)
-          expect([4, 9, 16, 25]).toContain(step.operand)
+          if (step.operand === null) {
+            expect(step.displayText).toBe('x²')
+            const prev = round.steps[step.index - 1].resultAfter
+            expect(Math.abs(prev)).toBeGreaterThanOrEqual(2)
+            expect(Math.abs(prev)).toBeLessThanOrEqual(12)
+          } else {
+            expect(step.displayText).toMatch(/^[+-][2-5]²$/)
+            expect([4, 9, 16, 25]).toContain(step.operand)
+          }
         }
         if (step.operator === '×') {
           expect(step.operand).toBeGreaterThanOrEqual(2)
