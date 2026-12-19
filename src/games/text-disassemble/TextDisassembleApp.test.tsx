@@ -293,11 +293,16 @@ describe('TextDisassembleApp', () => {
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
 
-    // Switch category to 台灣小吃 and draw a puzzle
+    // Switch category to 台灣小吃 and draw a puzzle (solo mode covers first)
     await user.selectOptions(categorySelect, '台灣小吃')
     await user.click(drawButton)
 
-    const drawnParts = within(canvas)
+    const cover = screen.getByRole('region', { name: '準備畫面' })
+    expect(within(cover).queryAllByRole('button')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    const revealedCanvas = screen.getByRole('region', { name: '題目畫布' })
+    const drawnParts = within(revealedCanvas)
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
 
@@ -579,7 +584,7 @@ describe('TextDisassembleApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('covers the canvas after returning from 主持人控制台 to 單機遊玩, with 翻開這題 and 換一題', async () => {
+  it('covers the canvas after returning from 主持人控制台 to 單機遊玩, with pure ReadyCover and external 翻開題目 / 下一題', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
@@ -588,17 +593,21 @@ describe('TextDisassembleApp', () => {
 
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
     await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    const cover = screen.getByRole('region', { name: '準備畫面' })
+    expect(cover).toBeInTheDocument()
+    expect(within(cover).queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('region', { name: '題目畫布' })).not.toBeInTheDocument()
 
-    // 翻開這題 keeps the host-prepared puzzle
-    await user.click(screen.getByRole('button', { name: /翻開這題/ }))
+    // External 翻開題目 keeps the host-prepared puzzle
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
 
-    // Cover again, then 換一題 draws a new puzzle and uncovers
+    // Cover again, then external 下一題 draws a new puzzle and stays covered until 翻開題目
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
     await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
-    await user.click(screen.getByRole('button', { name: /換一題/ }))
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
   })

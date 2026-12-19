@@ -518,7 +518,7 @@ export function TextDisassembleApp({
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
     markDraftUnsynced()
-    setIsSoloCovered(false)
+    setIsSoloCovered(viewMode === 'solo')
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -534,6 +534,7 @@ export function TextDisassembleApp({
     selectedCategory,
     settings.enableTransform,
     settings.fineDecompose,
+    viewMode,
   ])
 
   return (
@@ -616,33 +617,7 @@ export function TextDisassembleApp({
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？">
-                <button
-                  type="button"
-                  onClick={() => setIsSoloCovered(false)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
-                >
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                  翻開這題
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDrawRandomPreset}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
-                >
-                  <Dices className="h-4 w-4" aria-hidden="true" />
-                  換一題
-                </button>
-              </ReadyCover>
+              <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？" />
             </div>
           </div>
         ) : (
@@ -1061,7 +1036,36 @@ export function TextDisassembleApp({
       </main>
 
       <footer className="flex flex-wrap items-center justify-center gap-3">
-        {isCovered ? null : phase === 'scrambled' ? (
+        {isCovered ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsSoloCovered(false)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              翻開題目
+            </button>
+            <button
+              type="button"
+              onClick={handleDrawRandomPreset}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Dices className="h-4 w-4" aria-hidden="true" />
+              下一題
+            </button>
+          </>
+        ) : phase === 'scrambled' ? (
           <>
             <button
               type="button"

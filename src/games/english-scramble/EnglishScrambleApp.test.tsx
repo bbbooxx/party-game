@@ -173,7 +173,7 @@ describe('EnglishScrambleApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('draws a random preset and reshuffles cleanly', () => {
+  it('draws a random preset (covered first in solo) and reshuffles cleanly', () => {
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -182,6 +182,8 @@ describe('EnglishScrambleApp', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /隨機抽題/ }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.getAllByTestId('scramble-letter-card').length).toBeGreaterThan(
       0,
     )
@@ -211,7 +213,7 @@ describe('EnglishScrambleApp', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('攔截彈出視窗')
   })
 
-  it('shows 準備畫面 cover when returning from 主持人控制台 to 單機遊玩 or when startCovered is true', () => {
+  it('shows pure 準備畫面 cover when returning from 主持人控制台 to 單機遊玩 or when startCovered is true', () => {
     const { unmount } = render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -222,7 +224,8 @@ describe('EnglishScrambleApp', () => {
 
     const cover = screen.getByRole('region', { name: '準備畫面' })
     expect(cover).toHaveTextContent('瞎拼英文')
-    fireEvent.click(screen.getByRole('button', { name: /翻開這題/ }))
+    expect(cover.querySelectorAll('button')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
     unmount()
 
@@ -236,7 +239,9 @@ describe('EnglishScrambleApp', () => {
     fireEvent.click(screen.getByRole('button', { name: /主持人控制台/ }))
     fireEvent.click(screen.getByRole('button', { name: /單機遊玩/ }))
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /換一題/ }))
+    fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
   })
 })

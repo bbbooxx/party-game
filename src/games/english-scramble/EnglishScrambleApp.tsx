@@ -492,13 +492,13 @@ export function EnglishScrambleApp({
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
     markDraftUnsynced()
-    setIsSoloCovered(false)
+    setIsSoloCovered(viewMode === 'solo')
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
     setActiveHintText(picked.hint)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-  }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
+  }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory, viewMode])
 
   return (
     <div
@@ -587,40 +587,42 @@ export function EnglishScrambleApp({
               boxShadow: `inset 0 0 0 3px ${PAPER_THEME.frameInnerGold}`,
             }}
           >
-            <ReadyCover title="瞎拼英文" subtitle="準備好重組字母了嗎？">
-              <button
-                type="button"
-                onClick={() => setIsSoloCovered(false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <Eye className="h-4 w-4" aria-hidden="true" />
-                翻開這題
-              </button>
-              <button
-                type="button"
-                onClick={handleDrawRandomPreset}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Dices className="h-4 w-4" aria-hidden="true" />
-                換一題
-              </button>
-            </ReadyCover>
+            <ReadyCover title="瞎拼英文" subtitle="準備好重組字母了嗎？" />
           </div>
         ) : (
           <EnglishScrambleStage state={stageState} variant="host" />
         )}
 
-        {/* Reveal / Replay / Restore / Reshuffle actions */}
-        {!isCovered && (
+        {/* Reveal / Replay / Restore / Reshuffle actions (outside stage for consistent placement) */}
+        {isCovered ? (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsSoloCovered(false)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              翻開題目
+            </button>
+            <button
+              type="button"
+              onClick={handleDrawRandomPreset}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Dices className="h-4 w-4" aria-hidden="true" />
+              下一題
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {phase === 'scrambled' ? (
             <button
