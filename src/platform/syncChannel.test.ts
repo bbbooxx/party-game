@@ -1,68 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MockBroadcastChannel } from '../test/mockBroadcastChannel'
 import { createSyncChannel, type SyncMessage } from './syncChannel'
-
-class FakeBroadcastChannel {
-  static channels = new Map<string, Set<FakeBroadcastChannel>>()
-  readonly name: string
-  onmessage: ((event: MessageEvent) => void) | null = null
-  private listeners = new Set<(event: MessageEvent) => void>()
-
-  constructor(name: string) {
-    this.name = name
-    let set = FakeBroadcastChannel.channels.get(name)
-    if (!set) {
-      set = new Set()
-      FakeBroadcastChannel.channels.set(name, set)
-    }
-    set.add(this)
-  }
-
-  postMessage(data: unknown) {
-    const peers = FakeBroadcastChannel.channels.get(this.name)
-    if (!peers) return
-    for (const peer of peers) {
-      if (peer === this) continue
-      const event = new MessageEvent('message', { data })
-      peer.onmessage?.(event)
-      for (const listener of peer.listeners) {
-        listener(event)
-      }
-    }
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.add(listener)
-    }
-  }
-
-  removeEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.delete(listener)
-    }
-  }
-
-  close() {
-    FakeBroadcastChannel.channels.get(this.name)?.delete(this)
-    this.listeners.clear()
-    this.onmessage = null
-  }
-
-  static reset() {
-    FakeBroadcastChannel.channels.clear()
-  }
-}
 
 const originalBroadcastChannel = globalThis.BroadcastChannel
 
 afterEach(() => {
-  FakeBroadcastChannel.reset()
+  MockBroadcastChannel.reset()
   Object.defineProperty(globalThis, 'BroadcastChannel', {
     writable: true,
     configurable: true,
     value: originalBroadcastChannel,
   })
   window.localStorage.clear()
+  window.history.replaceState({}, '', '/')
   vi.restoreAllMocks()
 })
 
@@ -71,7 +21,7 @@ describe('createSyncChannel', () => {
     Object.defineProperty(globalThis, 'BroadcastChannel', {
       writable: true,
       configurable: true,
-      value: FakeBroadcastChannel,
+      value: MockBroadcastChannel,
     })
 
     const host = createSyncChannel('test-channel')
@@ -140,5 +90,66 @@ describe('createSyncChannel', () => {
 
     sender.close()
     receiver.close()
+  })
+
+  it('rejects malformed messages missing gameId or SYNC_STATE state field', () => {
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      writable: true,
+      configurable: true,
+      value: MockBroadcastChannel,
+    })
+
+    const receiver = createSyncChannel('validation-channel')
+    const rawSender = new MockBroadcastChannel('validation-channel')
+    const received: SyncMessage[] = []
+    receiver.subscribe((msg) => received.push(msg))
+
+    rawSender.postMessage({ type: 'SET_STANDBY' })
+    rawSender.postMessage({ type: 'SWITCH_GAME', gameId: 123 })
+    rawSender.postMessage({ type: 'SYNC_STATE', gameId: 'flash-math' })
+    expect(received).toEqual([])
+
+    rawSender.postMessage({
+      type: 'SYNC_STATE',
+      gameId: 'flash-math',
+      state: { phase: 'standby' },
+    })
+    expect(received).toEqual([
+      {
+        type: 'SYNC_STATE',
+        gameId: 'flash-math',
+        state: { phase: 'standby' },
+      },
+    ])
+
+    rawSender.close()
+    receiver.close()
+  })
+
+  it('scopes localStorage fallback key by pathname to isolate subpath deployments', () => {
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      writable: true,
+      configurable: true,
+      value: undefined,
+    })
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+
+    window.history.replaceState({}, '', '/app-a/')
+    const channelA = createSyncChannel('shared-channel')
+    channelA.postMessage({ type: 'SET_STANDBY', gameId: 'flash-math' })
+    const keyA = setItemSpy.mock.calls[0]?.[0]
+
+    window.history.replaceState({}, '', '/app-b/')
+    const channelB = createSyncChannel('shared-channel')
+    channelB.postMessage({ type: 'SET_STANDBY', gameId: 'flash-math' })
+    const keyB = setItemSpy.mock.calls[1]?.[0]
+
+    expect(keyA).toContain('/app-a/')
+    expect(keyB).toContain('/app-b/')
+    expect(keyA).not.toBe(keyB)
+
+    channelA.close()
+    channelB.close()
   })
 })

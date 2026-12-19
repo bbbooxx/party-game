@@ -52,35 +52,42 @@ function resolveInitialGameId(): string {
   return isActiveGameId(gameParam) ? gameParam : TEXT_DISASSEMBLE_GAME_ID
 }
 
+interface ProjectorRouterState {
+  activeGameId: string
+  lastStateByGame: Partial<Record<string, unknown>>
+}
+
 function ProjectorRouter({ channelName }: { channelName: string }) {
-  const [projectedGameId, setProjectedGameId] = useState<string>(resolveInitialGameId)
-  const [lastBopomofoState, setLastBopomofoState] =
-    useState<BopomofoProjectorState | null>(null)
-  const [lastFlashMathState, setLastFlashMathState] =
-    useState<FlashMathProjectorState | null>(null)
-  const [lastEnglishScrambleState, setLastEnglishScrambleState] =
-    useState<EnglishScrambleProjectorState | null>(null)
-  const [lastEnglishWordCueState, setLastEnglishWordCueState] =
-    useState<WordCueProjectorState | null>(null)
+  const [routerState, setRouterState] = useState<ProjectorRouterState>(() => ({
+    activeGameId: resolveInitialGameId(),
+    lastStateByGame: {},
+  }))
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
     const unsubscribe = channel.subscribe((message) => {
       if (message.type === 'SWITCH_GAME' && isActiveGameId(message.gameId)) {
-        setProjectedGameId(message.gameId)
+        setRouterState((prev) => {
+          if (prev.activeGameId === message.gameId) return prev
+          const nextCache = { ...prev.lastStateByGame }
+          delete nextCache[prev.activeGameId]
+          return {
+            activeGameId: message.gameId,
+            lastStateByGame: nextCache,
+          }
+        })
       } else if (message.type === 'SYNC_STATE' && isActiveGameId(message.gameId)) {
-        if (message.gameId === BOPOMOFO_PARTY_GAME_ID) {
-          setLastBopomofoState(message.state as BopomofoProjectorState)
-        } else if (message.gameId === FLASH_MATH_GAME_ID) {
-          setLastFlashMathState(message.state as FlashMathProjectorState)
-        } else if (message.gameId === ENGLISH_SCRAMBLE_GAME_ID) {
-          setLastEnglishScrambleState(
-            message.state as EnglishScrambleProjectorState,
-          )
-        } else if (message.gameId === ENGLISH_WORD_CUE_GAME_ID) {
-          setLastEnglishWordCueState(message.state as WordCueProjectorState)
-        }
-        setProjectedGameId(message.gameId)
+        setRouterState((prev) => {
+          const nextCache = { ...prev.lastStateByGame }
+          if (prev.activeGameId !== message.gameId) {
+            delete nextCache[prev.activeGameId]
+          }
+          nextCache[message.gameId] = message.state
+          return {
+            activeGameId: message.gameId,
+            lastStateByGame: nextCache,
+          }
+        })
       }
     })
     return () => {
@@ -89,11 +96,17 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     }
   }, [channelName])
 
+  const { activeGameId: projectedGameId, lastStateByGame } = routerState
+
   if (projectedGameId === BOPOMOFO_PARTY_GAME_ID) {
     return (
       <BopomofoPartyProjector
         channelName={channelName}
-        initialState={lastBopomofoState}
+        initialState={
+          (lastStateByGame[BOPOMOFO_PARTY_GAME_ID] as
+            | BopomofoProjectorState
+            | undefined) ?? null
+        }
       />
     )
   }
@@ -102,7 +115,11 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     return (
       <FlashMathProjector
         channelName={channelName}
-        initialState={lastFlashMathState}
+        initialState={
+          (lastStateByGame[FLASH_MATH_GAME_ID] as
+            | FlashMathProjectorState
+            | undefined) ?? null
+        }
       />
     )
   }
@@ -111,7 +128,11 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     return (
       <EnglishScrambleProjector
         channelName={channelName}
-        initialState={lastEnglishScrambleState}
+        initialState={
+          (lastStateByGame[ENGLISH_SCRAMBLE_GAME_ID] as
+            | EnglishScrambleProjectorState
+            | undefined) ?? null
+        }
       />
     )
   }
@@ -120,7 +141,11 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     return (
       <EnglishWordCueProjector
         channelName={channelName}
-        initialState={lastEnglishWordCueState}
+        initialState={
+          (lastStateByGame[ENGLISH_WORD_CUE_GAME_ID] as
+            | WordCueProjectorState
+            | undefined) ?? null
+        }
       />
     )
   }
