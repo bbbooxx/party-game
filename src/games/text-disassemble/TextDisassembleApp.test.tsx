@@ -579,6 +579,30 @@ describe('TextDisassembleApp', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('covers the canvas after returning from 主持人控制台 to 單機遊玩, with 翻開這題 and 換一題', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    // Fresh solo load is not covered
+    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '題目畫布' })).not.toBeInTheDocument()
+
+    // 翻開這題 keeps the host-prepared puzzle
+    await user.click(screen.getByRole('button', { name: /翻開這題/ }))
+    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
+
+    // Cover again, then 換一題 draws a new puzzle and uncovers
+    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    await user.click(screen.getByRole('button', { name: /換一題/ }))
+    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
+  })
+
   it('defaults to 主持人控制台 when URL contains ?mode=host', () => {
     window.history.replaceState({}, '', '/?mode=host')
     render(<TextDisassembleApp />)

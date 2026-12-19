@@ -3,6 +3,7 @@ import {
   ChevronUp,
   Dices,
   ExternalLink,
+  Eye,
   Minus,
   Monitor,
   MonitorOff,
@@ -18,6 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
+import { ReadyCover } from '../../platform/ReadyCover'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -176,6 +178,8 @@ export function TextDisassembleApp({
 }: TextDisassembleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [isTweakExpanded, setIsTweakExpanded] = useState(true)
+  // Cover shown after leaving Host Console so solo players are not spoiled
+  const [isSoloCovered, setIsSoloCovered] = useState(false)
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
     return colorByChar === undefined ? base : { ...base, colorByChar }
@@ -278,11 +282,13 @@ export function TextDisassembleApp({
   const inputCharCount = Array.from(sanitizedPreview).length
 
   const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
+    if (nextMode === viewMode) return
     setViewMode(nextMode)
+    setIsSoloCovered(nextMode === 'solo')
     if (nextMode === 'solo') {
       setIsTweakExpanded(false)
     }
-  }, [])
+  }, [viewMode])
 
   const handlePushToProjector = useCallback(() => {
     const next: ProjectedRecord = {
@@ -507,6 +513,7 @@ export function TextDisassembleApp({
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
     markDraftUnsynced()
+    setIsSoloCovered(false)
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -592,17 +599,60 @@ export function TextDisassembleApp({
           </button>
         </div>
 
-        <PuzzleCanvas
-          layout={layout}
-          answerChars={answerChars}
-          colorByChar={settings.colorByChar}
-          showCharCount={settings.showCharCount}
-          charCount={activeCharCount}
-          phase={phase}
-          revealRunId={revealRunId}
-          skipColorPhase={skipColorPhase}
-          motionPreference={motionPreference}
-        />
+        {viewMode === 'solo' && isSoloCovered ? (
+          <div
+            className="w-full max-w-[min(86vw,560px)] aspect-square rounded-2xl p-2.5 shadow-lg"
+            style={{ backgroundColor: PAPER_THEME.frameOuter }}
+          >
+            <div
+              className="h-full w-full rounded-xl border-2"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？">
+                <button
+                  type="button"
+                  onClick={() => setIsSoloCovered(false)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  翻開這題
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDrawRandomPreset}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.pageBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: PAPER_THEME.inkDefault,
+                  }}
+                >
+                  <Dices className="h-4 w-4" aria-hidden="true" />
+                  換一題
+                </button>
+              </ReadyCover>
+            </div>
+          </div>
+        ) : (
+          <PuzzleCanvas
+            layout={layout}
+            answerChars={answerChars}
+            colorByChar={settings.colorByChar}
+            showCharCount={settings.showCharCount}
+            charCount={activeCharCount}
+            phase={phase}
+            revealRunId={revealRunId}
+            skipColorPhase={skipColorPhase}
+            motionPreference={motionPreference}
+          />
+        )}
 
         {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
         {viewMode === 'host' && (

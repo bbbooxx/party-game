@@ -1,15 +1,18 @@
 import { motion, MotionConfig } from 'framer-motion'
+import { ReadyCover } from '../../../platform/ReadyCover'
 import { PAPER_THEME } from '../../../platform/theme'
 import type { WordCueRound } from '../types'
 
 export interface WordCueStageProps {
   round: WordCueRound
   variant?: 'host' | 'projector'
+  covered?: boolean
 }
 
 export function WordCueStage({
   round,
   variant = 'host',
+  covered = false,
 }: WordCueStageProps) {
   const isProjector = variant === 'projector'
   const isBookend = round.mode === 'bookend'
@@ -21,6 +24,7 @@ export function WordCueStage({
         aria-label="英文聯想搶答舞台"
         data-mode={round.mode}
         data-round-id={round.roundId}
+        data-covered={covered}
         className={`w-full rounded-2xl p-2.5 shadow-lg sm:p-3 ${
           isProjector
             ? 'max-w-[min(92vw,920px)]'
@@ -47,6 +51,14 @@ export function WordCueStage({
             頭尾拼字
           </span>
 
+          {covered ? (
+            <ReadyCover
+              title="頭尾拼字"
+              subtitle="下一題準備好了嗎？"
+              size={variant}
+            />
+          ) : (
+          <>
           {round.mode === 'topic' && round.topic && (
             <motion.div
               key={`topic-${round.topicVersion ?? 1}-${round.topic}`}
@@ -153,6 +165,8 @@ export function WordCueStage({
               )
             })}
           </div>
+          </>
+          )}
         </div>
       </div>
     </MotionConfig>

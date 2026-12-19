@@ -95,6 +95,14 @@ describe('English Word Cue game switching and dual-window sync', () => {
     const projectorStage = projector.getByRole('region', {
       name: '英文聯想搶答舞台',
     })
+    // New round starts covered on both screens until host flips it open
+    expect(hostStage).toHaveAttribute('data-covered', 'true')
+    expect(projectorStage).toHaveAttribute('data-covered', 'true')
+    expect(within(projectorStage).queryAllByTestId('word-cue-letter')).toHaveLength(0)
+
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
+    expect(projectorStage).toHaveAttribute('data-covered', 'false')
+
     const hostLetters = within(hostStage)
       .getAllByTestId('word-cue-letter')
       .map((el) => el.textContent)
@@ -133,10 +141,15 @@ describe('English Word Cue game switching and dual-window sync', () => {
         .map((el) => el.textContent)
 
     // PROJECTOR_READY handshake delivers initial state
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getLetters(projector)).toEqual(getLetters(host))
 
-    // Next round
+    // Next round -> covered again, then flip
     await user.click(host.getByRole('button', { name: /下一題/ }))
+    expect(
+      projector.getByRole('region', { name: '英文聯想搶答舞台' }),
+    ).toHaveAttribute('data-covered', 'true')
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getLetters(projector)).toEqual(getLetters(host))
 
     // Reroll start
@@ -149,6 +162,7 @@ describe('English Word Cue game switching and dual-window sync', () => {
 
     // Switch to topic mode
     await user.click(host.getByRole('button', { name: /主題＋單字母/ }))
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     const projStage = projector.getByRole('region', { name: '英文聯想搶答舞台' })
     expect(projStage).toHaveAttribute('data-mode', 'topic')
     expect(getLetters(projector)).toHaveLength(1)

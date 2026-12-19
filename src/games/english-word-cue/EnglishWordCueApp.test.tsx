@@ -16,8 +16,29 @@ describe('EnglishWordCueApp', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders bookend mode by default with uppercase letters and 開頭/結尾 labels (no case toggle)', () => {
+  it('starts behind a 準備好了嗎 cover, flips open on 翻開題目, and re-covers on 下一題', async () => {
+    const user = userEvent.setup()
+    render(<EnglishWordCueApp channelName="word-cue-app-test-cover" />)
+
+    const stage = screen.getByRole('region', { name: '英文聯想搶答舞台' })
+    expect(stage).toHaveAttribute('data-covered', 'true')
+    expect(within(stage).queryAllByTestId('word-cue-letter')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: /換開頭/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(stage).toHaveAttribute('data-covered', 'false')
+    expect(within(stage).getAllByTestId('word-cue-letter')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /換開頭/ })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(stage).toHaveAttribute('data-covered', 'true')
+    expect(within(stage).queryAllByTestId('word-cue-letter')).toHaveLength(0)
+  })
+
+  it('renders bookend mode by default with uppercase letters and 開頭/結尾 labels (no case toggle)', async () => {
+    const user = userEvent.setup()
     render(<EnglishWordCueApp channelName="word-cue-app-test-1" />)
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const stage = screen.getByRole('region', { name: '英文聯想搶答舞台' })
     expect(stage).toHaveAttribute('data-mode', 'bookend')
@@ -39,6 +60,7 @@ describe('EnglishWordCueApp', () => {
   it('rerolls only the targeted bookend side when clicking 換開頭 or 換結尾', async () => {
     const user = userEvent.setup()
     render(<EnglishWordCueApp channelName="word-cue-app-test-2" />)
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const getLetters = () =>
       within(screen.getByRole('region', { name: '英文聯想搶答舞台' }))
@@ -62,6 +84,7 @@ describe('EnglishWordCueApp', () => {
     render(<EnglishWordCueApp channelName="word-cue-app-test-3" />)
 
     await user.click(screen.getByRole('button', { name: '主題＋單字母' }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const stage = screen.getByRole('region', { name: '英文聯想搶答舞台' })
     expect(stage).toHaveAttribute('data-mode', 'topic')
@@ -99,6 +122,7 @@ describe('EnglishWordCueApp', () => {
 
     // Next round after 換主題 should not stay locked to the previous fixed topic
     await user.click(screen.getByRole('button', { name: /下一題/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
       RANDOM_TOPIC_OPTION,
     )

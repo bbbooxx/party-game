@@ -14,4 +14,6 @@ export interface WordCueRound {
 export interface WordCueProjectorState {
   mode: WordCueMode
   round: WordCueRound
+  /** When true, stage shows the 「準備好了嗎？」 cover instead of letters */
+  covered?: boolean
 }

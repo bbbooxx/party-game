@@ -55,7 +55,11 @@ export function EnglishWordCueProjector({
     >
       {projectorState ? (
         <div className="flex w-full items-center justify-center">
-          <WordCueStage round={projectorState.round} variant="projector" />
+          <WordCueStage
+            round={projectorState.round}
+            variant="projector"
+            covered={projectorState.covered ?? false}
+          />
         </div>
       ) : (
         <div
