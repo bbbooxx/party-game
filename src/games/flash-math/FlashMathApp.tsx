@@ -1,10 +1,8 @@
 import {
   ExternalLink,
   Eye,
-  Minus,
   MonitorOff,
   Play,
-  Plus,
   RotateCcw,
   ShieldCheck,
   SkipForward,
@@ -588,27 +586,12 @@ export function FlashMathApp({
               className="text-xs tracking-widest sm:text-sm"
               style={{ color: PAPER_THEME.inkMuted }}
             >
-              步驟數（{MIN_STEP_COUNT}～{MAX_STEP_COUNT} 張）
+              步驟數（{config.stepCount} 張）
             </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="減少步驟數"
-                disabled={config.stepCount <= MIN_STEP_COUNT}
-                onClick={() =>
-                  updateConfig({ stepCount: Math.max(MIN_STEP_COUNT, config.stepCount - 1) })
-                }
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Minus className="h-4 w-4" aria-hidden="true" />
-              </button>
+            <div className="flex items-center gap-3">
               <input
                 id="flash-math-step-count"
-                type="number"
+                type="range"
                 min={MIN_STEP_COUNT}
                 max={MAX_STEP_COUNT}
                 step={1}
@@ -624,27 +607,11 @@ export function FlashMathApp({
                     })
                   }
                 }}
-                className="h-9 w-20 rounded-lg border text-center text-sm"
-                style={{
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
+                className="h-2 flex-1 cursor-pointer accent-[#2F3B52]"
               />
-              <button
-                type="button"
-                aria-label="增加步驟數"
-                disabled={config.stepCount >= MAX_STEP_COUNT}
-                onClick={() =>
-                  updateConfig({ stepCount: Math.min(MAX_STEP_COUNT, config.stepCount + 1) })
-                }
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <span className="w-12 text-right text-sm tabular-nums">
+                {config.stepCount} 張
+              </span>
             </div>
           </div>
 

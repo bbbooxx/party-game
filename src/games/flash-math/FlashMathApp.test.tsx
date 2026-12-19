@@ -56,9 +56,11 @@ describe('FlashMathApp', () => {
     const initialEquation =
       screen.getByTestId('host-equation-preview').textContent
 
-    // Increase step count from 5 to 6
-    await user.click(screen.getByRole('button', { name: '增加步驟數' }))
-    expect(screen.getByRole('spinbutton', { name: /步驟數/ })).toHaveValue(6)
+    // Increase step count from 5 to 6 via range slider
+    const stepSlider = screen.getByRole('slider', { name: /步驟數/ })
+    expect(stepSlider).toHaveValue('5')
+    fireEvent.change(stepSlider, { target: { value: '6' } })
+    expect(stepSlider).toHaveValue('6')
     expect(screen.getByTestId('host-equation-preview').textContent).not.toBe(
       initialEquation,
     )
