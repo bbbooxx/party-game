@@ -86,10 +86,36 @@ describe('radicalSvgs library', () => {
     expect(liuTopLeft?.ariaLabel).toBe('留字頭左上部件')
   })
 
+  it('provides SVG specs with accessible labels for the final 11 high-frequency traditional radicals', () => {
+    const remainingRadicals = [
+      '𦥑',
+      '㐅',
+      '𠂆',
+      '⺄',
+      '兂',
+      '𦣞',
+      '丩',
+      '𧰨',
+      '𣥂',
+      '龵',
+      '乑',
+    ]
+
+    for (const radical of remainingRadicals) {
+      expect(hasRadicalSvg(radical), `missing SVG for radical ${radical}`).toBe(true)
+      expect(SUPPORTED_RADICAL_SVGS.has(radical), `missing in SUPPORTED_RADICAL_SVGS: ${radical}`).toBe(true)
+      const spec = getRadicalSvg(radical)
+      expect(spec).toBeDefined()
+      expect(spec?.viewBox).toBe('0 0 100 100')
+      expect(spec?.paths.length).toBeGreaterThan(0)
+      expect(spec?.ariaLabel?.trim().length).toBeGreaterThan(0)
+    }
+  })
+
   it('returns false / undefined for regular characters and unsupported glyphs', () => {
     expect(hasRadicalSvg('工')).toBe(false)
     expect(hasRadicalSvg('口')).toBe(false)
-    expect(hasRadicalSvg('⺄')).toBe(false)
+    expect(hasRadicalSvg('⺐')).toBe(false)
     expect(getRadicalSvg('工')).toBeUndefined()
   })
 })

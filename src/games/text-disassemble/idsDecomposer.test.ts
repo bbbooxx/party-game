@@ -172,11 +172,12 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
     expect(defaultIsSupportedComponent('𧾷')).toBe(true)
     expect(defaultIsSupportedComponent('⻊')).toBe(true)
     expect(defaultIsSupportedComponent('⺡')).toBe(true)
+    expect(defaultIsSupportedComponent('⺄')).toBe(true)
 
     // Unsupported rare / tofu-prone glyphs (neither in Iansui font nor SVG library)
     expect(defaultIsSupportedComponent('④')).toBe(false)
     expect(defaultIsSupportedComponent('\uE000')).toBe(false)
-    expect(defaultIsSupportedComponent('⺄')).toBe(false)
+    expect(defaultIsSupportedComponent('⺐')).toBe(false)
     expect(defaultIsSupportedComponent('𠄌')).toBe(false)
   })
 

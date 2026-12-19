@@ -476,6 +476,134 @@ const LIU_TOP_LEFT = makeSpec(
   '留字頭左上部件',
 )
 
+// 𦥑 (U+26951, 開底臼字雙手框，如 興、覺、學、輿)
+const JIU_OPEN_HANDS = makeSpec(
+  [
+    'M38 18 Q28 24 18 28',
+    'M20 28 L24 84',
+    'M22 48 L38 46',
+    'M23 68 L38 66',
+    'M62 24 L80 22 L76 84',
+    'M62 46 L78 45',
+    'M62 66 L77 65',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '開底臼字框',
+)
+
+// 㐅 (U+3405, 交叉五／希字頭，如 希、凶、刈、剎)
+const WU_CROSS = makeSpec(
+  [
+    'M72 18 Q52 52 20 84',
+    'M26 22 Q50 54 80 82',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '希字頭',
+)
+
+// 𠂆 (U+20086, 斜廠頭，如 后、派、斤)
+const HAN_SLANTED = makeSpec(
+  [
+    'M78 18 Q52 26 26 32',
+    'M28 32 Q27 62 16 86',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '斜廠頭',
+)
+
+// ⺄ (U+2E84, 乙字變體／迅字旁，如 贏、訊、迅、汛、虱)
+const YI_HOOK_VARIANT = makeSpec(
+  [
+    'M20 26 Q42 23 62 22 Q54 58 66 80 Q76 88 86 72',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '迅字旁',
+)
+
+// 兂 (U+5142, 潛／蠶／簪字部件)
+const ZAN_TOP = makeSpec(
+  [
+    'M26 24 Q48 22 70 21',
+    'M34 24 L30 48 L74 46',
+    'M52 24 Q46 62 18 86',
+    'M54 50 L54 74 Q54 84 68 84 L80 84 Q86 84 86 72',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '潛字部件',
+)
+
+// 𦣞 (U+268DE, 姬／熙／頤字左旁)
+const YI_CHIN_LEFT = makeSpec(
+  [
+    'M22 20 Q52 18 80 18',
+    'M24 20 L24 84 Q52 82 82 82',
+    'M24 40 L72 38 L70 62',
+    'M24 63 L70 62',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '頤字左旁',
+)
+
+// 丩 (U+4E29, 叫／收／糾偏旁)
+const JIU_TWINE = makeSpec(
+  [
+    'M30 24 L30 68 Q48 62 66 56',
+    'M66 14 L66 88',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '叫字旁',
+)
+
+// 𧰨 (U+27C28, 象／毅／緣字底)
+const XIANG_BOTTOM = makeSpec(
+  [
+    'M52 14 Q38 26 20 34',
+    'M46 24 Q60 48 54 82 Q52 90 42 86 L36 82',
+    'M48 36 Q34 48 18 56',
+    'M52 54 Q36 68 16 78',
+    'M78 30 Q68 40 56 48',
+    'M54 48 Q68 66 86 80',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '象字底',
+)
+
+// 𣥂 (U+23942, 步／歲／賓字底)
+const BU_BOTTOM = makeSpec(
+  [
+    'M50 18 L50 56',
+    'M30 34 Q24 46 18 56',
+    'M76 28 Q56 64 20 86',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '步字底',
+)
+
+// 龵 (U+9FB5, 看／拜字頭)
+const SHOU_SLANTED_TOP = makeSpec(
+  [
+    'M68 16 Q48 22 26 26',
+    'M24 44 Q50 41 76 39',
+    'M14 66 Q50 62 86 60',
+    'M50 24 Q48 64 26 88',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '看字頭',
+)
+
+// 乑 (U+4E51, 眾字底)
+const ZHONG_BOTTOM = makeSpec(
+  [
+    'M48 16 Q36 32 18 46',
+    'M32 38 L32 86',
+    'M54 24 Q50 58 40 84',
+    'M78 24 Q68 38 58 50',
+    'M54 44 Q70 68 86 84',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '眾字底',
+)
+
 export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   // 水、手、草、辵與其 CJK Radicals Supplement 變體
   '氵': SHUI,
@@ -553,6 +681,17 @@ export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   '𫝀': WEI_TOP,
   '㐄': WEI_BOTTOM,
   '龰': PI_BOTTOM,
+  '𦥑': JIU_OPEN_HANDS,
+  '㐅': WU_CROSS,
+  '𠂆': HAN_SLANTED,
+  '⺄': YI_HOOK_VARIANT,
+  '兂': ZAN_TOP,
+  '𦣞': YI_CHIN_LEFT,
+  '丩': JIU_TWINE,
+  '𧰨': XIANG_BOTTOM,
+  '𣥂': BU_BOTTOM,
+  '龵': SHOU_SLANTED_TOP,
+  '乑': ZHONG_BOTTOM,
   '龴': YONG_TOP,
   '罒': WANG_NET,
   '⺳': WANG_NET,
