@@ -96,6 +96,8 @@ export type DifficultyLevel = 'easy' | 'normal' | 'hard'
 
 export type PuzzlePhase = 'scrambled' | 'revealed'
 
+export type MotionPreference = 'auto' | 'full' | 'reduced'
+
 export interface GameSettings {
   difficulty: DifficultyLevel
   colorByChar: boolean
@@ -117,6 +119,7 @@ export type TextDisassembleProjectorState =
       phase: PuzzlePhase
       revealRunId: number
       skipColorPhase: boolean
+      motionPreference?: MotionPreference
       /** Only populated when phase === 'revealed' to prevent spoiler leaks */
       answerChars?: string[]
     }

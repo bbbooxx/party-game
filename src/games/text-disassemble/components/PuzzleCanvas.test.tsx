@@ -231,4 +231,25 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
     expect(canvas).toHaveAttribute('data-motion-mode', 'reduced')
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('好')
   })
+
+  it('allows motionPreference="full" to override system prefers-reduced-motion: reduce', () => {
+    mockReducedMotion(true)
+
+    const decomposed = decomposeWord('好')
+    const layout = layoutParts(decomposed.parts)
+
+    render(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好']}
+        phase="revealed"
+        revealRunId={1}
+        skipColorPhase={false}
+        motionPreference="full"
+      />,
+    )
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    expect(canvas).toHaveAttribute('data-motion-mode', 'full')
+  })
 })

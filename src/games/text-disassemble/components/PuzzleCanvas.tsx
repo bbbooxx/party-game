@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { getCharColor, PAPER_THEME } from '../../../platform/theme'
 import { buildRevealTimeline, computeAnswerTargets } from '../revealTimeline'
-import type { LayoutResult, PuzzlePhase } from '../types'
+import type { LayoutResult, MotionPreference, PuzzlePhase } from '../types'
 import { RadicalGlyph } from './RadicalGlyph'
 
 export interface PuzzleCanvasProps {
@@ -14,6 +14,7 @@ export interface PuzzleCanvasProps {
   phase?: PuzzlePhase
   revealRunId?: number
   skipColorPhase?: boolean
+  motionPreference?: MotionPreference
   frameClassName?: string
 }
 
@@ -101,12 +102,19 @@ export function PuzzleCanvas({
   phase = 'scrambled',
   revealRunId = 0,
   skipColorPhase = false,
+  motionPreference = 'auto',
   frameClassName = 'max-w-[min(86vw,560px)]',
 }: PuzzleCanvasProps) {
   const { items, canvasSize } = layout
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const [canvasPx, setCanvasPx] = useState<number>(canvasSize)
-  const reducedMotion = usePrefersReducedMotion()
+  const systemReducedMotion = usePrefersReducedMotion()
+  const reducedMotion =
+    motionPreference === 'full'
+      ? false
+      : motionPreference === 'reduced'
+        ? true
+        : systemReducedMotion
 
   useEffect(() => {
     const node = canvasRef.current

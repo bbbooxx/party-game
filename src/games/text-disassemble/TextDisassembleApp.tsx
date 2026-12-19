@@ -51,6 +51,7 @@ import type {
   DifficultyLevel,
   GameSettings,
   LayoutResult,
+  MotionPreference,
   PartItem,
   PuzzlePhase,
   PuzzlePreset,
@@ -69,6 +70,7 @@ type ProjectedRecord =
       phase: PuzzlePhase
       revealRunId: number
       skipColorPhase: boolean
+      motionPreference: MotionPreference
     }
 
 function toSafeProjectorState(
@@ -86,6 +88,7 @@ function toSafeProjectorState(
     phase: record.phase,
     revealRunId: record.revealRunId,
     skipColorPhase: record.skipColorPhase,
+    motionPreference: record.motionPreference,
   }
   if (record.phase === 'revealed') {
     base.answerChars = record.answerChars
@@ -149,6 +152,10 @@ export function TextDisassembleApp({
   const [phase, setPhase] = useState<PuzzlePhase>('scrambled')
   const [revealRunId, setRevealRunId] = useState(0)
   const [skipColorPhase, setSkipColorPhase] = useState(false)
+  const [enableRevealAnimation, setEnableRevealAnimation] = useState(true)
+  const motionPreference: MotionPreference = enableRevealAnimation
+    ? 'full'
+    : 'reduced'
   const [projectedMode, setProjectedMode] = useState<'standby' | 'playing'>(
     'standby',
   )
@@ -239,6 +246,7 @@ export function TextDisassembleApp({
       phase: 'scrambled',
       revealRunId,
       skipColorPhase,
+      motionPreference,
     }
     setPhase('scrambled')
     isDraftSyncedRef.current = true
@@ -249,11 +257,27 @@ export function TextDisassembleApp({
     activeWord,
     broadcastProjected,
     layout,
+    motionPreference,
     revealRunId,
     settings.colorByChar,
     settings.showCharCount,
     skipColorPhase,
   ])
+
+  const handleToggleRevealAnimation = useCallback(() => {
+    setEnableRevealAnimation((prev) => {
+      const nextEnabled = !prev
+      const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
+      const current = projectedRef.current
+      if (isDraftSyncedRef.current && current.mode === 'playing') {
+        broadcastProjected({
+          ...current,
+          motionPreference: nextPref,
+        })
+      }
+      return nextEnabled
+    })
+  }, [broadcastProjected])
 
   const handleSetStandby = useCallback(() => {
     isDraftSyncedRef.current = false
@@ -570,6 +594,7 @@ export function TextDisassembleApp({
           phase={phase}
           revealRunId={revealRunId}
           skipColorPhase={skipColorPhase}
+          motionPreference={motionPreference}
         />
 
         {/* Difficulty presets + 4 independent switches */}
@@ -615,7 +640,7 @@ export function TextDisassembleApp({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {(
               [
                 ['colorByChar', '同字同色'],
@@ -641,6 +666,21 @@ export function TextDisassembleApp({
                 />
               </label>
             ))}
+            <label
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs sm:text-sm"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <span>組裝動畫</span>
+              <input
+                type="checkbox"
+                checked={enableRevealAnimation}
+                onChange={handleToggleRevealAnimation}
+                className="h-4 w-4 cursor-pointer accent-[#2F3B52]"
+              />
+            </label>
           </div>
         </section>
 

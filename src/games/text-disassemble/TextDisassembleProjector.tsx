@@ -100,6 +100,7 @@ export function TextDisassembleProjector({
             phase={projectorState.phase}
             revealRunId={projectorState.revealRunId}
             skipColorPhase={projectorState.skipColorPhase}
+            motionPreference={projectorState.motionPreference}
             frameClassName="max-w-[min(90vh,90vw,780px)]"
           />
         </div>

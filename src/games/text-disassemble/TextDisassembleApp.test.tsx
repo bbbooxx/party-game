@@ -349,12 +349,18 @@ describe('TextDisassembleApp', () => {
     expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
   })
 
-  it('reveals answer in reduced motion mode when prefers-reduced-motion: reduce is enabled', async () => {
+  it('allows toggling 組裝動畫 to override system prefers-reduced-motion or switch to reduced motion mode', async () => {
     mockReducedMotion(true)
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const animationToggle = screen.getByRole('checkbox', { name: '組裝動畫' })
+    expect(animationToggle).toBeChecked()
+    expect(canvas).toHaveAttribute('data-motion-mode', 'full')
+
+    await user.click(animationToggle)
+    expect(animationToggle).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: /公布解答/ }))
 
     expect(canvas).toHaveAttribute('data-phase', 'revealed')
