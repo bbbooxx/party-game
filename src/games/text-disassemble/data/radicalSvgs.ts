@@ -25,6 +25,30 @@ export const JI_TOP_LEFT_RADICAL = '\uE001'
  */
 export const LIU_TOP_LEFT_RADICAL = '\uE002'
 
+/**
+ * Dedicated Unicode PUA codepoint representing the right-side 7-stroke
+ * component of 「龍」.
+ */
+export const LONG_RIGHT_RADICAL = '\uE003'
+
+/**
+ * Dedicated Unicode PUA codepoint representing the upper body of 「鳥」
+ * (excluding the bottom 灬 dots).
+ */
+export const NIAO_BODY_RADICAL = '\uE004'
+
+/**
+ * Dedicated Unicode PUA codepoint representing the upper body of 「烏」
+ * (excluding the bottom 灬 dots, without the eye stroke of 鳥).
+ */
+export const WU_BODY_RADICAL = '\uE005'
+
+/**
+ * Dedicated Unicode PUA codepoint representing the upper body of 「馬」
+ * (excluding the bottom 灬 dots).
+ */
+export const MA_BODY_RADICAL = '\uE006'
+
 const DEFAULT_STROKE_WIDTH = 7.5
 
 function makeSpec(
@@ -604,6 +628,64 @@ const ZHONG_BOTTOM = makeSpec(
   '眾字底',
 )
 
+// 龍字右半 7 畫部件 (上豎、上橫、中折橫、豎彎鉤、三右短橫)
+const LONG_RIGHT = makeSpec(
+  [
+    'M30 14 L30 38',
+    'M30 22 Q50 20 72 19',
+    'M30 38 Q52 36 74 35',
+    'M30 48 L30 78 Q30 88 52 88 L78 88 Q85 88 85 74',
+    'M32 56 Q52 54 68 53',
+    'M32 66 Q52 64 68 63',
+    'M32 76 Q52 74 68 73',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '龍字右半部件',
+)
+
+// 鳥字上半 7 畫部件 (不含四點底 灬)
+const NIAO_BODY = makeSpec(
+  [
+    'M46 12 Q42 18 36 24',
+    'M28 24 L28 74',
+    'M28 25 Q50 23 70 22 L68 54',
+    'M30 38 L66 37',
+    'M30 53 L68 52',
+    'M30 64 Q56 62 78 61',
+    'M28 74 Q54 72 82 71 Q80 86 72 92 Q66 94 58 88',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '鳥字上半部件',
+)
+
+// 烏字上半 6 畫部件 (不含四點底 灬，無眼橫)
+const WU_BODY = makeSpec(
+  [
+    'M46 12 Q42 18 36 24',
+    'M28 24 L28 74',
+    'M28 25 Q50 23 70 22 L68 52',
+    'M30 52 L68 51',
+    'M30 63 Q56 61 78 60',
+    'M28 74 Q54 72 82 71 Q80 86 72 92 Q66 94 58 88',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '烏字上半部件',
+)
+
+// 馬字上半 6 畫部件 (不含四點底 灬)
+const MA_BODY = makeSpec(
+  [
+    'M26 20 Q52 18 76 17',
+    'M28 20 L28 72',
+    'M52 20 L52 68',
+    'M30 37 L72 36',
+    'M30 53 L72 52',
+    'M28 72 Q54 70 82 69 Q80 86 72 92 Q66 94 58 88',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '馬字上半部件',
+)
+
 export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   // 水、手、草、辵與其 CJK Radicals Supplement 變體
   '氵': SHUI,
@@ -668,6 +750,10 @@ export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   '⺌': XIAO_STANDARD_TOP,
   [JI_TOP_LEFT_RADICAL]: JI_TOP_LEFT,
   [LIU_TOP_LEFT_RADICAL]: LIU_TOP_LEFT,
+  [LONG_RIGHT_RADICAL]: LONG_RIGHT,
+  [NIAO_BODY_RADICAL]: NIAO_BODY,
+  [WU_BODY_RADICAL]: WU_BODY,
+  [MA_BODY_RADICAL]: MA_BODY,
   '𠂇': ZUO_HAND,
   '𠂉': REN_TOP,
   '⺆': JIONG_FRAME,

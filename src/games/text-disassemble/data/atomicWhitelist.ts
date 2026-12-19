@@ -1,4 +1,11 @@
-import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './radicalSvgs'
+import {
+  JI_TOP_LEFT_RADICAL,
+  LIU_TOP_LEFT_RADICAL,
+  LONG_RIGHT_RADICAL,
+  MA_BODY_RADICAL,
+  NIAO_BODY_RADICAL,
+  WU_BODY_RADICAL,
+} from './radicalSvgs'
 
 /**
  * Atomic Component Whitelist (~400 characters)
@@ -18,11 +25,11 @@ const KANGXI_RADICALS =
   '見角言谷豆豕豸貝赤走足身車辛辰辵邑酉釆里' +
   '金長門阜隶隹雨青非' +
   '面革韭音頁風飛食首香' +
-  '馬骨高髟鬥鬯鬲鬼' +
-  '魚鳥鹵鹿麥麻' +
+  '骨高髟鬥鬯鬲鬼' +
+  '魚鹵鹿麥麻' +
   '黃黍黑黹' +
   '黽鼎鼓鼠' +
-  '鼻齊齒龍龜龠'
+  '鼻齊齒龜龠'
 
 // 2. Common radical variant forms & CJK radical supplements
 const RADICAL_VARIANTS =
@@ -52,4 +59,8 @@ export const ATOMIC_COMPONENT_WHITELIST: ReadonlySet<string> = new Set([
   ...Array.from(KANGXI_RADICALS + RADICAL_VARIANTS + VERIFIED_SOLO_ATOMS),
   JI_TOP_LEFT_RADICAL,
   LIU_TOP_LEFT_RADICAL,
+  LONG_RIGHT_RADICAL,
+  NIAO_BODY_RADICAL,
+  WU_BODY_RADICAL,
+  MA_BODY_RADICAL,
 ])
