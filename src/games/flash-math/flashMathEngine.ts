@@ -1,3 +1,4 @@
+import { clamp } from '../../platform/math'
 import type {
   FlashMathConfig,
   FlashMathOperator,
@@ -19,8 +20,6 @@ export const NUMBER_RANGE_LIMITS: Record<
   { min: number; max: number; label: string }
 > = {
   '1-9': { min: 1, max: 9, label: '1～9' },
-  '1-20': { min: 1, max: 20, label: '1～20' },
-  '1-99': { min: 1, max: 99, label: '1～99' },
 }
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
@@ -58,10 +57,6 @@ function randomInt(min: number, max: number, rng: () => number): number {
   const high = Math.floor(max)
   if (high <= low) return low
   return low + Math.floor(rng() * (high - low + 1))
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
 }
 
 function getDivisors(value: number): number[] {

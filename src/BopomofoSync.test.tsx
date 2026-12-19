@@ -3,81 +3,31 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { DEFAULT_TOPICS } from './games/bopomofo-party/bopomofoEngine'
+import {
+  installMockBroadcastChannel,
+  MockBroadcastChannel,
+} from './test/mockBroadcastChannel'
 
-class MockBroadcastChannel {
-  static channels = new Map<string, Set<MockBroadcastChannel>>()
-  static postedMessages: Array<{ channel: string; data: unknown }> = []
-  readonly name: string
-  onmessage: ((event: MessageEvent) => void) | null = null
-  private listeners = new Set<(event: MessageEvent) => void>()
-
-  constructor(name: string) {
-    this.name = name
-    let set = MockBroadcastChannel.channels.get(name)
-    if (!set) {
-      set = new Set()
-      MockBroadcastChannel.channels.set(name, set)
-    }
-    set.add(this)
-  }
-
-  postMessage(data: unknown) {
-    MockBroadcastChannel.postedMessages.push({ channel: this.name, data })
-    const peers = MockBroadcastChannel.channels.get(this.name)
-    if (!peers) return
-    for (const peer of peers) {
-      if (peer === this) continue
-      const event = new MessageEvent('message', { data })
-      peer.onmessage?.(event)
-      for (const listener of peer.listeners) {
-        listener(event)
-      }
-    }
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.add(listener)
-    }
-  }
-
-  removeEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.delete(listener)
-    }
-  }
-
-  close() {
-    MockBroadcastChannel.channels.get(this.name)?.delete(this)
-    this.listeners.clear()
-    this.onmessage = null
-  }
-
-  static reset() {
-    MockBroadcastChannel.channels.clear()
-    MockBroadcastChannel.postedMessages = []
-  }
-}
-
-const originalBroadcastChannel = globalThis.BroadcastChannel
+let restoreBroadcastChannel: (() => void) | null = null
+let postedMessages: Array<{ channel: string; data: unknown }> = []
 
 beforeEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: MockBroadcastChannel,
-  })
+  postedMessages = []
+  restoreBroadcastChannel = installMockBroadcastChannel()
+  const originalPostMessage = MockBroadcastChannel.prototype.postMessage
+  vi.spyOn(MockBroadcastChannel.prototype, 'postMessage').mockImplementation(
+    function (this: MockBroadcastChannel, data: unknown) {
+      postedMessages.push({ channel: this.name, data })
+      return originalPostMessage.call(this, data)
+    },
+  )
   window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: originalBroadcastChannel,
-  })
+  restoreBroadcastChannel?.()
+  restoreBroadcastChannel = null
+  postedMessages = []
   window.history.replaceState({}, '', '/')
   vi.restoreAllMocks()
 })
@@ -146,7 +96,7 @@ describe('Bopomofo party game switching and dual-window sync', () => {
     await user.click(host.getByRole('button', { name: /詞擅團體/ }))
 
     // SWITCH_GAME message must have been posted
-    const switchMsg = MockBroadcastChannel.postedMessages.find(
+    const switchMsg = postedMessages.find(
       (m) =>
         (m.data as { type?: string; gameId?: string })?.type === 'SWITCH_GAME' &&
         (m.data as { gameId?: string })?.gameId === 'bopomofo-party',

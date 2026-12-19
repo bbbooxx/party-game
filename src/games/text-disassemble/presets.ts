@@ -1,5 +1,5 @@
 import { decomposeWord } from './idsDecomposer'
-import type { PuzzlePreset } from './types'
+import type { PartItem, PuzzlePreset } from './types'
 
 export const ALL_CATEGORIES = '全部'
 
@@ -7,18 +7,7 @@ export const DEFAULT_PRESET: PuzzlePreset = {
   id: 'mrt-songjiang-nanjing',
   answer: '松江南京',
   category: '台北捷運站',
-  parts: [
-    { id: '0-0', text: '木', charIndex: 0 },
-    { id: '0-1', text: '公', charIndex: 0 },
-    { id: '1-0', text: '氵', charIndex: 1 },
-    { id: '1-1', text: '工', charIndex: 1 },
-    { id: '2-0', text: '十', charIndex: 2 },
-    { id: '2-1', text: '冂', charIndex: 2 },
-    { id: '2-2', text: '干', charIndex: 2 },
-    { id: '3-0', text: '亠', charIndex: 3 },
-    { id: '3-1', text: '口', charIndex: 3 },
-    { id: '3-2', text: '小', charIndex: 3 },
-  ],
+  parts: [],
 }
 
 interface RawPresetEntry {
@@ -57,9 +46,19 @@ export const PRESET_BANK: readonly PuzzlePreset[] = [
   DEFAULT_PRESET,
   ...RAW_PRESET_ENTRIES.map((entry) => ({
     ...entry,
-    parts: decomposeWord(entry.answer).parts,
+    parts: [],
   })),
 ]
+
+const lazyPartsCache = new Map<string, PartItem[]>()
+
+function resolvePresetParts(preset: PuzzlePreset): PartItem[] {
+  const cached = lazyPartsCache.get(preset.id)
+  if (cached) return cached
+  const parts = decomposeWord(preset.answer).parts
+  lazyPartsCache.set(preset.id, parts)
+  return parts
+}
 
 export const PRESET_CATEGORIES: readonly string[] = Array.from(
   new Set(PRESET_BANK.map((preset) => preset.category)),
@@ -91,5 +90,9 @@ export function pickRandomPreset(
     filtered.length - 1,
     Math.max(0, Math.floor(rng() * filtered.length)),
   )
-  return filtered[index]
+  const chosen = filtered[index]
+  return {
+    ...chosen,
+    parts: resolvePresetParts(chosen),
+  }
 }

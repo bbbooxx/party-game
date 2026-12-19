@@ -1,5 +1,5 @@
-import { Maximize2, Minimize2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { FullscreenButton } from '../../platform/FullscreenButton'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
 import {
   createSyncChannel,
@@ -61,25 +61,11 @@ export function EnglishScrambleProjector({
         <EnglishScrambleStage state={projectorState} variant="projector" />
       </div>
 
-      <button
-        type="button"
-        onClick={() => void toggleFullscreen()}
-        aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
-        title="切換全螢幕（快捷鍵 F）"
-        className="fixed right-4 bottom-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs tracking-wider opacity-40 shadow-sm transition hover:opacity-100 focus-visible:opacity-100"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-          color: PAPER_THEME.inkDefault,
-        }}
-      >
-        {isFullscreen ? (
-          <Minimize2 className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
-        )}
-        <span>{isFullscreen ? '結束全螢幕' : '全螢幕'}</span>
-      </button>
+      <FullscreenButton
+        isFullscreen={isFullscreen}
+        onToggle={() => void toggleFullscreen()}
+        variant="floating"
+      />
     </div>
   )
 }

@@ -1,5 +1,4 @@
 export type WordCueMode = 'bookend' | 'topic'
-export type WordCueCase = 'upper' | 'lower'
 
 export interface WordCueRound {
   roundId: number
@@ -14,6 +13,5 @@ export interface WordCueRound {
 
 export interface WordCueProjectorState {
   mode: WordCueMode
-  letterCase: WordCueCase
   round: WordCueRound
 }

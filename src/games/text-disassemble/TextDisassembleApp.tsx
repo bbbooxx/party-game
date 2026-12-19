@@ -3,8 +3,6 @@ import {
   ChevronUp,
   Dices,
   ExternalLink,
-  Maximize2,
-  Minimize2,
   Minus,
   Monitor,
   MonitorOff,
@@ -18,8 +16,8 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../platform/FullscreenButton'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
-import { buildProjectorUrl } from '../../platform/projectorUrl'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -28,6 +26,11 @@ import {
 } from '../../platform/syncChannel'
 import { getCharColor, PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
+import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import {
+  type AppViewMode,
+  resolveInitialViewMode,
+} from '../../platform/viewMode'
 import { ExportCardActions } from './components/ExportCardActions'
 import { PuzzleCanvas } from './components/PuzzleCanvas'
 import { RadicalGlyph } from './components/RadicalGlyph'
@@ -84,9 +87,52 @@ function toSafeProjectorState(
   if (record.mode === 'standby') {
     return { mode: 'standby' }
   }
-  const base: TextDisassembleProjectorState = {
+  if (record.phase === 'revealed') {
+    return {
+      mode: 'playing',
+      layout: record.layout,
+      colorByChar: record.colorByChar,
+      showCharCount: record.showCharCount,
+      charCount: record.charCount,
+      phase: record.phase,
+      revealRunId: record.revealRunId,
+      skipColorPhase: record.skipColorPhase,
+      motionPreference: record.motionPreference,
+      answerChars: record.answerChars,
+    }
+  }
+  const safeItems = record.layout.items.map((item, idx) => {
+    const safeItem: {
+      id: string
+      text: string
+      x: number
+      y: number
+      fontSize: number
+      rotation: number
+      scale: number
+      box: typeof item.box
+      color?: string
+    } = {
+      id: `tile-${idx}`,
+      text: item.text,
+      x: item.x,
+      y: item.y,
+      fontSize: item.fontSize,
+      rotation: item.rotation,
+      scale: item.scale,
+      box: item.box,
+    }
+    if (record.colorByChar) {
+      safeItem.color = getCharColor(item.charIndex)
+    }
+    return safeItem
+  })
+  return {
     mode: 'playing',
-    layout: record.layout,
+    layout: {
+      ...record.layout,
+      items: safeItems,
+    },
     colorByChar: record.colorByChar,
     showCharCount: record.showCharCount,
     charCount: record.charCount,
@@ -95,18 +141,6 @@ function toSafeProjectorState(
     skipColorPhase: record.skipColorPhase,
     motionPreference: record.motionPreference,
   }
-  if (record.phase === 'revealed') {
-    base.answerChars = record.answerChars
-  }
-  return base
-}
-
-type AppViewMode = 'solo' | 'host'
-
-function resolveInitialViewMode(): AppViewMode {
-  if (typeof window === 'undefined') return 'solo'
-  const params = new URLSearchParams(window.location.search)
-  return params.get('mode') === 'host' ? 'host' : 'solo'
 }
 
 interface TextDisassembleAppProps {
@@ -175,7 +209,8 @@ export function TextDisassembleApp({
     'standby',
   )
   const [isDraftSynced, setIsDraftSynced] = useState(false)
-  const [popupBlocked, setPopupBlocked] = useState(false)
+  const { popupBlocked, openProjector: handleOpenProjector } =
+    useProjectorWindow(TEXT_DISASSEMBLE_GAME_ID)
 
   const syncChannelRef = useRef<SyncChannel<TextDisassembleProjectorState> | null>(
     null,
@@ -246,21 +281,6 @@ export function TextDisassembleApp({
     setViewMode(nextMode)
     if (nextMode === 'solo') {
       setIsTweakExpanded(false)
-    }
-  }, [])
-
-  const handleOpenProjector = useCallback(() => {
-    if (typeof window === 'undefined') return
-    const opened = window.open(
-      buildProjectorUrl(),
-      'party-game-projector',
-      'popup=yes,width=1280,height=720',
-    )
-    if (!opened) {
-      setPopupBlocked(true)
-    } else {
-      setPopupBlocked(false)
-      opened.focus?.()
     }
   }, [])
 
@@ -607,25 +627,11 @@ export function TextDisassembleApp({
                     : '草稿尚未推送'}
                 ）
               </span>
-              <button
-                type="button"
-                onClick={() => void toggleFullscreen()}
-                aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
-                title="切換全螢幕（快捷鍵 F）"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {isFullscreen ? '結束全螢幕' : '全螢幕'}
-              </button>
+              <FullscreenButton
+                isFullscreen={isFullscreen}
+                onToggle={() => void toggleFullscreen()}
+                variant="inline"
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

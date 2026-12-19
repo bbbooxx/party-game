@@ -6,11 +6,16 @@ import {
   computeAnswerTargets,
   computePartRevealTarget,
 } from '../revealTimeline'
-import type { LayoutResult, MotionPreference, PuzzlePhase } from '../types'
+import type {
+  LayoutResult,
+  MotionPreference,
+  PuzzlePhase,
+  SafeProjectorLayoutResult,
+} from '../types'
 import { RadicalGlyph } from './RadicalGlyph'
 
 export interface PuzzleCanvasProps {
-  layout: LayoutResult
+  layout: LayoutResult | SafeProjectorLayoutResult
   answerChars?: string[]
   colorByChar?: boolean
   showCharCount?: boolean
@@ -202,7 +207,12 @@ export function PuzzleCanvas({
           const leftPercent = (item.x / canvasSize) * 100
           const topPercent = (item.y / canvasSize) * 100
           const fontSizeCqw = (item.fontSize / canvasSize) * 100
-          const charColor = getCharColor(item.charIndex)
+          const explicitColor = 'color' in item ? item.color : undefined
+          const charColor =
+            explicitColor ??
+            (item.charIndex !== undefined
+              ? getCharColor(item.charIndex)
+              : PAPER_THEME.inkDefault)
           const scrambledColor = colorByChar
             ? charColor
             : PAPER_THEME.inkDefault
@@ -227,8 +237,9 @@ export function PuzzleCanvas({
             )
           }
 
-          const target = answerTargets[item.charIndex] ?? {
-            charIndex: item.charIndex,
+          const charIndex = item.charIndex ?? 0
+          const target = answerTargets[charIndex] ?? {
+            charIndex,
             x: canvasSize / 2,
             y: canvasSize / 2,
           }

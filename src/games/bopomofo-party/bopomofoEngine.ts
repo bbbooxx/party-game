@@ -171,8 +171,8 @@ export function drawBopomofoRound(
   const prevPairKey =
     previousRound?.mode === 'pair' ? previousRound.symbols.join('') : undefined
   const maxAttempts = 12
-  let first = pickFrom(pool, random)
-  let second = pickFrom(pool, random)
+  let first = ''
+  let second = ''
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     first = pickFrom(pool, random)
@@ -228,7 +228,7 @@ export function rerollPairSlot(
   const otherSymbol = round.symbols[otherIndex] ?? round.symbols[0]
 
   const candidates = allowDuplicate
-    ? pool
+    ? pool.filter((s) => s !== currentSymbol)
     : pool.filter((s) => s !== otherSymbol && s !== currentSymbol)
   const fallbackCandidates = allowDuplicate
     ? pool

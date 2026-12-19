@@ -1,20 +1,14 @@
 import { motion, MotionConfig } from 'framer-motion'
 import { PAPER_THEME } from '../../../platform/theme'
-import type { WordCueCase, WordCueRound } from '../types'
+import type { WordCueRound } from '../types'
 
 export interface WordCueStageProps {
   round: WordCueRound
-  letterCase: WordCueCase
   variant?: 'host' | 'projector'
-}
-
-function formatLetter(letter: string, letterCase: WordCueCase): string {
-  return letterCase === 'lower' ? letter.toLowerCase() : letter.toUpperCase()
 }
 
 export function WordCueStage({
   round,
-  letterCase,
   variant = 'host',
 }: WordCueStageProps) {
   const isProjector = variant === 'projector'
@@ -27,7 +21,6 @@ export function WordCueStage({
         aria-label="英文聯想搶答舞台"
         data-mode={round.mode}
         data-round-id={round.roundId}
-        data-case={letterCase}
         className={`w-full rounded-2xl p-2.5 shadow-lg sm:p-3 ${
           isProjector
             ? 'max-w-[min(92vw,920px)]'
@@ -153,7 +146,7 @@ export function WordCueStage({
                           : 'text-[clamp(3.75rem,11vw,6.75rem)]'
                       }`}
                     >
-                      {formatLetter(letter, letterCase)}
+                      {letter.toUpperCase()}
                     </span>
                   </motion.div>
                 </div>

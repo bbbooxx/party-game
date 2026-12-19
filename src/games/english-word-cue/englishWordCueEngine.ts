@@ -147,8 +147,8 @@ export function drawWordCueRound(
   const prevPairKey =
     previousRound?.mode === 'bookend' ? previousRound.letters.join('') : undefined
   const maxAttempts = 12
-  let start = pickFrom(startPool, random)
-  let end = pickFrom(endPool, random)
+  let start = ''
+  let end = ''
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     start = pickFrom(startPool, random)

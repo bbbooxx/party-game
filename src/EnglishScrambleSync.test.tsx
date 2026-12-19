@@ -1,81 +1,31 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import {
+  installMockBroadcastChannel,
+  MockBroadcastChannel,
+} from './test/mockBroadcastChannel'
 
-class MockBroadcastChannel {
-  static channels = new Map<string, Set<MockBroadcastChannel>>()
-  static postedMessages: Array<{ channel: string; data: unknown }> = []
-  readonly name: string
-  onmessage: ((event: MessageEvent) => void) | null = null
-  private listeners = new Set<(event: MessageEvent) => void>()
-
-  constructor(name: string) {
-    this.name = name
-    let set = MockBroadcastChannel.channels.get(name)
-    if (!set) {
-      set = new Set()
-      MockBroadcastChannel.channels.set(name, set)
-    }
-    set.add(this)
-  }
-
-  postMessage(data: unknown) {
-    MockBroadcastChannel.postedMessages.push({ channel: this.name, data })
-    const peers = MockBroadcastChannel.channels.get(this.name)
-    if (!peers) return
-    for (const peer of peers) {
-      if (peer === this) continue
-      const event = new MessageEvent('message', { data })
-      peer.onmessage?.(event)
-      for (const listener of peer.listeners) {
-        listener(event)
-      }
-    }
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.add(listener)
-    }
-  }
-
-  removeEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.delete(listener)
-    }
-  }
-
-  close() {
-    MockBroadcastChannel.channels.get(this.name)?.delete(this)
-    this.listeners.clear()
-    this.onmessage = null
-  }
-
-  static reset() {
-    MockBroadcastChannel.channels.clear()
-    MockBroadcastChannel.postedMessages = []
-  }
-}
-
-const originalBroadcastChannel = globalThis.BroadcastChannel
+let restoreBroadcastChannel: (() => void) | null = null
+let postedMessages: Array<{ channel: string; data: unknown }> = []
 
 beforeEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: MockBroadcastChannel,
-  })
+  postedMessages = []
+  restoreBroadcastChannel = installMockBroadcastChannel()
+  const originalPostMessage = MockBroadcastChannel.prototype.postMessage
+  vi.spyOn(MockBroadcastChannel.prototype, 'postMessage').mockImplementation(
+    function (this: MockBroadcastChannel, data: unknown) {
+      postedMessages.push({ channel: this.name, data })
+      return originalPostMessage.call(this, data)
+    },
+  )
   window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: originalBroadcastChannel,
-  })
+  restoreBroadcastChannel?.()
+  restoreBroadcastChannel = null
+  postedMessages = []
   window.history.replaceState({}, '', '/')
   vi.restoreAllMocks()
 })
@@ -133,7 +83,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
 
     fireEvent.click(host.getByRole('button', { name: /瞎拼英文/ }))
 
-    const switchMsg = MockBroadcastChannel.postedMessages.find(
+    const switchMsg = postedMessages.find(
       (m) =>
         (m.data as { type?: string; gameId?: string })?.type ===
           'SWITCH_GAME' &&
@@ -144,7 +94,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文投影待機畫面' }),
     ).toBeInTheDocument()
 
-    const readyMsg = MockBroadcastChannel.postedMessages.find(
+    const readyMsg = postedMessages.find(
       (m) =>
         (m.data as { type?: string; gameId?: string })?.type ===
           'PROJECTOR_READY' &&
@@ -199,7 +149,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.queryByTestId('hint-first-letter-slot'),
     ).not.toBeInTheDocument()
 
-    const scrambledMessages = MockBroadcastChannel.postedMessages
+    const scrambledMessages = postedMessages
       .filter((m) => m.channel === 'es-live-sync')
       .map((m) => m.data as { type?: string; state?: Record<string, unknown> })
       .filter((d) => d.type === 'SYNC_STATE' && d.state?.phase === 'scrambled')
@@ -239,7 +189,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByTestId('scramble-revealed-answer'),
     ).toHaveTextContent('BANANA')
 
-    const revealedMessages = MockBroadcastChannel.postedMessages
+    const revealedMessages = postedMessages
       .filter((m) => m.channel === 'es-live-sync')
       .map((m) => m.data as { type?: string; state?: Record<string, unknown> })
       .filter((d) => d.type === 'SYNC_STATE' && d.state?.phase === 'revealed')

@@ -128,13 +128,27 @@ describe('bopomofoEngine', () => {
     expect(rerolledLeft.symbols[0]).not.toBe('ㄆ')
     expect(rerolledLeft.symbols[0]).not.toBe('ㄅ')
 
-    // When allowDuplicate is true, colliding with the other slot is permitted
+    // When allowDuplicate is true, colliding with the other slot is permitted,
+    // while still avoiding currentSymbol ('ㄆ') whenever other candidates exist
     const rerolledAllowDup = rerollPairSlot(initial, 1, {
       allowDuplicate: true,
       includeAllZhuyin: false,
       random: () => 0,
     })
     expect(rerolledAllowDup.symbols).toEqual(['ㄅ', 'ㄅ'])
+
+    const initialSameLeft = {
+      roundId: 5,
+      mode: 'pair' as const,
+      symbols: ['ㄅ', 'ㄅ'] as [string, string],
+    }
+    const rerolledAvoidCurrent = rerollPairSlot(initialSameLeft, 1, {
+      allowDuplicate: true,
+      includeAllZhuyin: false,
+      random: () => 0,
+    })
+    expect(rerolledAvoidCurrent.symbols[0]).toBe('ㄅ')
+    expect(rerolledAvoidCurrent.symbols[1]).not.toBe('ㄅ')
   })
 
   it('draws a topic + single symbol in topic mode and respects manual topic selection', () => {
