@@ -1,0 +1,392 @@
+/**
+ * High-frequency variant CJK radical SVG vector library.
+ *
+ * All glyphs share a unified 100x100 viewBox and hard-pen regular-script (硬筆楷書)
+ * stroke weight (~7.5 units) to harmonize visually with Iansui (芫荽體).
+ * Rendering uses `currentColor` so radicals seamlessly inherit monochrome or
+ * color-by-char palette styles from their parent container.
+ */
+export interface RadicalSvgSpec {
+  readonly viewBox: '0 0 100 100'
+  readonly strokeWidth: number
+  readonly paths: readonly string[]
+}
+
+const DEFAULT_STROKE_WIDTH = 7.5
+
+function makeSpec(
+  paths: readonly string[],
+  strokeWidth: number = DEFAULT_STROKE_WIDTH,
+): RadicalSvgSpec {
+  return {
+    viewBox: '0 0 100 100',
+    strokeWidth,
+    paths,
+  }
+}
+
+// Core canonical radical strokes (100x100 grid, calligraphic curve proportions)
+const SHUI = makeSpec([
+  'M35 16 Q42 22 47 28',
+  'M27 42 Q35 47 41 53',
+  'M30 85 Q42 70 54 54',
+])
+
+const SHOU = makeSpec([
+  'M22 34 Q42 32 62 30',
+  'M46 12 L46 82 Q46 90 36 86 L31 83',
+  'M20 62 Q40 54 62 44',
+])
+
+const CAO = makeSpec([
+  'M14 48 Q50 45 86 44',
+  'M34 26 L36 66',
+  'M66 24 L64 66',
+])
+
+const CHUO = makeSpec([
+  'M22 18 Q28 24 34 30',
+  'M14 48 Q24 46 32 45 Q24 56 18 66 Q26 68 30 76',
+  'M12 84 Q24 76 34 78 Q56 84 88 84',
+])
+
+const MIAN = makeSpec([
+  'M48 16 Q52 24 54 31',
+  'M20 34 Q18 46 14 54',
+  'M20 35 Q52 33 84 32 Q81 42 75 50',
+])
+
+const GUANG = makeSpec([
+  'M50 12 Q53 19 55 25',
+  'M22 28 Q54 26 86 25',
+  'M26 28 Q25 60 14 88',
+])
+
+const NE = makeSpec([
+  'M52 10 Q55 17 57 22',
+  'M24 25 Q56 23 86 22',
+  'M28 25 Q27 58 16 88',
+  'M12 40 Q18 45 22 50',
+  'M10 68 Q18 63 25 58',
+])
+
+const YI_RADICAL = makeSpec([
+  'M44 12 Q48 18 51 24',
+  'M24 34 Q42 31 58 29 Q44 50 22 68',
+  'M45 48 L45 88',
+  'M64 42 Q58 49 52 54',
+  'M47 52 Q56 58 64 65',
+])
+
+const SHI_RADICAL = makeSpec([
+  'M44 12 Q49 18 52 24',
+  'M24 36 Q42 33 58 31 Q44 52 22 70',
+  'M45 50 L45 88',
+  'M48 53 Q56 59 63 65',
+])
+
+const MI_RADICAL = makeSpec([
+  'M48 12 Q39 26 30 37 L50 36',
+  'M60 26 Q46 44 30 60 L58 56',
+  'M55 48 Q60 55 64 62',
+  'M28 74 Q26 82 23 88',
+  'M44 72 Q45 80 46 86',
+  'M58 70 Q62 77 66 84',
+])
+
+const JIN_RADICAL = makeSpec([
+  'M48 12 Q36 32 18 50',
+  'M48 18 Q58 26 66 34',
+  'M32 42 L60 40',
+  'M26 58 L64 56',
+  'M46 42 L46 82',
+  'M28 68 Q32 74 35 78',
+  'M62 66 Q57 73 53 78',
+  'M24 86 Q44 82 66 76',
+])
+
+const SHI_FOOD = makeSpec([
+  'M48 12 Q36 28 18 44',
+  'M48 16 Q58 24 66 32',
+  'M45 28 Q48 33 50 36',
+  'M32 40 L60 38 L58 60 L32 62',
+  'M33 50 L58 49',
+  'M32 40 L32 86 Q44 80 56 72',
+])
+
+const BA_TOP = makeSpec([
+  'M34 36 Q39 48 43 58',
+  'M68 34 Q62 48 55 60',
+])
+
+const JIONG = makeSpec([
+  'M22 22 L22 86',
+  'M22 24 Q50 22 78 22 L78 82 Q78 88 68 85 L62 82',
+])
+
+const TOU = makeSpec([
+  'M48 24 Q51 34 53 42',
+  'M16 54 Q50 51 84 50',
+])
+
+const SI = makeSpec([
+  'M52 18 Q38 46 24 72 Q48 70 76 64',
+  'M66 48 Q74 62 82 78',
+])
+
+const REN = makeSpec([
+  'M56 14 Q42 38 22 58',
+  'M44 38 L44 88',
+])
+
+const CHI = makeSpec([
+  'M56 14 Q44 28 28 40',
+  'M58 34 Q42 52 24 68',
+  'M44 52 L44 88',
+])
+
+const XIN_LEFT = makeSpec([
+  'M28 38 Q26 50 22 60',
+  'M48 14 L48 88',
+  'M52 34 Q60 41 66 48',
+])
+
+const QUAN = makeSpec([
+  'M58 18 Q44 32 24 44',
+  'M30 22 Q56 44 54 78 Q52 88 42 84 L36 81',
+  'M50 48 Q38 62 24 74',
+])
+
+const FU = makeSpec([
+  'M34 18 L64 16 Q56 32 46 42 Q64 52 62 66 Q60 76 48 74 L42 72',
+  'M34 18 L34 88',
+])
+
+const PU = makeSpec([
+  'M42 14 Q36 32 26 48',
+  'M36 34 Q54 32 74 30',
+  'M62 34 Q54 62 24 84',
+  'M36 46 Q52 66 76 86',
+])
+
+const HUO_BOTTOM = makeSpec([
+  'M22 46 Q20 60 15 70',
+  'M40 48 Q42 58 43 68',
+  'M58 48 Q61 58 63 68',
+  'M74 46 Q81 58 86 70',
+])
+
+const ZHAO_TOP = makeSpec([
+  'M72 22 Q48 28 22 32',
+  'M28 46 Q32 58 34 68',
+  'M50 44 Q52 56 53 66',
+  'M76 42 Q70 56 64 68',
+])
+
+const ZHU = makeSpec([
+  'M30 20 Q24 36 16 48',
+  'M26 34 L46 33',
+  'M34 35 Q37 46 38 56',
+  'M64 18 Q58 34 50 46',
+  'M60 32 L84 31',
+  'M68 33 Q71 45 72 56',
+])
+
+const ROU_MOON = makeSpec([
+  'M30 18 L30 56 Q29 74 20 88',
+  'M30 20 Q50 18 68 18 L68 82 Q68 88 58 85 L52 82',
+  'M31 42 L67 41',
+  'M31 60 L67 59',
+])
+
+const DAO_RIGHT = makeSpec([
+  'M38 26 L38 66',
+  'M64 14 L64 84 Q64 90 54 87 L48 84',
+])
+
+const JIE = makeSpec([
+  'M32 22 L66 20 L66 60 Q66 68 56 66 L50 64',
+  'M32 22 L32 88',
+])
+
+const KAN = makeSpec([
+  'M22 26 L22 76 L78 76',
+  'M78 24 L78 80',
+])
+
+const BAO = makeSpec([
+  'M42 14 Q32 34 18 48',
+  'M36 30 Q58 28 78 28 Q76 62 68 82 Q64 88 54 84 L48 81',
+])
+
+const XI = makeSpec([
+  'M20 22 L82 20',
+  'M24 22 L24 80 L84 78',
+])
+
+const YIN = makeSpec([
+  'M18 32 L38 28 Q30 44 22 56 L38 54 Q30 72 16 84',
+  'M18 60 Q44 76 86 84',
+])
+
+const GONG_BOTTOM = makeSpec([
+  'M16 54 Q50 51 84 50',
+  'M38 26 Q38 62 24 84',
+  'M64 24 L64 86',
+])
+
+const YI_ARROW = makeSpec([
+  'M18 44 Q50 40 82 36',
+  'M48 14 Q54 58 76 84 Q82 88 84 74',
+  'M64 18 Q71 23 76 28',
+])
+
+const SHAN = makeSpec([
+  'M64 18 Q50 30 32 40',
+  'M68 42 Q52 56 30 66',
+  'M72 64 Q54 78 26 88',
+])
+
+const JI_SNOUT = makeSpec([
+  'M24 26 L74 24 L70 76',
+  'M18 52 L82 50',
+  'M24 76 L72 74',
+])
+
+const XIAO_TOP = makeSpec([
+  'M28 36 Q33 48 36 58',
+  'M50 30 Q51 44 52 56',
+  'M74 34 Q68 48 62 60',
+])
+
+const ZUO_HAND = makeSpec([
+  'M18 36 Q50 33 84 32',
+  'M50 14 Q42 54 18 84',
+])
+
+const YONG_TOP = makeSpec([
+  'M28 24 L68 22 Q56 38 44 48',
+  'M40 44 Q48 52 54 60',
+])
+
+const HU_TIGER = makeSpec([
+  'M50 12 L50 30',
+  'M50 20 L70 19',
+  'M24 32 L78 30 Q74 38 68 44',
+  'M26 32 Q25 62 16 86',
+  'M30 52 Q50 48 68 46',
+  'M46 36 L46 58 Q46 64 56 64 L68 64',
+])
+
+const WANG_NET = makeSpec([
+  'M18 32 L22 64',
+  'M18 34 L82 32 L78 64',
+  'M40 34 L41 62',
+  'M60 33 L59 62',
+  'M22 62 L78 60',
+])
+
+const ZU_LEFT = makeSpec([
+  'M28 20 L56 18 L54 40 L30 42 Z',
+  'M42 41 L42 78',
+  'M43 56 L58 54',
+  'M26 54 L26 82',
+  'M20 84 Q40 78 62 70',
+])
+
+const BING_LEFT = makeSpec([
+  'M34 24 Q42 30 48 38',
+  'M28 76 Q42 64 54 50',
+])
+
+const MI_COVER = makeSpec([
+  'M20 34 Q18 46 14 54',
+  'M20 35 Q52 33 84 32 Q81 42 75 50',
+])
+
+const REN_TOP = makeSpec([
+  'M40 16 Q32 36 18 52',
+  'M34 34 Q56 32 82 30',
+])
+
+export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
+  // 水、手、草、辵與其 CJK Radicals Supplement 變體
+  '氵': SHUI,
+  '⺡': SHUI,
+  '扌': SHOU,
+  '⺘': SHOU,
+  '艹': CAO,
+  '⺾': CAO,
+  '⺿': CAO,
+  '辶': CHUO,
+  '⻌': CHUO,
+  '⻍': CHUO,
+
+  // 屋頂、包圍與病字頭
+  '宀': MIAN,
+  '冖': MI_COVER,
+  '广': GUANG,
+  '疒': NE,
+  '虍': HU_TIGER,
+
+  // 衣、示、糸、金、食旁與其變體
+  '衤': YI_RADICAL,
+  '⻂': YI_RADICAL,
+  '礻': SHI_RADICAL,
+  '⺭': SHI_RADICAL,
+  '糹': MI_RADICAL,
+  '釒': JIN_RADICAL,
+  '⻐': JIN_RADICAL,
+  '飠': SHI_FOOD,
+  '⻠': SHI_FOOD,
+
+  // 高頻頭、框、側偏旁
+  '丷': BA_TOP,
+  '冂': JIONG,
+  '亠': TOU,
+  '厶': SI,
+  '亻': REN,
+  '彳': CHI,
+  '忄': XIN_LEFT,
+  '犭': QUAN,
+  '阝': FU,
+  '⻖': FU,
+  '⻏': FU,
+  '攵': PU,
+  '灬': HUO_BOTTOM,
+  '爫': ZHAO_TOP,
+  '竹': ZHU,
+  '⺮': ZHU,
+  '⺼': ROU_MOON,
+  '刂': DAO_RIGHT,
+  '卩': JIE,
+  '凵': KAN,
+  '勹': BAO,
+  '匸': XI,
+  '廴': YIN,
+  '廾': GONG_BOTTOM,
+  '弋': YI_ARROW,
+  '彡': SHAN,
+  '彐': JI_SNOUT,
+  '⺍': XIAO_TOP,
+  '𠂇': ZUO_HAND,
+  '𠂉': REN_TOP,
+  '龴': YONG_TOP,
+  '罒': WANG_NET,
+  '⺳': WANG_NET,
+  '⻊': ZU_LEFT,
+  '𧾷': ZU_LEFT,
+  '冫': BING_LEFT,
+}
+
+export const SUPPORTED_RADICAL_SVGS: ReadonlySet<string> = new Set(
+  Object.keys(RADICAL_SVG_MAP),
+)
+
+export function hasRadicalSvg(text: string): boolean {
+  return SUPPORTED_RADICAL_SVGS.has(text)
+}
+
+export function getRadicalSvg(text: string): RadicalSvgSpec | undefined {
+  return RADICAL_SVG_MAP[text]
+}

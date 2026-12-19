@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import {
+  getRadicalSvg,
+  hasRadicalSvg,
+  RADICAL_SVG_MAP,
+  SUPPORTED_RADICAL_SVGS,
+} from './data/radicalSvgs'
+
+const REQUIRED_HIGH_FREQ_RADICALS = [
+  '氵', '扌', '艹', '辶', '宀', '广', '疒', '衤', '礻', '糹',
+  '釒', '飠', '丷', '冂', '亠', '厶', '亻', '彳', '忄', '犭',
+  '阝', '⻖', '⻏', '攵', '灬', '爫', '竹', '⺮', '⺼', '刂',
+  '卩', '凵', '勹', '匸', '廴', '廾', '弋', '彡', '彐', '⺍',
+  '𠂇', '龴', '虍', '罒', '⺳', '⻊', '⻌', '⻍', '⺡', '⺘',
+  '⺾', '⺿',
+]
+
+describe('radicalSvgs library', () => {
+  it('provides at least 50 high-frequency variant radicals including all required radicals', () => {
+    expect(SUPPORTED_RADICAL_SVGS.size).toBeGreaterThanOrEqual(50)
+    expect(Object.keys(RADICAL_SVG_MAP).length).toBe(SUPPORTED_RADICAL_SVGS.size)
+
+    for (const radical of REQUIRED_HIGH_FREQ_RADICALS) {
+      expect(hasRadicalSvg(radical), `missing SVG for radical ${radical}`).toBe(true)
+      const spec = getRadicalSvg(radical)
+      expect(spec).toBeDefined()
+      expect(spec?.viewBox).toBe('0 0 100 100')
+      expect(spec?.paths.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('returns false / undefined for regular characters and unsupported glyphs', () => {
+    expect(hasRadicalSvg('工')).toBe(false)
+    expect(hasRadicalSvg('口')).toBe(false)
+    expect(hasRadicalSvg('𧘇')).toBe(false)
+    expect(getRadicalSvg('工')).toBeUndefined()
+  })
+})

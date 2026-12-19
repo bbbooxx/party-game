@@ -1,5 +1,6 @@
 import { getCharColor, PAPER_THEME } from '../../../platform/theme'
 import type { LayoutResult } from '../types'
+import { RadicalGlyph } from './RadicalGlyph'
 
 interface PuzzleCanvasProps {
   layout: LayoutResult
@@ -38,7 +39,7 @@ export function PuzzleCanvas({ layout, colorByChar = false }: PuzzleCanvasProps)
             <span
               key={item.id}
               data-testid="puzzle-part"
-              className="absolute leading-none transition-all duration-300 ease-out"
+              className="absolute inline-flex items-center justify-center leading-none transition-all duration-300 ease-out"
               style={{
                 left: `${leftPercent.toFixed(3)}%`,
                 top: `${topPercent.toFixed(3)}%`,
@@ -48,7 +49,7 @@ export function PuzzleCanvas({ layout, colorByChar = false }: PuzzleCanvasProps)
                 transform: `translate(-50%, -50%) rotate(${item.rotation.toFixed(2)}deg) scale(${item.scale.toFixed(3)})`,
               }}
             >
-              {item.text}
+              <RadicalGlyph text={item.text} />
             </span>
           )
         })}
