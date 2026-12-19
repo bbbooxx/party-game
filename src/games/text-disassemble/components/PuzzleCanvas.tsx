@@ -4,9 +4,16 @@ import type { LayoutResult } from '../types'
 interface PuzzleCanvasProps {
   layout: LayoutResult
   colorByChar?: boolean
+  showCharCount?: boolean
+  charCount?: number
 }
 
-export function PuzzleCanvas({ layout, colorByChar = false }: PuzzleCanvasProps) {
+export function PuzzleCanvas({
+  layout,
+  colorByChar = false,
+  showCharCount = false,
+  charCount = 0,
+}: PuzzleCanvasProps) {
   const { items, canvasSize } = layout
 
   return (
@@ -52,6 +59,20 @@ export function PuzzleCanvas({ layout, colorByChar = false }: PuzzleCanvasProps)
             </span>
           )
         })}
+
+        {showCharCount && charCount > 0 && (
+          <div
+            aria-label="字數提示"
+            className="pointer-events-none absolute inset-x-0 bottom-3 flex items-center justify-center gap-2.5 text-lg tracking-widest sm:text-xl"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            {Array.from({ length: charCount }, (_, idx) => (
+              <span key={idx} aria-hidden="true">
+                ○
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

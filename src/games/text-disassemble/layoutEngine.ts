@@ -126,9 +126,10 @@ function tryPlaceAll(
       const { rotation, scale } = sampleTransform(enableTransform, rng)
       const probeBox = computeBoundingBox(0, 0, fontSize, scale, rotation)
       const half = probeBox.width / 2
+      const epsilon = 1e-6
 
-      const minCoord = padding + half
-      const maxCoord = canvasSize - padding - half
+      const minCoord = padding + half + epsilon
+      const maxCoord = canvasSize - padding - half - epsilon
       if (minCoord > maxCoord) {
         return null
       }

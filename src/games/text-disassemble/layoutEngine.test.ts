@@ -137,4 +137,41 @@ describe('layoutParts', () => {
     expect(result.items).toEqual([])
     expect(result.shrinkCount).toBe(0)
   })
+
+  it('keeps rotation (±20°~25°), scale (0.75~1.25), and non-overlap intact across dense hard-mode seeds', () => {
+    const denseParts: PartItem[] = Array.from({ length: 24 }, (_, idx) => ({
+      id: `hard-${idx}`,
+      text: '木',
+      charIndex: idx % 6,
+    }))
+    const canvasSize = 600
+    const padding = 30
+
+    for (const seed of [11, 29, 97, 251]) {
+      const result = layoutParts(denseParts, {
+        canvasSize,
+        padding,
+        enableTransform: true,
+        rng: createSeededRng(seed),
+      })
+
+      expect(result.items).toHaveLength(denseParts.length)
+      for (const item of result.items) {
+        expect(Math.abs(item.rotation)).toBeGreaterThanOrEqual(20)
+        expect(Math.abs(item.rotation)).toBeLessThanOrEqual(25)
+        expect(item.scale).toBeGreaterThanOrEqual(0.75)
+        expect(item.scale).toBeLessThanOrEqual(1.25)
+        expect(item.box.left).toBeGreaterThanOrEqual(padding)
+        expect(item.box.right).toBeLessThanOrEqual(canvasSize - padding)
+        expect(item.box.top).toBeGreaterThanOrEqual(padding)
+        expect(item.box.bottom).toBeLessThanOrEqual(canvasSize - padding)
+      }
+
+      for (let i = 0; i < result.items.length; i++) {
+        for (let j = i + 1; j < result.items.length; j++) {
+          expect(overlaps(result.items[i].box, result.items[j].box)).toBe(false)
+        }
+      }
+    }
+  })
 })

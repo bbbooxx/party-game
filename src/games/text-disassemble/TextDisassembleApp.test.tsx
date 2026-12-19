@@ -89,4 +89,176 @@ describe('TextDisassembleApp', () => {
     await user.type(input, '  ！？ 123 abc ')
     expect(submitBtn).toBeDisabled()
   })
+
+  it('switches between 簡單 / 普通 / 困難 difficulty presets and updates toggles and canvas immediately', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    // Enter 「想」 so standard (相, 心) vs fine (木, 目, 心) is clearly observable
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '想')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const colorSwitch = screen.getByRole('checkbox', { name: '同字同色' })
+    const charCountSwitch = screen.getByRole('checkbox', { name: '字數提示' })
+    const fineSwitch = screen.getByRole('checkbox', { name: '進階細拆' })
+    const transformSwitch = screen.getByRole('checkbox', { name: '比例變形' })
+
+    // Switch to 簡單: colorByChar=true, showCharCount=true, fineDecompose=false, enableTransform=false
+    await user.click(screen.getByRole('button', { name: '簡單' }))
+    expect(colorSwitch).toBeChecked()
+    expect(charCountSwitch).toBeChecked()
+    expect(fineSwitch).not.toBeChecked()
+    expect(transformSwitch).not.toBeChecked()
+    expect(within(canvas).getByLabelText('字數提示')).toHaveTextContent('○')
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['相', '心'])
+
+    // Switch to 困難: colorByChar=false, showCharCount=false, fineDecompose=true, enableTransform=true
+    await user.click(screen.getByRole('button', { name: '困難' }))
+    expect(colorSwitch).not.toBeChecked()
+    expect(charCountSwitch).not.toBeChecked()
+    expect(fineSwitch).toBeChecked()
+    expect(transformSwitch).toBeChecked()
+    expect(within(canvas).queryByLabelText('字數提示')).not.toBeInTheDocument()
+
+    const hardParts = within(canvas).getAllByTestId('puzzle-part')
+    expect(hardParts.map((el) => el.textContent)).toEqual(['木', '目', '心'])
+
+    // Verify rotation (±20°~25°) and scale (0.75~1.25) in rendered transform styles
+    for (const partEl of hardParts) {
+      const match = partEl.style.transform.match(
+        /rotate\((-?\d+(?:\.\d+)?)deg\)\s+scale\((\d+(?:\.\d+)?)\)/,
+      )
+      expect(match).not.toBeNull()
+      const rotation = Math.abs(Number(match![1]))
+      const scale = Number(match![2])
+      expect(rotation).toBeGreaterThanOrEqual(20)
+      expect(rotation).toBeLessThanOrEqual(25)
+      expect(scale).toBeGreaterThanOrEqual(0.75)
+      expect(scale).toBeLessThanOrEqual(1.25)
+    }
+
+    // Switch to 普通: colorByChar=false, showCharCount=true, fineDecompose=false, enableTransform=false
+    await user.click(screen.getByRole('button', { name: '普通' }))
+    expect(colorSwitch).not.toBeChecked()
+    expect(charCountSwitch).toBeChecked()
+    expect(fineSwitch).not.toBeChecked()
+    expect(transformSwitch).not.toBeChecked()
+    expect(within(canvas).getByLabelText('字數提示')).toHaveTextContent('○')
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['相', '心'])
+  })
+
+  it('allows independently toggling each of the four custom switches and updates the canvas live', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+
+    // Default preset 「松江南京」 has 4 chars -> ○ ○ ○ ○
+    const charCountHint = within(canvas).getByLabelText('字數提示')
+    expect(charCountHint.textContent?.match(/○/g)).toHaveLength(4)
+
+    // Toggle off 字數提示
+    await user.click(screen.getByRole('checkbox', { name: '字數提示' }))
+    expect(within(canvas).queryByLabelText('字數提示')).not.toBeInTheDocument()
+
+    // Toggle on 同字同色 -> parts of different chars get distinct colors
+    await user.click(screen.getByRole('checkbox', { name: '同字同色' }))
+    const coloredParts = within(canvas).getAllByTestId('puzzle-part')
+    const uniqueColors = new Set(coloredParts.map((el) => el.style.color))
+    expect(uniqueColors.size).toBeGreaterThan(1)
+
+    // Toggle on 比例變形 -> all parts get hard-mode rotation/scale
+    await user.click(screen.getByRole('checkbox', { name: '比例變形' }))
+    for (const partEl of within(canvas).getAllByTestId('puzzle-part')) {
+      const match = partEl.style.transform.match(
+        /rotate\((-?\d+(?:\.\d+)?)deg\)\s+scale\((\d+(?:\.\d+)?)\)/,
+      )
+      expect(match).not.toBeNull()
+      expect(Math.abs(Number(match![1]))).toBeGreaterThanOrEqual(20)
+      expect(Math.abs(Number(match![1]))).toBeLessThanOrEqual(25)
+      expect(Number(match![2])).toBeGreaterThanOrEqual(0.75)
+      expect(Number(match![2])).toBeLessThanOrEqual(1.25)
+    }
+
+    // Enter 「想」 and toggle on 進階細拆 independently
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '想')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['相', '心'])
+
+    await user.click(screen.getByRole('checkbox', { name: '進階細拆' }))
+    expect(
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['木', '目', '心'])
+  })
+
+  it('provides per-character 再拆一層 and 合併回上一層 buttons that tweak parts on the canvas without typing', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '想')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const getCanvasParts = () =>
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent)
+
+    expect(getCanvasParts()).toEqual(['相', '心'])
+
+    // Expand one level -> 木, 目, 心
+    await user.click(screen.getByRole('button', { name: /再拆一層.*想/ }))
+    expect(getCanvasParts()).toEqual(['木', '目', '心'])
+
+    // Collapse one level -> 相, 心
+    await user.click(screen.getByRole('button', { name: /合併回上一層.*想/ }))
+    expect(getCanvasParts()).toEqual(['相', '心'])
+
+    // Collapse again -> 想 (root)
+    await user.click(screen.getByRole('button', { name: /合併回上一層.*想/ }))
+    expect(getCanvasParts()).toEqual(['想'])
+    expect(screen.getByRole('button', { name: /合併回上一層.*想/ })).toBeDisabled()
+  })
+
+  it('supports drawing random presets by category or across all categories', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const categorySelect = screen.getByRole('combobox', { name: '題庫分類' })
+    const drawButton = screen.getByRole('button', { name: /隨機抽題/ })
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+
+    const initialParts = within(canvas)
+      .getAllByTestId('puzzle-part')
+      .map((el) => el.textContent)
+
+    // Switch category to 台灣小吃 and draw a puzzle
+    await user.selectOptions(categorySelect, '台灣小吃')
+    await user.click(drawButton)
+
+    const drawnParts = within(canvas)
+      .getAllByTestId('puzzle-part')
+      .map((el) => el.textContent)
+
+    expect(drawnParts.length).toBeGreaterThan(0)
+    expect(drawnParts).not.toEqual(initialParts)
+  })
 })

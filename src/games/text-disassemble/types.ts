@@ -89,3 +89,13 @@ export interface WordDecomposition {
   chars: CharTree[]
   parts: PartItem[]
 }
+
+export type DifficultyLevel = 'easy' | 'normal' | 'hard'
+
+export interface GameSettings {
+  difficulty: DifficultyLevel
+  colorByChar: boolean
+  showCharCount: boolean
+  fineDecompose: boolean
+  enableTransform: boolean
+}

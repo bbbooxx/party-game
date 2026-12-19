@@ -202,6 +202,109 @@ export function flattenTree(root: DecomposeNode, charIndex: number): PartItem[] 
   return items
 }
 
+function nodeHasExpandableLeaf(node: DecomposeNode): boolean {
+  if (node.expanded && node.children && node.children.length > 0) {
+    return node.children.some(nodeHasExpandableLeaf)
+  }
+  return Boolean(node.canExpand && node.children && node.children.length > 0)
+}
+
+function collapseAllDescendants(node: DecomposeNode): DecomposeNode {
+  if (!node.children || node.children.length === 0) {
+    return node.expanded ? { ...node, expanded: false } : node
+  }
+  return {
+    ...node,
+    expanded: false,
+    children: node.children.map(collapseAllDescendants),
+  }
+}
+
+function expandFrontier(node: DecomposeNode): DecomposeNode {
+  if (node.expanded && node.children && node.children.length > 0) {
+    return {
+      ...node,
+      children: node.children.map(expandFrontier),
+    }
+  }
+  if (node.canExpand && node.children && node.children.length > 0) {
+    return {
+      ...node,
+      expanded: true,
+      children: node.children.map(collapseAllDescendants),
+    }
+  }
+  return node
+}
+
+function findMaxExpandedDepth(node: DecomposeNode, depth: number): number {
+  if (!node.expanded || !node.children || node.children.length === 0) {
+    return -1
+  }
+  let maxDepth = depth
+  for (const child of node.children) {
+    const childMax = findMaxExpandedDepth(child, depth + 1)
+    if (childMax > maxDepth) {
+      maxDepth = childMax
+    }
+  }
+  return maxDepth
+}
+
+function collapseAtDepth(
+  node: DecomposeNode,
+  depth: number,
+  targetDepth: number,
+): DecomposeNode {
+  if (!node.expanded || !node.children || node.children.length === 0) {
+    return node
+  }
+  if (depth === targetDepth) {
+    return collapseAllDescendants(node)
+  }
+  return {
+    ...node,
+    children: node.children.map((child) =>
+      collapseAtDepth(child, depth + 1, targetDepth),
+    ),
+  }
+}
+
+export function canExpandCharTree(tree: CharTree): boolean {
+  return nodeHasExpandableLeaf(tree.root)
+}
+
+export function canCollapseCharTree(tree: CharTree): boolean {
+  return Boolean(
+    tree.root.expanded && tree.root.children && tree.root.children.length > 0,
+  )
+}
+
+export function expandCharTreeOneLevel(tree: CharTree): CharTree {
+  if (!canExpandCharTree(tree)) {
+    return tree
+  }
+  const nextRoot = expandFrontier(tree.root)
+  return {
+    ...tree,
+    root: nextRoot,
+    parts: flattenTree(nextRoot, tree.charIndex),
+  }
+}
+
+export function collapseCharTreeOneLevel(tree: CharTree): CharTree {
+  const maxDepth = findMaxExpandedDepth(tree.root, 0)
+  if (maxDepth < 0) {
+    return tree
+  }
+  const nextRoot = collapseAtDepth(tree.root, 0, maxDepth)
+  return {
+    ...tree,
+    root: nextRoot,
+    parts: flattenTree(nextRoot, tree.charIndex),
+  }
+}
+
 export function decomposeChar(
   char: string,
   options: DecomposeOptions = {},
