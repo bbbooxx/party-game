@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 離線建置腳本改以芫荽體真實覆蓋字集為篩選基準並可重現執行
-- [ ] 產出的 IDS 資料集完整涵蓋台灣常見人名與次常用字（如「瑋、萱、宸、翊、鈞、宥、睿」等）
-- [ ] 單元測試驗證輸入「瑋」等次常用字能正確拆解且不含未支援缺字
-- [ ] `npm test`、`npm run lint`、`npm run build` 全數通過，且 PWA 預快取建置無檔案過大警告
+- [x] 離線建置腳本改以芫荽體真實覆蓋字集為篩選基準並可重現執行
+- [x] 產出的 IDS 資料集完整涵蓋台灣常見人名與次常用字（如「瑋、萱、宸、翊、鈞、宥、睿」等）
+- [x] 單元測試驗證輸入「瑋」等次常用字能正確拆解且不含未支援缺字
+- [x] `npm test`、`npm run lint`、`npm run build` 全數通過，且 PWA 預快取建置無檔案過大警告
