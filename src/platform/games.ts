@@ -1,4 +1,5 @@
 export const TEXT_DISASSEMBLE_GAME_ID = 'text-disassemble'
+export const BOPOMOFO_PARTY_GAME_ID = 'bopomofo-party'
 
 export interface PartyGameEntry {
   id: string
@@ -14,6 +15,11 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   {
     id: TEXT_DISASSEMBLE_GAME_ID,
     name: '文字解體',
+    status: 'active',
+  },
+  {
+    id: BOPOMOFO_PARTY_GAME_ID,
+    name: '詞擅團體',
     status: 'active',
   },
 ]
