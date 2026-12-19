@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「瞎拼英文」字母重組猜字網頁遊戲 v1.0 開發規格書
 
