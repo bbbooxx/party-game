@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { BopomofoPartyApp } from './games/bopomofo-party/BopomofoPartyApp'
 import { BopomofoPartyProjector } from './games/bopomofo-party/BopomofoPartyProjector'
 import type { BopomofoProjectorState } from './games/bopomofo-party/types'
+import { EnglishScrambleApp } from './games/english-scramble/EnglishScrambleApp'
+import { EnglishScrambleProjector } from './games/english-scramble/EnglishScrambleProjector'
+import type { EnglishScrambleProjectorState } from './games/english-scramble/types'
 import { FlashMathApp } from './games/flash-math/FlashMathApp'
 import { FlashMathProjector } from './games/flash-math/FlashMathProjector'
 import type { FlashMathProjectorState } from './games/flash-math/types'
@@ -9,6 +12,7 @@ import { TextDisassembleApp } from './games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from './games/text-disassemble/TextDisassembleProjector'
 import {
   BOPOMOFO_PARTY_GAME_ID,
+  ENGLISH_SCRAMBLE_GAME_ID,
   FLASH_MATH_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
@@ -50,6 +54,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     useState<BopomofoProjectorState | null>(null)
   const [lastFlashMathState, setLastFlashMathState] =
     useState<FlashMathProjectorState | null>(null)
+  const [lastEnglishScrambleState, setLastEnglishScrambleState] =
+    useState<EnglishScrambleProjectorState | null>(null)
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
@@ -61,6 +67,10 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
           setLastBopomofoState(message.state as BopomofoProjectorState)
         } else if (message.gameId === FLASH_MATH_GAME_ID) {
           setLastFlashMathState(message.state as FlashMathProjectorState)
+        } else if (message.gameId === ENGLISH_SCRAMBLE_GAME_ID) {
+          setLastEnglishScrambleState(
+            message.state as EnglishScrambleProjectorState,
+          )
         }
         setProjectedGameId(message.gameId)
       }
@@ -85,6 +95,15 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
       <FlashMathProjector
         channelName={channelName}
         initialState={lastFlashMathState}
+      />
+    )
+  }
+
+  if (projectedGameId === ENGLISH_SCRAMBLE_GAME_ID) {
+    return (
+      <EnglishScrambleProjector
+        channelName={channelName}
+        initialState={lastEnglishScrambleState}
       />
     )
   }
@@ -184,6 +203,9 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
       )}
       {activeGameId === FLASH_MATH_GAME_ID && (
         <FlashMathApp channelName={channelName} />
+      )}
+      {activeGameId === ENGLISH_SCRAMBLE_GAME_ID && (
+        <EnglishScrambleApp channelName={channelName} />
       )}
     </div>
   )
