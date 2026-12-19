@@ -640,7 +640,7 @@ export function TextDisassembleApp({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(
               [
                 ['colorByChar', '同字同色'],
@@ -651,7 +651,7 @@ export function TextDisassembleApp({
             ).map(([key, label]) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs sm:text-sm"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs whitespace-nowrap sm:text-sm"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -666,21 +666,6 @@ export function TextDisassembleApp({
                 />
               </label>
             ))}
-            <label
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs sm:text-sm"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <span>組裝動畫</span>
-              <input
-                type="checkbox"
-                checked={enableRevealAnimation}
-                onChange={handleToggleRevealAnimation}
-                className="h-4 w-4 cursor-pointer accent-[#2F3B52]"
-              />
-            </label>
           </div>
         </section>
 
@@ -955,6 +940,22 @@ export function TextDisassembleApp({
             </button>
           </>
         )}
+        <label
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm whitespace-nowrap shadow-sm transition hover:opacity-90"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+            color: PAPER_THEME.inkDefault,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={enableRevealAnimation}
+            onChange={handleToggleRevealAnimation}
+            className="h-4 w-4 cursor-pointer accent-[#2F3B52]"
+          />
+          <span>組裝動畫</span>
+        </label>
       </footer>
     </div>
   )
