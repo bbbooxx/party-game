@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { IDS_OVERRIDES } from './data/idsOverrides'
-import { JI_TOP_LEFT_RADICAL } from './data/radicalSvgs'
+import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './data/radicalSvgs'
 import {
   canExpandCharTree,
   decomposeChar,
@@ -26,6 +26,9 @@ const EXPECTED_OVERRIDES: ReadonlyArray<readonly [string, readonly string[]]> = 
   ['卿', ['卩', '艮', '卩']],
   ['婁', ['串', '女']],
   ['其', ['甘', '八']],
+  ['劉', [LIU_TOP_LEFT_RADICAL, '刀', '金', '刂']],
+  ['留', [LIU_TOP_LEFT_RADICAL, '刀', '田']],
+  ['貿', [LIU_TOP_LEFT_RADICAL, '刀', '貝']],
 ]
 
 describe('⺌ radical support for 曾 and its derivatives', () => {
@@ -148,6 +151,8 @@ describe('IDS_OVERRIDES 15 high-priority common characters', () => {
       ['節', ['竹', '艮', '卩']],
       ['概', ['木', '艮', '旡']],
       ['滯', ['氵', '卅', '冖', '巾']],
+      ['溜', ['氵', LIU_TOP_LEFT_RADICAL, '刀', '田']],
+      ['榴', ['木', LIU_TOP_LEFT_RADICAL, '刀', '田']],
     ]
 
     for (const [char, expectedFine] of derivatives) {

@@ -174,10 +174,10 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
     expect(defaultIsSupportedComponent('⺡')).toBe(true)
 
     // Unsupported rare / tofu-prone glyphs (neither in Iansui font nor SVG library)
-    expect(defaultIsSupportedComponent('𧘇')).toBe(false)
     expect(defaultIsSupportedComponent('④')).toBe(false)
     expect(defaultIsSupportedComponent('\uE000')).toBe(false)
     expect(defaultIsSupportedComponent('⺄')).toBe(false)
+    expect(defaultIsSupportedComponent('𠄌')).toBe(false)
   })
 
   it('unwraps or falls back when IDS hits BMP glyphs missing from Iansui (e.g. 共 never leaks tofu 龷)', () => {
@@ -205,19 +205,52 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
   })
 
   it('automatically falls back to parent block when real IDS decomposition hits unsupported rare sub-components', () => {
-    // 「表」(⿱龶𧘇), 「衰」(⿳亠⿻口一𧘇), 「長」(⿳④一⿰𠄌⿺乀丿) all contain unsupported glyphs
-    for (const ch of ['表', '衰', '長']) {
+    // 「長」(⿳④一⿰𠄌⿺乀丿) and 「免」(⿱𠂊⑤) contain unencoded circled-number placeholders
+    for (const ch of ['長', '免']) {
       const tree = decomposeChar(ch, { depth: 'fine' })
       expect(tree.parts.map((p) => p.text)).toEqual([ch])
       expect(tree.root.canExpand).toBe(false)
       expect(tree.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
     }
 
-    // 「遠」(⿺辶袁) in fine mode: 辶 is supported, 袁 expands to ⿳土口𧘇 (unsupported 𧘇)
-    // -> must stop at 袁 and keep ['辶', '袁'] with zero missing-glyph parts
-    const yuan = decomposeChar('遠', { depth: 'fine' })
-    expect(yuan.parts.map((p) => p.text)).toEqual(['辶', '袁'])
-    expect(yuan.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+    // 「張」(⿰弓長) in fine mode: 弓 is supported, 長 expands to unsupported ④/𠄌
+    // -> must stop at 長 and keep ['弓', '長'] with zero missing-glyph parts
+    const zhang = decomposeChar('張', { depth: 'fine' })
+    expect(zhang.parts.map((p) => p.text)).toEqual(['弓', '長'])
+    expect(zhang.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+  })
+
+  it('unlocks all 12 high-frequency bottleneck representative characters with zero unsupported glyphs', () => {
+    const unlockedChars = [
+      '周',
+      '危',
+      '哀',
+      '夢',
+      '寬',
+      '卷',
+      '卓',
+      '睿',
+      '官',
+      '責',
+      '沈',
+      '定',
+      '從',
+    ]
+
+    for (const ch of unlockedChars) {
+      for (const depth of ['standard', 'fine'] as const) {
+        const tree = decomposeChar(ch, { depth })
+        expect(tree.root.expanded, `${ch} (${depth}) should expand`).toBe(true)
+        expect(
+          tree.parts.length,
+          `${ch} (${depth}) should decompose into >= 2 parts`,
+        ).toBeGreaterThanOrEqual(2)
+        expect(
+          tree.parts.every((p) => defaultIsSupportedComponent(p.text)),
+          `${ch} (${depth}) emitted unsupported part: ${tree.parts.map((p) => p.text).join(', ')}`,
+        ).toBe(true)
+      }
+    }
   })
 })
 
@@ -252,13 +285,35 @@ describe('tree tweaking (expandCharTreeOneLevel & collapseCharTreeOneLevel)', ()
     expect(reExpanded.parts.map((p) => p.text)).toEqual(['相', '心'])
   })
 
-  it('allows manual one-level expansion past atomic whitelist when IDS children exist (e.g. 松 -> 木, 八, 厶)', () => {
+  it('caps atomic non-root components so manual expansion only expands compound parts (e.g. 瑋 expands 韋 but never shatters 王)', () => {
+    const standard = decomposeChar('瑋', { depth: 'standard' }, 0)
+    expect(standard.parts.map((p) => p.text)).toEqual(['王', '韋'])
+    expect(canExpandCharTree(standard)).toBe(true)
+
+    const wangNode = standard.root.children?.find((c) => c.text === '王')
+    const weiNode = standard.root.children?.find((c) => c.text === '韋')
+    expect(wangNode?.canExpand).toBe(false)
+    expect(weiNode?.canExpand).toBe(true)
+
+    // Expanding one level unfolds 韋 -> 𫝀, 口, 㐄 while keeping 王 intact (never 一 + 土)
+    const expanded = expandCharTreeOneLevel(standard)
+    expect(expanded.parts.map((p) => p.text)).toEqual(['王', '𫝀', '口', '㐄'])
+    expect(canExpandCharTree(expanded)).toBe(false)
+    expect(expanded.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+
+    // Fine depth produces the same clean decomposition without shattering 王
+    const fine = decomposeChar('瑋', { depth: 'fine' }, 0)
+    expect(fine.parts.map((p) => p.text)).toEqual(['王', '𫝀', '口', '㐄'])
+  })
+
+  it('allows manual one-level expansion of non-atomic compound sub-nodes (e.g. 松 -> 木, 八, 厶) while capping atomic siblings', () => {
     const tree = decomposeChar('松', { depth: 'standard' }, 0)
     expect(tree.parts.map((p) => p.text)).toEqual(['木', '公'])
     expect(canExpandCharTree(tree)).toBe(true)
 
     const deeper = expandCharTreeOneLevel(tree)
     expect(deeper.parts.map((p) => p.text)).toEqual(['木', '八', '厶'])
+    expect(canExpandCharTree(deeper)).toBe(false)
   })
 
   it('returns an unchanged tree when no further expansion or collapse is possible', () => {

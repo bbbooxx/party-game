@@ -19,6 +19,12 @@ export interface RadicalSvgSpec {
  */
 export const JI_TOP_LEFT_RADICAL = '\uE001'
 
+/**
+ * Dedicated Unicode PUA codepoint representing the faithful top-left 3-stroke
+ * component of 「劉 / 留 / 貿」(撇、豎提、點).
+ */
+export const LIU_TOP_LEFT_RADICAL = '\uE002'
+
 const DEFAULT_STROKE_WIDTH = 7.5
 
 function makeSpec(
@@ -337,6 +343,139 @@ const REN_TOP = makeSpec([
   'M34 34 Q56 32 82 30',
 ])
 
+// ⺆ (U+2E86, 同字框，如 周): left sweeping vertical + top-right hook frame
+const JIONG_FRAME = makeSpec(
+  [
+    'M24 20 Q23 58 18 86',
+    'M24 22 Q52 20 78 20 L78 82 Q78 88 68 85 L62 82',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '同字框',
+)
+
+// 𠂊 (U+2008A, 危／免字頭): short left-falling stroke + horizontal-curving flick
+const BAO_TOP_HEAD = makeSpec(
+  [
+    'M44 18 Q34 38 20 56',
+    'M38 30 Q54 28 70 26 Q58 46 44 62',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '危字頭',
+)
+
+// 𧘇 (U+27607, 衣字底，如 哀、表、衰): falling left + vertical-hook + right-falling + sweep
+const YI_BOTTOM = makeSpec(
+  [
+    'M46 18 Q34 40 16 58',
+    'M36 40 L36 82 Q48 76 58 68',
+    'M76 28 Q66 42 54 52',
+    'M46 42 Q62 66 84 82',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '衣字底',
+)
+
+// 㔾 (U+353E, 彎單耳旁，如 危、卷): horizontal-turn-hook + curved vertical-horizontal-hook
+const JIE_CURVED = makeSpec(
+  [
+    'M32 24 L68 22 L66 56 Q65 64 56 61 L50 58',
+    'M32 24 L32 72 Q32 84 48 84 L74 84 Q80 84 80 72',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '彎單耳旁',
+)
+
+// ⺊ (U+2E8A, 卜字頭，如 卓、睿): center vertical + right short horizontal
+const BU_TOP = makeSpec(
+  [
+    'M46 16 L46 82',
+    'M46 46 Q62 44 76 42',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '卜字頭',
+)
+
+// 㠯 (U+382F, 師左／官底): left vertical spine + upper box + lower box
+const YI_OFFICIAL = makeSpec(
+  [
+    'M28 16 L28 86',
+    'M28 20 L70 18 L68 42 L28 44',
+    'M28 58 L74 56 L72 82 L28 84',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '官字底',
+)
+
+// 龶 (U+9FB6, 責／素字頭): three horizontals (bottom longest) + center vertical
+const QING_TOP = makeSpec(
+  [
+    'M24 28 Q50 26 76 25',
+    'M30 48 Q50 46 70 45',
+    'M16 70 Q50 67 84 66',
+    'M50 14 L50 68',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '責字頭',
+)
+
+// 冘 (U+5198, 沈／枕字右): crown cover + curved falling left + vertical-bend-hook
+const YOU_RIGHT = makeSpec(
+  [
+    'M20 34 Q18 46 14 54',
+    'M20 35 Q50 33 80 32 Q76 42 70 48',
+    'M50 16 Q48 62 20 86',
+    'M50 46 L50 74 Q50 84 64 84 L78 84 Q84 84 84 72',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '沈字右',
+)
+
+// 𫝀 (U+2B740, 韋字頭): top horizontal-turn + cross horizontal + vertical-turn
+const WEI_TOP = makeSpec(
+  [
+    'M48 16 L44 64',
+    'M28 34 L68 32 L64 62',
+    'M18 64 Q50 61 84 60',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '韋字頭',
+)
+
+// 㐄 (U+3404, 韋字底): horizontal-turn + long base horizontal + vertical stroke
+const WEI_BOTTOM = makeSpec(
+  [
+    'M26 28 L70 26 L68 54',
+    'M16 56 Q50 53 84 52',
+    'M36 28 L34 55',
+    'M56 16 L56 86',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '韋字底',
+)
+
+// 龰 (U+9FB0, 定／是／從字底): center vertical + right horizontal + left falling + right sweep
+const PI_BOTTOM = makeSpec(
+  [
+    'M50 18 L50 74',
+    'M50 44 Q64 42 76 40',
+    'M34 38 Q28 60 16 78',
+    'M30 56 Q52 72 84 82',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '定字底',
+)
+
+// 劉／留／貿左上 3 畫部件 (撇、豎提、點)
+const LIU_TOP_LEFT = makeSpec(
+  [
+    'M68 18 Q48 26 26 32',
+    'M28 32 L28 78 Q46 70 64 60',
+    'M56 46 Q64 56 72 68',
+  ],
+  DEFAULT_STROKE_WIDTH,
+  '留字頭左上部件',
+)
+
 export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   // 水、手、草、辵與其 CJK Radicals Supplement 變體
   '氵': SHUI,
@@ -346,6 +485,7 @@ export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   '艹': CAO,
   '⺾': CAO,
   '⺿': CAO,
+  '艹': CAO,
   '辶': CHUO,
   '⻌': CHUO,
   '⻍': CHUO,
@@ -399,8 +539,20 @@ export const RADICAL_SVG_MAP: Readonly<Record<string, RadicalSvgSpec>> = {
   '⺍': XIAO_TOP,
   '⺌': XIAO_STANDARD_TOP,
   [JI_TOP_LEFT_RADICAL]: JI_TOP_LEFT,
+  [LIU_TOP_LEFT_RADICAL]: LIU_TOP_LEFT,
   '𠂇': ZUO_HAND,
   '𠂉': REN_TOP,
+  '⺆': JIONG_FRAME,
+  '𠂊': BAO_TOP_HEAD,
+  '𧘇': YI_BOTTOM,
+  '㔾': JIE_CURVED,
+  '⺊': BU_TOP,
+  '㠯': YI_OFFICIAL,
+  '龶': QING_TOP,
+  '冘': YOU_RIGHT,
+  '𫝀': WEI_TOP,
+  '㐄': WEI_BOTTOM,
+  '龰': PI_BOTTOM,
   '龴': YONG_TOP,
   '罒': WANG_NET,
   '⺳': WANG_NET,

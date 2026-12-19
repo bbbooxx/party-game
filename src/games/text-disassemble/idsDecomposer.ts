@@ -142,6 +142,15 @@ function buildNode(
   ancestors: ReadonlySet<string>,
 ): DecomposeNode {
   const isAtomic = options.whitelist.has(text)
+  if (level > 0 && isAtomic) {
+    return {
+      id,
+      text,
+      expanded: false,
+      canExpand: false,
+    }
+  }
+
   const safeChildren = resolveSafeChildren(
     text,
     options.idsMap,
