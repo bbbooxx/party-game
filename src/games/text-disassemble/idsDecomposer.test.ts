@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   ATOMIC_COMPONENT_WHITELIST,
+  canCollapseCharTree,
+  canExpandCharTree,
+  collapseCharTreeOneLevel,
   decomposeChar,
   decomposeWord,
   defaultIsSupportedComponent,
+  expandCharTreeOneLevel,
   flattenTree,
   sanitizeInput,
 } from './idsDecomposer'
@@ -175,5 +179,55 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
     const yuan = decomposeChar('遠', { depth: 'fine' })
     expect(yuan.parts.map((p) => p.text)).toEqual(['辶', '袁'])
     expect(yuan.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+  })
+})
+
+describe('tree tweaking (expandCharTreeOneLevel & collapseCharTreeOneLevel)', () => {
+  it('expands current frontier one level deeper and collapses back symmetrically', () => {
+    // 「想」 standard -> ['相', '心']
+    const initial = decomposeChar('想', { depth: 'standard' }, 1)
+    expect(initial.parts.map((p) => p.text)).toEqual(['相', '心'])
+    expect(canExpandCharTree(initial)).toBe(true)
+    expect(canCollapseCharTree(initial)).toBe(true)
+
+    // Expand one level -> '相' expands to ['木', '目'], giving ['木', '目', '心']
+    const expanded = expandCharTreeOneLevel(initial)
+    expect(expanded.parts.map((p) => p.text)).toEqual(['木', '目', '心'])
+    expect(expanded.parts.every((p) => p.charIndex === 1)).toBe(true)
+    // Original tree must remain immutable
+    expect(initial.parts.map((p) => p.text)).toEqual(['相', '心'])
+
+    // Collapse one level -> back to ['相', '心']
+    const collapsedOnce = collapseCharTreeOneLevel(expanded)
+    expect(collapsedOnce.parts.map((p) => p.text)).toEqual(['相', '心'])
+    expect(canCollapseCharTree(collapsedOnce)).toBe(true)
+
+    // Collapse another level -> back to whole char ['想']
+    const collapsedToRoot = collapseCharTreeOneLevel(collapsedOnce)
+    expect(collapsedToRoot.parts.map((p) => p.text)).toEqual(['想'])
+    expect(canCollapseCharTree(collapsedToRoot)).toBe(false)
+    expect(canExpandCharTree(collapsedToRoot)).toBe(true)
+
+    // Expanding from whole char restores ['相', '心'] (only one level, not all the way)
+    const reExpanded = expandCharTreeOneLevel(collapsedToRoot)
+    expect(reExpanded.parts.map((p) => p.text)).toEqual(['相', '心'])
+  })
+
+  it('allows manual one-level expansion past atomic whitelist when IDS children exist (e.g. 松 -> 木, 八, 厶)', () => {
+    const tree = decomposeChar('松', { depth: 'standard' }, 0)
+    expect(tree.parts.map((p) => p.text)).toEqual(['木', '公'])
+    expect(canExpandCharTree(tree)).toBe(true)
+
+    const deeper = expandCharTreeOneLevel(tree)
+    expect(deeper.parts.map((p) => p.text)).toEqual(['木', '八', '厶'])
+  })
+
+  it('returns an unchanged tree when no further expansion or collapse is possible', () => {
+    const solo = decomposeChar('一', { depth: 'standard' }, 0)
+    expect(canExpandCharTree(solo)).toBe(false)
+    expect(canCollapseCharTree(solo)).toBe(false)
+
+    expect(expandCharTreeOneLevel(solo).parts.map((p) => p.text)).toEqual(['一'])
+    expect(collapseCharTreeOneLevel(solo).parts.map((p) => p.text)).toEqual(['一'])
   })
 })
