@@ -1,4 +1,5 @@
 import { ATOMIC_COMPONENT_WHITELIST } from './data/atomicWhitelist'
+import { isIansuiSupportedCodePoint } from './data/iansuiCodepoints'
 import rawIdsMap from './data/idsMap.json'
 import { hasRadicalSvg } from './data/radicalSvgs'
 import type {
@@ -33,19 +34,15 @@ const IDC_SET = new Set([
 ])
 
 /**
- * Font support predicate: accepts BMP common Han characters, standard Kangxi radicals,
- * and CJK punctuation that are reliably covered by Iansui / system CJK fonts.
+ * Font support predicate: checks the actual bundled @fontsource/iansui Han & radical
+ * codepoint coverage (excluding CJK punctuation U+3000..U+303F and missing BMP glyphs).
  */
 export function isFontSupportedComponent(text: string): boolean {
   const chars = Array.from(text)
   if (chars.length !== 1) return false
   const cp = chars[0].codePointAt(0)
   if (cp === undefined) return false
-  return (
-    (cp >= 0x4e00 && cp <= 0x9fff) || // CJK Unified Ideographs (BMP)
-    (cp >= 0x2f00 && cp <= 0x2fd5) || // Kangxi Radicals
-    (cp >= 0x3000 && cp <= 0x303f) // CJK Symbols and Punctuation
-  )
+  return isIansuiSupportedCodePoint(cp)
 }
 
 /**

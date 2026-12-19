@@ -309,6 +309,96 @@ describe('Dual-window sync and projector mode', () => {
     expect(getProjectorPositions()).toEqual(afterPositions)
   })
 
+  it('isolates unsynced draft preview actions (reveal, replay, restore, hints) from projector and pushes revealed draft as scrambled without spoilers', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="dual-test-draft-isolation" />
+        </div>
+        <div data-testid="projector-pane">
+          <App mode="projector" channelName="dual-test-draft-isolation" />
+        </div>
+      </div>,
+    )
+
+    const host = within(screen.getByTestId('host-pane'))
+    const projector = within(screen.getByTestId('projector-pane'))
+
+    // 1. Push 「明」 to projector (now projector is playing 「明」 with 字數提示 ON, 同字同色 OFF)
+    const input = host.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '明')
+    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: /推送題目/ }))
+
+    const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    expect(
+      within(projectorCanvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['日', '月'])
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(projectorCanvas).getByLabelText('字數提示')).toBeInTheDocument()
+
+    // 2. Host starts drafting next word 「好」 (isDraftSynced === false)
+    await user.clear(input)
+    await user.type(input, '好')
+    await user.click(host.getByRole('button', { name: /出題/ }))
+
+    // 3. Host toggles hints on unsynced draft -> projector must remain unaffected
+    await user.click(host.getByRole('checkbox', { name: '字數提示' }))
+    expect(within(projectorCanvas).getByLabelText('字數提示')).toBeInTheDocument()
+
+    await user.click(host.getByRole('checkbox', { name: '同字同色' }))
+    const projectorColorsBefore = new Set(
+      within(projectorCanvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.style.color),
+    )
+    expect(projectorColorsBefore.size).toBe(1)
+
+    // 4. Host previews reveal, replay, and restore on unsynced draft -> projector must stay scrambled on 「明」
+    await user.click(host.getByRole('button', { name: /公布解答/ }))
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(screen.getByTestId('projector-pane').textContent).not.toContain('明')
+    expect(screen.getByTestId('projector-pane').textContent).not.toContain('好')
+
+    await user.click(host.getByRole('button', { name: /重播組裝動畫/ }))
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(projectorCanvas).toHaveAttribute('data-reveal-run', '0')
+
+    await user.click(host.getByRole('button', { name: /一鍵復原打亂/ }))
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+
+    // 5. Host previews reveal again on draft 「好」, then clicks 推送題目 -> must force scrambled & no spoiler on both projector and host
+    await user.click(host.getByRole('button', { name: /公布解答/ }))
+    const hostCanvas = host.getByRole('region', { name: '題目畫布' })
+    expect(hostCanvas).toHaveAttribute('data-phase', 'revealed')
+
+    await user.click(host.getByRole('button', { name: /推送題目/ }))
+
+    expect(hostCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(
+      within(projectorCanvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent),
+    ).toEqual(['女', '子'])
+    expect(screen.getByTestId('projector-pane').textContent).not.toContain('好')
+
+    const lastSync = [...MockBroadcastChannel.postedMessages]
+      .reverse()
+      .find((m) => (m.data as { type?: string })?.type === 'SYNC_STATE')
+    const lastState = (
+      lastSync?.data as {
+        state?: { phase?: string; answerChars?: unknown }
+      }
+    )?.state
+    expect(lastState?.phase).toBe('scrambled')
+    expect(lastState?.answerChars).toBeUndefined()
+  })
+
   it('supports fullscreen toggle button and F keyboard shortcut without interfering with text inputs', async () => {
     const user = userEvent.setup()
     const requestFullscreen = vi.fn().mockResolvedValue(undefined)

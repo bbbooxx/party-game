@@ -174,4 +174,38 @@ describe('layoutParts', () => {
       }
     }
   })
+
+  it('reserves safe bottom clearance for the char-count hint circles even under high density', () => {
+    const denseParts: PartItem[] = Array.from({ length: 28 }, (_, idx) => ({
+      id: `bottom-guard-${idx}`,
+      text: '木',
+      charIndex: idx % 6,
+    }))
+    const canvasSize = 600
+    const expectedBottomClearance = 64
+
+    const result = layoutParts(denseParts, {
+      canvasSize,
+      enableTransform: true,
+      rng: createSeededRng(2025),
+    })
+
+    expect(result.items).toHaveLength(denseParts.length)
+    for (const item of result.items) {
+      expect(item.box.bottom).toBeLessThanOrEqual(
+        canvasSize - expectedBottomClearance,
+      )
+    }
+
+    // Explicit bottomPadding override is respected
+    const customResult = layoutParts(SAMPLE_PARTS, {
+      canvasSize,
+      padding: 36,
+      bottomPadding: 96,
+      rng: createSeededRng(99),
+    })
+    for (const item of customResult.items) {
+      expect(item.box.bottom).toBeLessThanOrEqual(canvasSize - 96)
+    }
+  })
 })

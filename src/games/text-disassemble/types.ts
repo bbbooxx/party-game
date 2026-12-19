@@ -27,6 +27,8 @@ export interface PlacedPart extends PartItem {
 export interface LayoutOptions {
   canvasSize?: number
   padding?: number
+  /** Safe bottom clearance reserved for bottom hint overlays (defaults to max(padding, 64)) */
+  bottomPadding?: number
   baseFontSize?: number
   /** Enable hard-mode rotation (±20°~25°) and scale (0.75~1.25) */
   enableTransform?: boolean

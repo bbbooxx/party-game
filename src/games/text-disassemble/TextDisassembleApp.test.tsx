@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -358,5 +359,34 @@ describe('TextDisassembleApp', () => {
     expect(canvas).toHaveAttribute('data-phase', 'revealed')
     expect(canvas).toHaveAttribute('data-motion-mode', 'reduced')
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
+  })
+
+  it('keeps per-character expand/collapse pure and warning-free under React StrictMode', async () => {
+    const user = userEvent.setup()
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    render(
+      <StrictMode>
+        <TextDisassembleApp />
+      </StrictMode>,
+    )
+
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '想')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const getCanvasParts = () =>
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => el.textContent)
+
+    expect(getCanvasParts()).toEqual(['相', '心'])
+    await user.click(screen.getByRole('button', { name: /再拆一層.*想/ }))
+    expect(getCanvasParts()).toEqual(['木', '目', '心'])
+    await user.click(screen.getByRole('button', { name: /合併回上一層.*想/ }))
+    expect(getCanvasParts()).toEqual(['相', '心'])
+
+    expect(errorSpy).not.toHaveBeenCalled()
   })
 })
