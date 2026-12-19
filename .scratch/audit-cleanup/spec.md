@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 派對遊戲平台全倉 Audit 修補與精簡重構規格書
 
