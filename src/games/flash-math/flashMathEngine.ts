@@ -38,7 +38,6 @@ export const ALL_QUESTION_TYPES: readonly QuestionType[] = [
   'max_value',
   'min_value',
   'op_count',
-  'second_last',
 ]
 
 export const DEFAULT_FLASH_MATH_CONFIG: FlashMathConfig = {
