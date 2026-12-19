@@ -2,8 +2,11 @@ import {
   Dices,
   Minus,
   Plus,
+  RotateCcw,
   Send,
   Shuffle,
+  Sparkles,
+  Undo2,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { getCharColor, PAPER_THEME } from '../../platform/theme'
@@ -34,6 +37,7 @@ import type {
   GameSettings,
   LayoutResult,
   PartItem,
+  PuzzlePhase,
   PuzzlePreset,
 } from './types'
 
@@ -85,15 +89,36 @@ export function TextDisassembleApp({
     return layoutParts(parts, { enableTransform: false })
   })
   const [rawInput, setRawInput] = useState('')
+  const [phase, setPhase] = useState<PuzzlePhase>('scrambled')
+  const [revealRunId, setRevealRunId] = useState(0)
+  const [skipColorPhase, setSkipColorPhase] = useState(false)
 
   const activeParts = getPartsFromTrees(charTrees, initialPreset.parts)
+  const answerChars = Array.from(activeWord)
   const activeCharCount =
-    charTrees.length > 0 ? charTrees.length : Array.from(activeWord).length
+    charTrees.length > 0 ? charTrees.length : answerChars.length
 
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
 
+  const handleReveal = useCallback(() => {
+    setSkipColorPhase(settings.colorByChar)
+    setPhase('revealed')
+    setRevealRunId((id) => id + 1)
+  }, [settings.colorByChar])
+
+  const handleReplayReveal = useCallback(() => {
+    setSkipColorPhase(settings.colorByChar)
+    setPhase('revealed')
+    setRevealRunId((id) => id + 1)
+  }, [settings.colorByChar])
+
+  const handleRestoreScrambled = useCallback(() => {
+    setPhase('scrambled')
+  }, [])
+
   const handleReshuffle = useCallback(() => {
+    setPhase('scrambled')
     setLayout(
       layoutParts(activeParts, { enableTransform: settings.enableTransform }),
     )
@@ -106,6 +131,7 @@ export function TextDisassembleApp({
         depth: settings.fineDecompose ? 'fine' : 'standard',
       })
       if (result.parts.length === 0) return
+      setPhase('scrambled')
       setActiveWord(result.sanitized)
       setActivePresetId(null)
       setCharTrees(result.chars)
@@ -122,6 +148,7 @@ export function TextDisassembleApp({
     (level: DifficultyLevel) => {
       const nextSettings = createSettingsForDifficulty(level)
       setSettings(nextSettings)
+      setPhase('scrambled')
 
       const result = decomposeWord(activeWord, {
         depth: nextSettings.fineDecompose ? 'fine' : 'standard',
@@ -147,6 +174,7 @@ export function TextDisassembleApp({
         const nextSettings: GameSettings = { ...prev, [key]: nextValue }
 
         if (key === 'fineDecompose') {
+          setPhase('scrambled')
           const result = decomposeWord(activeWord, {
             depth: nextValue ? 'fine' : 'standard',
           })
@@ -159,6 +187,7 @@ export function TextDisassembleApp({
             }),
           )
         } else if (key === 'enableTransform') {
+          setPhase('scrambled')
           setLayout(
             layoutParts(activeParts, {
               enableTransform: nextValue,
@@ -174,6 +203,7 @@ export function TextDisassembleApp({
 
   const handleTweakChar = useCallback(
     (charIndex: number, action: 'expand' | 'collapse') => {
+      setPhase('scrambled')
       setCharTrees((prevTrees) => {
         const nextTrees = prevTrees.map((tree) => {
           if (tree.charIndex !== charIndex) return tree
@@ -201,6 +231,7 @@ export function TextDisassembleApp({
     const result = decomposeWord(picked.answer, {
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
+    setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
     setCharTrees(result.chars)
@@ -240,9 +271,13 @@ export function TextDisassembleApp({
       <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-1 flex-col items-center justify-center gap-4">
         <PuzzleCanvas
           layout={layout}
+          answerChars={answerChars}
           colorByChar={settings.colorByChar}
           showCharCount={settings.showCharCount}
           charCount={activeCharCount}
+          phase={phase}
+          revealRunId={revealRunId}
+          skipColorPhase={skipColorPhase}
         />
 
         {/* Difficulty presets + 4 independent switches */}
@@ -506,20 +541,66 @@ export function TextDisassembleApp({
         )}
       </main>
 
-      <footer className="flex items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={handleReshuffle}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-          style={{
-            backgroundColor: PAPER_THEME.frameOuter,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.canvasBackground,
-          }}
-        >
-          <Shuffle className="h-4 w-4" aria-hidden="true" />
-          重新打亂
-        </button>
+      <footer className="flex flex-wrap items-center justify-center gap-3">
+        {phase === 'scrambled' ? (
+          <>
+            <button
+              type="button"
+              onClick={handleReveal}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              公布解答
+            </button>
+            <button
+              type="button"
+              onClick={handleReshuffle}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Shuffle className="h-4 w-4" aria-hidden="true" />
+              重新打亂
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={handleReplayReveal}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              重播組裝動畫
+            </button>
+            <button
+              type="button"
+              onClick={handleRestoreScrambled}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+              一鍵復原打亂
+            </button>
+          </>
+        )}
       </footer>
     </div>
   )

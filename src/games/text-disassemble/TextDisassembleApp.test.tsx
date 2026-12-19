@@ -1,7 +1,29 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TextDisassembleApp } from './TextDisassembleApp'
+
+function mockReducedMotion(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)' ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  mockReducedMotion(false)
+})
 
 describe('TextDisassembleApp', () => {
   it('renders the default preset parts inside a square puzzle canvas with a reshuffle button', () => {
@@ -260,5 +282,81 @@ describe('TextDisassembleApp', () => {
 
     expect(drawnParts.length).toBeGreaterThan(0)
     expect(drawnParts).not.toEqual(initialParts)
+  })
+
+  it('reveals answer on 公布解答, replays animation on 重播組裝動畫, and restores exact scrambled layout on 一鍵復原打亂', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const getPositions = () =>
+      within(canvas)
+        .getAllByTestId('puzzle-part')
+        .map((el) => `${el.style.left},${el.style.top}`)
+
+    const originalPositions = getPositions()
+
+    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(
+      screen.queryByRole('button', { name: /重播組裝動畫/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /一鍵復原打亂/ }),
+    ).not.toBeInTheDocument()
+
+    // Reveal in default monochrome mode
+    await user.click(screen.getByRole('button', { name: /公布解答/ }))
+
+    expect(canvas).toHaveAttribute('data-phase', 'revealed')
+    expect(canvas).toHaveAttribute('data-reveal-run', '1')
+    expect(canvas).toHaveAttribute('data-skip-color-phase', 'false')
+    expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
+
+    // Replay reveal animation
+    await user.click(screen.getByRole('button', { name: /重播組裝動畫/ }))
+    expect(canvas).toHaveAttribute('data-phase', 'revealed')
+    expect(canvas).toHaveAttribute('data-reveal-run', '2')
+    expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
+
+    // Restore original scrambled positions without reshuffling
+    await user.click(screen.getByRole('button', { name: /一鍵復原打亂/ }))
+    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
+    expect(getPositions()).toEqual(originalPositions)
+    expect(screen.getByRole('button', { name: /公布解答/ })).toBeInTheDocument()
+  })
+
+  it('skips color grouping phase when 同字同色 is enabled before 公布解答, and resets phase on new puzzle', async () => {
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+
+    await user.click(screen.getByRole('checkbox', { name: '同字同色' }))
+    await user.click(screen.getByRole('button', { name: /公布解答/ }))
+
+    expect(canvas).toHaveAttribute('data-phase', 'revealed')
+    expect(canvas).toHaveAttribute('data-skip-color-phase', 'true')
+
+    // Submitting a new puzzle automatically resets back to scrambled
+    const input = screen.getByRole('textbox', { name: /題目詞彙/ })
+    await user.type(input, '好')
+    await user.click(screen.getByRole('button', { name: /出題/ }))
+
+    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
+  })
+
+  it('reveals answer in reduced motion mode when prefers-reduced-motion: reduce is enabled', async () => {
+    mockReducedMotion(true)
+    const user = userEvent.setup()
+    render(<TextDisassembleApp />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    await user.click(screen.getByRole('button', { name: /公布解答/ }))
+
+    expect(canvas).toHaveAttribute('data-phase', 'revealed')
+    expect(canvas).toHaveAttribute('data-motion-mode', 'reduced')
+    expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
   })
 })

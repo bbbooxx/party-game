@@ -1,9 +1,31 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCharColor, PAPER_THEME } from '../../../platform/theme'
 import { decomposeWord } from '../idsDecomposer'
 import { layoutParts } from '../layoutEngine'
 import { PuzzleCanvas } from './PuzzleCanvas'
+
+function mockReducedMotion(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)' ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  mockReducedMotion(false)
+})
 
 describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
   it('renders high-frequency radicals (氵, 冂, 丷, 亠) as currentColor SVGs and regular chars as text', () => {
@@ -69,5 +91,98 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
     expect(monoColor).toBe(probeMono.style.color)
     expect(shuiColored!.style.color).toBe(probe0.style.color)
     expect(touColored!.style.color).toBe(probe1.style.color)
+  })
+})
+
+describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
+  it('reveals full answer characters when phase switches to revealed and hides them when reset to scrambled', () => {
+    const decomposed = decomposeWord('好明')
+    const layout = layoutParts(decomposed.parts)
+
+    const { rerender } = render(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好', '明']}
+        phase="scrambled"
+        revealRunId={0}
+        skipColorPhase={false}
+      />,
+    )
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
+
+    rerender(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好', '明']}
+        phase="revealed"
+        revealRunId={1}
+        skipColorPhase={false}
+      />,
+    )
+
+    expect(canvas).toHaveAttribute('data-phase', 'revealed')
+    expect(canvas).toHaveAttribute('data-reveal-run', '1')
+    expect(canvas).toHaveAttribute('data-skip-color-phase', 'false')
+    expect(canvas).toHaveAttribute('data-motion-mode', 'full')
+
+    const answerRegion = within(canvas).getByLabelText('揭曉答案')
+    expect(answerRegion).toHaveTextContent('好明')
+
+    // Replay increments revealRunId and remounts reveal run
+    const firstRunAnswerNodes = within(answerRegion).getAllByTestId('answer-char')
+    rerender(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好', '明']}
+        phase="revealed"
+        revealRunId={2}
+        skipColorPhase={true}
+      />,
+    )
+
+    expect(canvas).toHaveAttribute('data-reveal-run', '2')
+    expect(canvas).toHaveAttribute('data-skip-color-phase', 'true')
+    const secondRunAnswerNodes = within(
+      within(canvas).getByLabelText('揭曉答案'),
+    ).getAllByTestId('answer-char')
+    expect(secondRunAnswerNodes[0]).not.toBe(firstRunAnswerNodes[0])
+
+    // Reset to scrambled removes revealed answer
+    rerender(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好', '明']}
+        phase="scrambled"
+        revealRunId={2}
+        skipColorPhase={false}
+      />,
+    )
+
+    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
+  })
+
+  it('switches to reduced motion mode when prefers-reduced-motion: reduce is active', () => {
+    mockReducedMotion(true)
+
+    const decomposed = decomposeWord('好')
+    const layout = layoutParts(decomposed.parts)
+
+    render(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['好']}
+        phase="revealed"
+        revealRunId={1}
+        skipColorPhase={false}
+      />,
+    )
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    expect(canvas).toHaveAttribute('data-motion-mode', 'reduced')
+    expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('好')
   })
 })

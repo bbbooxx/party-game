@@ -92,6 +92,8 @@ export interface WordDecomposition {
 
 export type DifficultyLevel = 'easy' | 'normal' | 'hard'
 
+export type PuzzlePhase = 'scrambled' | 'revealed'
+
 export interface GameSettings {
   difficulty: DifficultyLevel
   colorByChar: boolean
