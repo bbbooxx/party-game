@@ -20,9 +20,29 @@ afterEach(() => {
 })
 
 describe('BopomofoPartyApp', () => {
+  it('starts behind a 準備好了嗎 cover, flips open on 翻開題目, and re-covers on 下一題', async () => {
+    const user = userEvent.setup()
+    render(<BopomofoPartyApp channelName="bopomofo-app-cover" />)
+
+    const stage = screen.getByRole('region', { name: '注音搶答舞台' })
+    expect(stage).toHaveAttribute('data-covered', 'true')
+    expect(within(stage).queryAllByTestId('bopomofo-symbol')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: /換左邊/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(stage).toHaveAttribute('data-covered', 'false')
+    expect(getDisplayedSymbols()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /換左邊/ })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(stage).toHaveAttribute('data-covered', 'true')
+    expect(within(stage).queryAllByTestId('bopomofo-symbol')).toHaveLength(0)
+  })
+
   it('renders pair mode with two distinct Zhuyin symbols from the 24-symbol initial pool and updates on 下一題', async () => {
     const user = userEvent.setup()
     render(<BopomofoPartyApp channelName="bopomofo-app-pair" />)
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const stage = screen.getByRole('region', { name: '注音搶答舞台' })
     expect(stage).toHaveAttribute('data-mode', 'pair')
@@ -35,6 +55,7 @@ describe('BopomofoPartyApp', () => {
     }
 
     await user.click(screen.getByRole('button', { name: /下一題/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     const nextSymbols = getDisplayedSymbols()
     expect(nextSymbols).toHaveLength(2)
     expect(nextSymbols[0]).not.toBe(nextSymbols[1])
@@ -44,6 +65,7 @@ describe('BopomofoPartyApp', () => {
   it('supports rerolling only the left or right symbol in pair mode', async () => {
     const user = userEvent.setup()
     render(<BopomofoPartyApp channelName="bopomofo-app-reroll" />)
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const initial = getDisplayedSymbols()
     await user.click(screen.getByRole('button', { name: /換左邊/ }))
@@ -80,8 +102,10 @@ describe('BopomofoPartyApp', () => {
     expect(includeAllSwitch).toBeChecked()
 
     // With deterministic random returning 0.999, next round picks from full 37 pool including 'ㄦ'
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     vi.spyOn(Math, 'random').mockReturnValue(0.999)
     await user.click(screen.getByRole('button', { name: /下一題/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     const symbols = getDisplayedSymbols()
     expect(symbols).toHaveLength(2)
     expect(ALL_BOPOMOFO_POOL).toContain(symbols[0])
@@ -94,6 +118,7 @@ describe('BopomofoPartyApp', () => {
     render(<BopomofoPartyApp channelName="bopomofo-app-topic" />)
 
     await user.click(screen.getByRole('button', { name: /主題＋單注音/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
 
     const stage = screen.getByRole('region', { name: '注音搶答舞台' })
     expect(stage).toHaveAttribute('data-mode', 'topic')

@@ -1,15 +1,18 @@
 import { motion, MotionConfig } from 'framer-motion'
+import { ReadyCover } from '../../../platform/ReadyCover'
 import { PAPER_THEME } from '../../../platform/theme'
 import type { BopomofoRound } from '../types'
 
 export interface BopomofoStageProps {
   round: BopomofoRound
   variant?: 'host' | 'projector'
+  covered?: boolean
 }
 
 export function BopomofoStage({
   round,
   variant = 'host',
+  covered = false,
 }: BopomofoStageProps) {
   const isProjector = variant === 'projector'
   const isPair = round.mode === 'pair'
@@ -21,6 +24,7 @@ export function BopomofoStage({
         aria-label="注音搶答舞台"
         data-mode={round.mode}
         data-round-id={round.roundId}
+        data-covered={covered}
         className={`w-full rounded-2xl p-2.5 shadow-lg sm:p-3 ${
           isProjector
             ? 'max-w-[min(92vw,920px)]'
@@ -45,6 +49,14 @@ export function BopomofoStage({
             詞擅團體
           </span>
 
+          {covered ? (
+            <ReadyCover
+              title="詞擅團體"
+              subtitle="下一題準備好了嗎？"
+              size={variant}
+            />
+          ) : (
+          <>
           {round.mode === 'topic' && round.topic && (
             <motion.div
               key={`topic-${round.topicVersion ?? 1}-${round.topic}`}
@@ -116,6 +128,8 @@ export function BopomofoStage({
               )
             })}
           </div>
+          </>
+          )}
         </div>
       </div>
     </MotionConfig>

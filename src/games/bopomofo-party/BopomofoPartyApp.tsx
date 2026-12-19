@@ -2,6 +2,7 @@ import {
   ChevronDown,
   Dices,
   ExternalLink,
+  Eye,
   RefreshCw,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -53,25 +54,34 @@ export function BopomofoPartyApp({
   )
 
   const syncChannelRef = useRef<SyncChannel<BopomofoProjectorState> | null>(null)
-  const stateRef = useRef<BopomofoProjectorState>({ mode, round })
+  // Each new round starts behind a 「準備好了嗎？」 cover until the host flips it open
+  const [covered, setCovered] = useState(true)
+  const coveredRef = useRef(covered)
+  const stateRef = useRef<BopomofoProjectorState>({ mode, round, covered })
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
-    stateRef.current = { mode, round }
-  }, [mode, round])
+    stateRef.current = { mode, round, covered }
+    coveredRef.current = covered
+  }, [mode, round, covered])
 
-  const broadcastState = useCallback((nextRound: BopomofoRound) => {
-    const payload: BopomofoProjectorState = {
-      mode: nextRound.mode,
-      round: nextRound,
-    }
-    stateRef.current = payload
-    syncChannelRef.current?.postMessage({
-      type: 'SYNC_STATE',
-      gameId: BOPOMOFO_PARTY_GAME_ID,
-      state: payload,
-    })
-  }, [])
+  const broadcastState = useCallback(
+    (nextRound: BopomofoRound, nextCovered = coveredRef.current) => {
+      const payload: BopomofoProjectorState = {
+        mode: nextRound.mode,
+        round: nextRound,
+        covered: nextCovered,
+      }
+      stateRef.current = payload
+      coveredRef.current = nextCovered
+      syncChannelRef.current?.postMessage({
+        type: 'SYNC_STATE',
+        gameId: BOPOMOFO_PARTY_GAME_ID,
+        state: payload,
+      })
+    },
+    [],
+  )
 
   useEffect(() => {
     const channel = createSyncChannel<BopomofoProjectorState>(channelName)
@@ -117,7 +127,8 @@ export function BopomofoPartyApp({
       previousRound: round,
     })
     setRound(nextRound)
-    broadcastState(nextRound)
+    setCovered(true)
+    broadcastState(nextRound, true)
   }
 
   const handleNextRound = () => {
@@ -129,7 +140,13 @@ export function BopomofoPartyApp({
       previousRound: round,
     })
     setRound(nextRound)
-    broadcastState(nextRound)
+    setCovered(true)
+    broadcastState(nextRound, true)
+  }
+
+  const handleFlipOpen = () => {
+    setCovered(false)
+    broadcastState(round, false)
   }
 
   const handleRerollSlot = (slotIndex: 0 | 1) => {
@@ -236,21 +253,25 @@ export function BopomofoPartyApp({
         })}
       </div>
 
-      <BopomofoStage round={round} variant="host" />
+      <BopomofoStage round={round} variant="host" covered={covered} />
 
       <div className="flex w-full max-w-[min(92vw,720px)] flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
-            onClick={handleNextRound}
+            onClick={covered ? handleFlipOpen : handleNextRound}
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-6 py-2.5 text-base tracking-widest shadow-sm transition hover:opacity-90"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
               color: PAPER_THEME.canvasBackground,
             }}
           >
-            <Dices className="h-4 w-4" aria-hidden="true" />
-            <span>下一題</span>
+            {covered ? (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Dices className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{covered ? '翻開題目' : '下一題'}</span>
           </button>
 
           {mode === 'pair' ? (
@@ -258,7 +279,8 @@ export function BopomofoPartyApp({
               <button
                 type="button"
                 onClick={() => handleRerollSlot(0)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+                disabled={covered}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -271,7 +293,8 @@ export function BopomofoPartyApp({
               <button
                 type="button"
                 onClick={() => handleRerollSlot(1)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+                disabled={covered}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -315,7 +338,8 @@ export function BopomofoPartyApp({
               <button
                 type="button"
                 onClick={handleRerollTopic}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+                disabled={covered}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -328,7 +352,8 @@ export function BopomofoPartyApp({
               <button
                 type="button"
                 onClick={handleRerollTopicSymbol}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+                disabled={covered}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,

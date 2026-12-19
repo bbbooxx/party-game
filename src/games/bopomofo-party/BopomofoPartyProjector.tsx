@@ -55,7 +55,11 @@ export function BopomofoPartyProjector({
     >
       {projectorState ? (
         <div className="flex w-full items-center justify-center">
-          <BopomofoStage round={projectorState.round} variant="projector" />
+          <BopomofoStage
+            round={projectorState.round}
+            variant="projector"
+            covered={projectorState.covered ?? false}
+          />
         </div>
       ) : (
         <div

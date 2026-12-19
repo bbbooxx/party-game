@@ -1,6 +1,7 @@
 import {
   Dices,
   ExternalLink,
+  Eye,
   LayoutGrid,
   Monitor,
   MonitorOff,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
+import { ReadyCover } from '../../platform/ReadyCover'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -163,13 +165,19 @@ const CASE_MODE_OPTIONS: ReadonlyArray<{ mode: CaseMode; label: string }> = [
 export interface EnglishScrambleAppProps {
   initialPreset?: ScramblePreset
   channelName?: string
+  /** Start solo play behind the 「準備好了嗎？」 cover (used when arriving via top nav) */
+  startCovered?: boolean
 }
 
 export function EnglishScrambleApp({
   initialPreset = DEFAULT_PRESET,
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
+  startCovered = false,
 }: EnglishScrambleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
+  // Cover shown after leaving Host Console / arriving via nav so solo players are not spoiled
+  const [isSoloCovered, setIsSoloCovered] = useState(startCovered)
+  const isCovered = viewMode === 'solo' && isSoloCovered
   const [caseMode, setCaseMode] = useState<CaseMode>('upper')
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('row')
   const [selectedCategory, setSelectedCategory] =
@@ -484,6 +492,7 @@ export function EnglishScrambleApp({
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
     markDraftUnsynced()
+    setIsSoloCovered(false)
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
     setActiveHintText(picked.hint)
@@ -527,6 +536,7 @@ export function EnglishScrambleApp({
             type="button"
             aria-pressed={viewMode === 'solo'}
             onClick={() => {
+              if (viewMode === 'host') setIsSoloCovered(true)
               setViewMode('solo')
               if (caseMode === 'preserve') {
                 handleSelectCaseMode('upper')
@@ -548,7 +558,10 @@ export function EnglishScrambleApp({
           <button
             type="button"
             aria-pressed={viewMode === 'host'}
-            onClick={() => setViewMode('host')}
+            onClick={() => {
+              setViewMode('host')
+              setIsSoloCovered(false)
+            }}
             className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
             style={{
               backgroundColor:
@@ -565,9 +578,49 @@ export function EnglishScrambleApp({
         </div>
 
         {/* Central puzzle stage */}
-        <EnglishScrambleStage state={stageState} variant="host" />
+        {isCovered ? (
+          <div
+            className="mx-auto aspect-square w-full max-w-[min(92vw,520px)] rounded-3xl border-[10px] p-6 shadow-md"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameOuter,
+              boxShadow: `inset 0 0 0 3px ${PAPER_THEME.frameInnerGold}`,
+            }}
+          >
+            <ReadyCover title="瞎拼英文" subtitle="準備好重組字母了嗎？">
+              <button
+                type="button"
+                onClick={() => setIsSoloCovered(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                翻開這題
+              </button>
+              <button
+                type="button"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                換一題
+              </button>
+            </ReadyCover>
+          </div>
+        ) : (
+          <EnglishScrambleStage state={stageState} variant="host" />
+        )}
 
         {/* Reveal / Replay / Restore / Reshuffle actions */}
+        {!isCovered && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {phase === 'scrambled' ? (
             <button
@@ -626,6 +679,7 @@ export function EnglishScrambleApp({
             重新打亂
           </button>
         </div>
+        )}
 
         {/* Dual-window projector controls placed below stage to prevent layout jump (Host only) */}
         {viewMode === 'host' && (

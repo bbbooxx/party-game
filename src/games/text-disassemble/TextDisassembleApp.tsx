@@ -149,6 +149,8 @@ interface TextDisassembleAppProps {
   initialPreset?: PuzzlePreset
   colorByChar?: boolean
   channelName?: string
+  /** Start solo play behind the 「準備好了嗎？」 cover (used when arriving via top nav) */
+  startCovered?: boolean
 }
 
 const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ['easy', 'normal', 'hard']
@@ -175,11 +177,12 @@ export function TextDisassembleApp({
   initialPreset = DEFAULT_PRESET,
   colorByChar,
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
+  startCovered = false,
 }: TextDisassembleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [isTweakExpanded, setIsTweakExpanded] = useState(true)
   // Cover shown after leaving Host Console so solo players are not spoiled
-  const [isSoloCovered, setIsSoloCovered] = useState(false)
+  const [isSoloCovered, setIsSoloCovered] = useState(startCovered)
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
     return colorByChar === undefined ? base : { ...base, colorByChar }
@@ -280,6 +283,8 @@ export function TextDisassembleApp({
 
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
+
+  const isCovered = viewMode === 'solo' && isSoloCovered
 
   const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
     if (nextMode === viewMode) return
@@ -599,7 +604,7 @@ export function TextDisassembleApp({
           </button>
         </div>
 
-        {viewMode === 'solo' && isSoloCovered ? (
+        {isCovered ? (
           <div
             className="w-full max-w-[min(86vw,560px)] aspect-square rounded-2xl p-2.5 shadow-lg"
             style={{ backgroundColor: PAPER_THEME.frameOuter }}
@@ -1044,17 +1049,19 @@ export function TextDisassembleApp({
           </section>
         )}
 
-        <ExportCardActions
-          layout={layout}
-          difficulty={settings.difficulty}
-          colorByChar={settings.colorByChar}
-          showCharCount={settings.showCharCount}
-          charCount={activeCharCount}
-        />
+        {!isCovered && (
+          <ExportCardActions
+            layout={layout}
+            difficulty={settings.difficulty}
+            colorByChar={settings.colorByChar}
+            showCharCount={settings.showCharCount}
+            charCount={activeCharCount}
+          />
+        )}
       </main>
 
       <footer className="flex flex-wrap items-center justify-center gap-3">
-        {phase === 'scrambled' ? (
+        {isCovered ? null : phase === 'scrambled' ? (
           <>
             <button
               type="button"

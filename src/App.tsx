@@ -156,6 +156,8 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
 function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
   const viewMode = resolveViewMode(mode)
   const [activeGameId, setActiveGameId] = useState<string>(resolveInitialGameId)
+  // Games opened via the top nav start behind a 「準備好了嗎？」 cover to avoid spoilers
+  const [coverOnMount, setCoverOnMount] = useState(false)
   const syncChannelRef = useRef<SyncChannel | null>(null)
 
   useEffect(() => {
@@ -175,6 +177,7 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
   }
 
   const handleSelectGame = (gameId: string) => {
+    if (gameId !== activeGameId) setCoverOnMount(true)
     setActiveGameId(gameId)
     syncChannelRef.current?.postMessage({
       type: 'SWITCH_GAME',
@@ -238,7 +241,10 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
       </nav>
 
       {activeGameId === TEXT_DISASSEMBLE_GAME_ID && (
-        <TextDisassembleApp channelName={channelName} />
+        <TextDisassembleApp
+          channelName={channelName}
+          startCovered={coverOnMount}
+        />
       )}
       {activeGameId === BOPOMOFO_PARTY_GAME_ID && (
         <BopomofoPartyApp channelName={channelName} />
@@ -247,7 +253,10 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
         <FlashMathApp channelName={channelName} />
       )}
       {activeGameId === ENGLISH_SCRAMBLE_GAME_ID && (
-        <EnglishScrambleApp channelName={channelName} />
+        <EnglishScrambleApp
+          channelName={channelName}
+          startCovered={coverOnMount}
+        />
       )}
       {activeGameId === ENGLISH_WORD_CUE_GAME_ID && (
         <EnglishWordCueApp channelName={channelName} />

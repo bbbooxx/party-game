@@ -14,4 +14,6 @@ export interface BopomofoRound {
 export interface BopomofoProjectorState {
   mode: BopomofoMode
   round: BopomofoRound
+  /** When true, stage shows the 「準備好了嗎？」 cover instead of symbols */
+  covered?: boolean
 }

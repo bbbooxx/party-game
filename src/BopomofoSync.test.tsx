@@ -103,9 +103,16 @@ describe('Bopomofo party game switching and dual-window sync', () => {
     )
     expect(switchMsg).toBeDefined()
 
-    // Projector automatically switches and displays the host's current symbols
+    // Projector automatically switches and starts covered until host flips it open
     const hostStage = host.getByRole('region', { name: '注音搶答舞台' })
     const projectorStage = projector.getByRole('region', { name: '注音搶答舞台' })
+    expect(hostStage).toHaveAttribute('data-covered', 'true')
+    expect(projectorStage).toHaveAttribute('data-covered', 'true')
+    expect(within(projectorStage).queryAllByTestId('bopomofo-symbol')).toHaveLength(0)
+
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
+    expect(projectorStage).toHaveAttribute('data-covered', 'false')
+
     const hostSymbols = within(hostStage)
       .getAllByTestId('bopomofo-symbol')
       .map((el) => el.textContent)
@@ -145,10 +152,15 @@ describe('Bopomofo party game switching and dual-window sync', () => {
         .map((el) => el.textContent)
 
     // Projector joins late or already open receives initial round via PROJECTOR_READY
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getSymbols(projector)).toEqual(getSymbols(host))
 
-    // Next round
+    // Next round -> covered again, then flip open
     await user.click(host.getByRole('button', { name: /下一題/ }))
+    expect(
+      projector.getByRole('region', { name: '注音搶答舞台' }),
+    ).toHaveAttribute('data-covered', 'true')
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getSymbols(projector)).toEqual(getSymbols(host))
 
     // Reroll left
@@ -159,8 +171,9 @@ describe('Bopomofo party game switching and dual-window sync', () => {
     await user.click(host.getByRole('button', { name: /換右邊/ }))
     expect(getSymbols(projector)).toEqual(getSymbols(host))
 
-    // Switch to topic mode
+    // Switch to topic mode -> covered again, then flip open
     await user.click(host.getByRole('button', { name: /主題＋單注音/ }))
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     const projStage = projector.getByRole('region', { name: '注音搶答舞台' })
     expect(projStage).toHaveAttribute('data-mode', 'topic')
     expect(getSymbols(projector)).toHaveLength(1)
