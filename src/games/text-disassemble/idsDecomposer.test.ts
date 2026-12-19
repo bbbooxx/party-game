@@ -206,19 +206,17 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
   })
 
   it('automatically falls back to parent block when real IDS decomposition hits unsupported rare sub-components', () => {
-    // 「長」(⿳④一⿰𠄌⿺乀丿) and 「免」(⿱𠂊⑤) contain unencoded circled-number placeholders
-    for (const ch of ['長', '免']) {
-      const tree = decomposeChar(ch, { depth: 'fine' })
-      expect(tree.parts.map((p) => p.text)).toEqual([ch])
-      expect(tree.root.canExpand).toBe(false)
-      expect(tree.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
-    }
+    // 「免」(⿱𠂊⑤) contains an unencoded circled-number placeholder
+    const mian = decomposeChar('免', { depth: 'fine' })
+    expect(mian.parts.map((p) => p.text)).toEqual(['免'])
+    expect(mian.root.canExpand).toBe(false)
+    expect(mian.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
 
-    // 「張」(⿰弓長) in fine mode: 弓 is supported, 長 expands to unsupported ④/𠄌
-    // -> must stop at 長 and keep ['弓', '長'] with zero missing-glyph parts
-    const zhang = decomposeChar('張', { depth: 'fine' })
-    expect(zhang.parts.map((p) => p.text)).toEqual(['弓', '長'])
-    expect(zhang.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+    // 「晚」(⿰日免) in fine mode: 日 is supported, 免 expands to unsupported ⑤
+    // -> must stop at 免 and keep ['日', '免'] with zero missing-glyph parts
+    const wan = decomposeChar('晚', { depth: 'fine' })
+    expect(wan.parts.map((p) => p.text)).toEqual(['日', '免'])
+    expect(wan.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
   })
 
   it('unlocks all 12 high-frequency bottleneck representative characters with zero unsupported glyphs', () => {

@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { IDS_OVERRIDES } from './data/idsOverrides'
 import {
+  CHANG_TOP_RADICAL,
+  FEI_WING_RADICAL,
+  GU_TOP_RADICAL,
+  HEI_TOP_RADICAL,
   JI_TOP_LEFT_RADICAL,
   LIU_TOP_LEFT_RADICAL,
   LONG_RIGHT_RADICAL,
   MA_BODY_RADICAL,
   NIAO_BODY_RADICAL,
+  SHU_BOTTOM_RADICAL,
+  SU_BOTTOM_RADICAL,
+  WEI_TOP_RADICAL,
   WU_BODY_RADICAL,
+  ZHUAN_TOP_RADICAL,
 } from './data/radicalSvgs'
 import {
   ATOMIC_COMPONENT_WHITELIST,
@@ -244,5 +252,145 @@ describe('龍、鳥、烏、馬 pictograph overrides and derivative fine decompo
         expect(defaultIsSupportedComponent(part.text)).toBe(true)
       }
     }
+  })
+})
+
+describe('19 complex pictographs and high-frequency common character overrides', () => {
+  it('keeps all 10 newly added SVG radicals atomic in ATOMIC_COMPONENT_WHITELIST', () => {
+    for (const radical of [
+      '丆',
+      '𠃌',
+      HEI_TOP_RADICAL,
+      GU_TOP_RADICAL,
+      SHU_BOTTOM_RADICAL,
+      ZHUAN_TOP_RADICAL,
+      CHANG_TOP_RADICAL,
+      FEI_WING_RADICAL,
+      WEI_TOP_RADICAL,
+      SU_BOTTOM_RADICAL,
+    ]) {
+      expect(ATOMIC_COMPONENT_WHITELIST.has(radical), `missing in whitelist: ${radical}`).toBe(true)
+    }
+  })
+
+  it('decomposes all 19 target character groups (including 懷/壞 via 褱) cleanly with zero placeholders or missing glyphs', () => {
+    const expectedMainChars: ReadonlyArray<
+      readonly [string, readonly string[], readonly string[]]
+    > = [
+      ['麻', ['广', '林'], ['广', '木', '木']],
+      ['頁', ['丆', '貝'], ['丆', '貝']],
+      ['黑', [HEI_TOP_RADICAL, '灬'], [HEI_TOP_RADICAL, '灬']],
+      ['骨', [GU_TOP_RADICAL, '月'], [GU_TOP_RADICAL, '月']],
+      ['鼠', ['臼', SHU_BOTTOM_RADICAL], ['臼', SHU_BOTTOM_RADICAL]],
+      ['懷', ['忄', '十', '罒', '𧘇'], ['忄', '十', '罒', '𧘇']],
+      ['壞', ['土', '十', '罒', '𧘇'], ['土', '十', '罒', '𧘇']],
+      ['專', [ZHUAN_TOP_RADICAL, '寸'], [ZHUAN_TOP_RADICAL, '寸']],
+      ['惠', [ZHUAN_TOP_RADICAL, '心'], [ZHUAN_TOP_RADICAL, '心']],
+      ['展', ['尸', '廿', '一', '𧘇'], ['尸', '廿', '一', '𧘇']],
+      ['喪', ['十', '吅', '一', '𧘇'], ['十', '口', '口', '一', '𧘇']],
+      ['局', ['尸', '𠃌', '口'], ['尸', '𠃌', '口']],
+      ['東', ['木', '日'], ['木', '日']],
+      ['重', ['千', '里'], ['千', '里']],
+      ['憂', ['百', '冖', '心', '夂'], ['百', '冖', '心', '夂']],
+      ['長', [CHANG_TOP_RADICAL, '𧘇'], [CHANG_TOP_RADICAL, '𧘇']],
+      ['飛', [FEI_WING_RADICAL, '升', FEI_WING_RADICAL], [FEI_WING_RADICAL, '升', FEI_WING_RADICAL]],
+      ['垂', ['千', '艹', '土'], ['千', '艹', '土']],
+      ['事', ['一', '口', '彐', '亅'], ['一', '口', '彐', '亅']],
+      ['為', [WEI_TOP_RADICAL, '灬'], [WEI_TOP_RADICAL, '灬']],
+      ['肅', ['聿', SU_BOTTOM_RADICAL], ['聿', SU_BOTTOM_RADICAL]],
+    ]
+
+    for (const [char, expectedStandard, expectedFine] of expectedMainChars) {
+      const standard = decomposeChar(char, { depth: 'standard' })
+      expect(standard.root.expanded, `${char} (standard) should expand`).toBe(true)
+      expect(standard.parts.map((p) => p.text), `${char} (standard)`).toEqual(expectedStandard)
+
+      const fine = decomposeChar(char, { depth: 'fine' })
+      expect(fine.root.expanded, `${char} (fine) should expand`).toBe(true)
+      expect(fine.parts.map((p) => p.text), `${char} (fine)`).toEqual(expectedFine)
+
+      for (const part of [...standard.parts, ...fine.parts]) {
+        expect(
+          CIRCLED_NUMBER_REGEX.test(part.text),
+          `${char} leaked circled placeholder: ${part.text}`,
+        ).toBe(false)
+        expect(
+          defaultIsSupportedComponent(part.text),
+          `${char} emitted unsupported component: ${part.text}`,
+        ).toBe(true)
+      }
+    }
+
+    // Verify 飛 symmetric top/middle/bottom spatial targetSlots
+    const feiTree = decomposeChar('飛', { depth: 'standard' })
+    expect(feiTree.parts).toHaveLength(3)
+    const [topWing, sheng, bottomWing] = feiTree.parts
+    expect(topWing.targetSlot!.y).toBeLessThan(sheng.targetSlot!.y)
+    expect(sheng.targetSlot!.y).toBeLessThan(bottomWing.targetSlot!.y)
+  })
+
+  it('unlocks key derivative characters (魔、題、默、滑、傳、慧、優、張、睡、蕭、穗) with zero placeholders or missing glyphs', () => {
+    const derivatives = [
+      '魔',
+      '題',
+      '默',
+      '滑',
+      '傳',
+      '慧',
+      '優',
+      '張',
+      '睡',
+      '蕭',
+      '穗',
+    ] as const
+
+    for (const char of derivatives) {
+      for (const depth of ['standard', 'fine'] as const) {
+        const tree = decomposeChar(char, { depth })
+        expect(tree.root.expanded, `${char} (${depth}) should expand`).toBe(true)
+        expect(tree.parts.length, `${char} (${depth}) should have >= 2 parts`).toBeGreaterThanOrEqual(2)
+        for (const part of tree.parts) {
+          expect(
+            CIRCLED_NUMBER_REGEX.test(part.text),
+            `${char} (${depth}) leaked circled placeholder: ${part.text}`,
+          ).toBe(false)
+          expect(
+            defaultIsSupportedComponent(part.text),
+            `${char} (${depth}) emitted unsupported component: ${part.text}`,
+          ).toBe(true)
+        }
+      }
+    }
+
+    // Spot-check fine decomposition expands the overridden base characters
+    expect(decomposeChar('魔', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '广', '木', '木', '鬼',
+    ])
+    expect(decomposeChar('題', { depth: 'fine' }).parts.map((p) => p.text)).toContain('丆')
+    expect(decomposeChar('題', { depth: 'fine' }).parts.map((p) => p.text)).toContain('貝')
+    expect(decomposeChar('默', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      HEI_TOP_RADICAL, '灬', '犬',
+    ])
+    expect(decomposeChar('滑', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '氵', GU_TOP_RADICAL, '月',
+    ])
+    expect(decomposeChar('傳', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '亻', ZHUAN_TOP_RADICAL, '寸',
+    ])
+    expect(decomposeChar('優', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '亻', '百', '冖', '心', '夂',
+    ])
+    expect(decomposeChar('張', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '弓', CHANG_TOP_RADICAL, '𧘇',
+    ])
+    expect(decomposeChar('睡', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '目', '千', '艹', '土',
+    ])
+    expect(decomposeChar('蕭', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '艹', '聿', SU_BOTTOM_RADICAL,
+    ])
+    expect(decomposeChar('穗', { depth: 'fine' }).parts.map((p) => p.text)).toEqual([
+      '禾', ZHUAN_TOP_RADICAL, '心',
+    ])
   })
 })
