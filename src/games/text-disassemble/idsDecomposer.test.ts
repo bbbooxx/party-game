@@ -326,3 +326,123 @@ describe('tree tweaking (expandCharTreeOneLevel & collapseCharTreeOneLevel)', ()
     expect(collapseCharTreeOneLevel(solo).parts.map((p) => p.text)).toEqual(['一'])
   })
 })
+
+describe('IDS spatial targetSlot calculation', () => {
+  const centerOf = (slot: { x: number; y: number; w: number; h: number }) => ({
+    cx: slot.x + slot.w / 2,
+    cy: slot.y + slot.h / 2,
+  })
+
+  it('assigns full 1x1 root slot to atomic / unexpanded characters', () => {
+    const tree = decomposeChar('木')
+    expect(tree.parts).toHaveLength(1)
+    expect(tree.parts[0].targetSlot).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  })
+
+  it('splits ⿰ (left-right), ⿱ (top-bottom), and ⿳ (top-mid-bottom) into accurate relative slots', () => {
+    // ⿰ 松 = 木(左) + 公(右)
+    const song = decomposeChar('松', { depth: 'standard' })
+    const mu = song.parts.find((p) => p.text === '木')!
+    const gong = song.parts.find((p) => p.text === '公')!
+    expect(mu.targetSlot).toBeDefined()
+    expect(gong.targetSlot).toBeDefined()
+    expect(centerOf(mu.targetSlot!).cx).toBeLessThan(centerOf(gong.targetSlot!).cx)
+    expect(centerOf(mu.targetSlot!).cy).toBeCloseTo(centerOf(gong.targetSlot!).cy, 5)
+    expect(mu.targetSlot!.w).toBeCloseTo(0.5, 5)
+    expect(gong.targetSlot!.w).toBeCloseTo(0.5, 5)
+
+    // ⿱ 蔡 = 艹(上) + 祭(下)
+    const cai = decomposeChar('蔡', { depth: 'standard' })
+    const cao = cai.parts.find((p) => p.text === '艹')!
+    const ji = cai.parts.find((p) => p.text === '祭')!
+    expect(cao.targetSlot).toBeDefined()
+    expect(ji.targetSlot).toBeDefined()
+    expect(centerOf(cao.targetSlot!).cy).toBeLessThan(centerOf(ji.targetSlot!).cy)
+    expect(centerOf(cao.targetSlot!).cx).toBeCloseTo(centerOf(ji.targetSlot!).cx, 5)
+
+    // ⿳ 京 = 亠(上) + 口(中) + 小(下)
+    const jing = decomposeChar('京', { depth: 'standard' })
+    const tou = jing.parts.find((p) => p.text === '亠')!
+    const kou = jing.parts.find((p) => p.text === '口')!
+    const xiao = jing.parts.find((p) => p.text === '小')!
+    expect(centerOf(tou.targetSlot!).cy).toBeLessThan(centerOf(kou.targetSlot!).cy)
+    expect(centerOf(kou.targetSlot!).cy).toBeLessThan(centerOf(xiao.targetSlot!).cy)
+    expect(tou.targetSlot!.h).toBeCloseTo(1 / 3, 5)
+    expect(kou.targetSlot!.h).toBeCloseTo(1 / 3, 5)
+    expect(xiao.targetSlot!.h).toBeCloseTo(1 / 3, 5)
+  })
+
+  it('recursively subdivides slots in fine mode and preserves them across manual expand/collapse', () => {
+    const standard = decomposeChar('松', { depth: 'standard' })
+    const fine = decomposeChar('松', { depth: 'fine' })
+
+    const mu = fine.parts.find((p) => p.text === '木')!
+    const ba = fine.parts.find((p) => p.text === '八')!
+    const si = fine.parts.find((p) => p.text === '厶')!
+
+    // 木 stays on left half; 八 is top-right; 厶 is bottom-right
+    expect(centerOf(mu.targetSlot!).cx).toBeLessThan(0.5)
+    expect(centerOf(ba.targetSlot!).cx).toBeGreaterThan(0.5)
+    expect(centerOf(si.targetSlot!).cx).toBeGreaterThan(0.5)
+    expect(centerOf(ba.targetSlot!).cy).toBeLessThan(0.5)
+    expect(centerOf(si.targetSlot!).cy).toBeGreaterThan(0.5)
+
+    // Manual expand produces identical slots; collapse restores standard slots
+    const expanded = expandCharTreeOneLevel(standard)
+    expect(expanded.parts.map((p) => p.targetSlot)).toEqual(
+      fine.parts.map((p) => p.targetSlot),
+    )
+
+    const collapsed = collapseCharTreeOneLevel(expanded)
+    expect(collapsed.parts.map((p) => p.targetSlot)).toEqual(
+      standard.parts.map((p) => p.targetSlot),
+    )
+  })
+
+  it('handles nested surround IDS (興 = ⿶⿳𦥑一八同) and transparent proxy unwrapping (曾 = ⿱丷𭥴)', () => {
+    // 興 = ⿶⿳𦥑一八同 -> outer ⿳𦥑一八 + inner 同
+    const xing = decomposeChar('興', { depth: 'standard' })
+    const jiu = xing.parts.find((p) => p.text === '𦥑')!
+    const yi = xing.parts.find((p) => p.text === '一')!
+    const ba = xing.parts.find((p) => p.text === '八')!
+    const tong = xing.parts.find((p) => p.text === '同')!
+
+    expect(centerOf(jiu.targetSlot!).cy).toBeLessThan(centerOf(yi.targetSlot!).cy)
+    expect(centerOf(yi.targetSlot!).cy).toBeLessThan(centerOf(ba.targetSlot!).cy)
+    expect(tong.targetSlot!.w).toBeLessThan(1)
+    expect(centerOf(tong.targetSlot!).cy).toBeLessThan(centerOf(ba.targetSlot!).cy)
+
+    // 曾 = ⿱丷𭥴, where unsupported 𭥴 unwraps to ⿱⿴囗⺌日
+    const zeng = decomposeChar('曾', { depth: 'standard' })
+    const topDots = zeng.parts.find((p) => p.text === '丷')!
+    const box = zeng.parts.find((p) => p.text === '囗')!
+    const inner = zeng.parts.find((p) => p.text === '⺌')!
+    const ri = zeng.parts.find((p) => p.text === '日')!
+
+    // 丷 at top, 囗 & ⺌ in middle (⺌ nested inside 囗), 日 at bottom
+    expect(centerOf(topDots.targetSlot!).cy).toBeLessThan(centerOf(box.targetSlot!).cy)
+    expect(centerOf(box.targetSlot!).cy).toBeLessThan(centerOf(ri.targetSlot!).cy)
+    expect(inner.targetSlot!.x).toBeGreaterThan(box.targetSlot!.x)
+    expect(inner.targetSlot!.w).toBeLessThan(box.targetSlot!.w)
+    expect(inner.targetSlot!.y).toBeGreaterThan(box.targetSlot!.y)
+    expect(inner.targetSlot!.h).toBeLessThan(box.targetSlot!.h)
+  })
+
+  it('produces valid normalized [0, 1] slots across all 12 IDC operators', () => {
+    const samples = ['松', '蔡', '班', '京', '國', '問', '凶', '區', '病', '句', '這', '巫']
+    for (const ch of samples) {
+      const tree = decomposeChar(ch, { depth: 'standard' })
+      expect(tree.parts.length, `${ch} should decompose`).toBeGreaterThanOrEqual(2)
+      for (const part of tree.parts) {
+        const slot = part.targetSlot
+        expect(slot, `${ch}/${part.text} missing targetSlot`).toBeDefined()
+        expect(slot!.x).toBeGreaterThanOrEqual(0)
+        expect(slot!.y).toBeGreaterThanOrEqual(0)
+        expect(slot!.w).toBeGreaterThan(0)
+        expect(slot!.h).toBeGreaterThan(0)
+        expect(slot!.x + slot!.w).toBeLessThanOrEqual(1 + 1e-6)
+        expect(slot!.y + slot!.h).toBeLessThanOrEqual(1 + 1e-6)
+      }
+    }
+  })
+})

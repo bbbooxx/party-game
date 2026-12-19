@@ -1,7 +1,11 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { getCharColor, PAPER_THEME } from '../../../platform/theme'
-import { buildRevealTimeline, computeAnswerTargets } from '../revealTimeline'
+import {
+  buildRevealTimeline,
+  computeAnswerTargets,
+  computePartRevealTarget,
+} from '../revealTimeline'
 import type { LayoutResult, MotionPreference, PuzzlePhase } from '../types'
 import { RadicalGlyph } from './RadicalGlyph'
 
@@ -60,11 +64,15 @@ function formatPartTransform({
   y,
   rotate,
   scale,
+  scaleX,
+  scaleY,
 }: {
   x?: string | number
   y?: string | number
   rotate?: string | number
   scale?: string | number
+  scaleX?: string | number
+  scaleY?: string | number
 }): string {
   const xNum = typeof x === 'number' ? x : Number.parseFloat(String(x ?? 0)) || 0
   const yNum = typeof y === 'number' ? y : Number.parseFloat(String(y ?? 0)) || 0
@@ -72,17 +80,29 @@ function formatPartTransform({
     typeof rotate === 'number'
       ? rotate
       : Number.parseFloat(String(rotate ?? 0)) || 0
-  const scaleNum =
+  const fallbackScale =
     typeof scale === 'number'
       ? scale
       : Number.parseFloat(String(scale ?? 1)) || 1
+  const sxNum =
+    scaleX !== undefined
+      ? typeof scaleX === 'number'
+        ? scaleX
+        : Number.parseFloat(String(scaleX)) || fallbackScale
+      : fallbackScale
+  const syNum =
+    scaleY !== undefined
+      ? typeof scaleY === 'number'
+        ? scaleY
+        : Number.parseFloat(String(scaleY)) || fallbackScale
+      : fallbackScale
 
   const translatePart =
     xNum !== 0 || yNum !== 0
       ? `translate(-50%, -50%) translate3d(${xNum.toFixed(2)}px, ${yNum.toFixed(2)}px, 0)`
       : 'translate(-50%, -50%)'
 
-  return `${translatePart} rotate(${rotNum.toFixed(2)}deg) scale(${scaleNum.toFixed(3)})`
+  return `${translatePart} rotate(${rotNum.toFixed(2)}deg) scaleX(${sxNum.toFixed(3)}) scaleY(${syNum.toFixed(3)})`
 }
 
 function formatAnswerTransform({ scale }: { scale?: string | number }): string {
@@ -212,12 +232,17 @@ export function PuzzleCanvas({
             x: canvasSize / 2,
             y: canvasSize / 2,
           }
+          const partTarget = computePartRevealTarget(
+            item,
+            target,
+            answerFontSize,
+          )
           const dx = reducedMotion
             ? 0
-            : ((target.x - item.x) / canvasSize) * canvasPx
+            : ((partTarget.x - item.x) / canvasSize) * canvasPx
           const dy = reducedMotion
             ? 0
-            : ((target.y - item.y) / canvasSize) * canvasPx
+            : ((partTarget.y - item.y) / canvasSize) * canvasPx
           const startColor = skipColorPhase
             ? charColor
             : PAPER_THEME.inkDefault
@@ -235,7 +260,8 @@ export function PuzzleCanvas({
                 x: 0,
                 y: 0,
                 rotate: item.rotation,
-                scale: item.scale,
+                scaleX: item.scale,
+                scaleY: item.scale,
                 opacity: 1,
                 color: startColor,
               }}
@@ -245,7 +271,8 @@ export function PuzzleCanvas({
                       x: 0,
                       y: 0,
                       rotate: item.rotation,
-                      scale: item.scale,
+                      scaleX: item.scale,
+                      scaleY: item.scale,
                       opacity: 0,
                       color: startColor,
                     }
@@ -253,7 +280,8 @@ export function PuzzleCanvas({
                       x: dx,
                       y: dy,
                       rotate: 0,
-                      scale: 1,
+                      scaleX: partTarget.scaleX,
+                      scaleY: partTarget.scaleY,
                       opacity: 0,
                       color: charColor,
                     }
@@ -288,7 +316,12 @@ export function PuzzleCanvas({
                         duration: flight.duration,
                         ease: timeline.flyEase,
                       },
-                      scale: {
+                      scaleX: {
+                        delay: flight.delay,
+                        duration: flight.duration,
+                        ease: timeline.flyEase,
+                      },
+                      scaleY: {
                         delay: flight.delay,
                         duration: flight.duration,
                         ease: timeline.flyEase,

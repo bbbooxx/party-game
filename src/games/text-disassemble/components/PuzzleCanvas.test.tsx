@@ -252,4 +252,28 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     expect(canvas).toHaveAttribute('data-motion-mode', 'full')
   })
+
+  it('renders revealed parts with independent scaleX/scaleY transform for IDS spatial reveal', () => {
+    const decomposed = decomposeWord('松京', { depth: 'fine' })
+    const layout = layoutParts(decomposed.parts)
+
+    render(
+      <PuzzleCanvas
+        layout={layout}
+        answerChars={['松', '京']}
+        phase="revealed"
+        revealRunId={1}
+        skipColorPhase={false}
+        motionPreference="full"
+      />,
+    )
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const parts = within(canvas).getAllByTestId('puzzle-part')
+    expect(parts).toHaveLength(decomposed.parts.length)
+    for (const part of parts) {
+      expect(part.style.transform).toMatch(/scaleX\(-?\d+(\.\d+)?\)\s+scaleY\(-?\d+(\.\d+)?\)/)
+    }
+    expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松京')
+  })
 })

@@ -1,9 +1,18 @@
+import type { PlacedPart, TargetSlot } from './types'
+
 export const REVEAL_EASE = [0.22, 1, 0.36, 1] as const
 
 export interface AnswerTarget {
   charIndex: number
   x: number
   y: number
+}
+
+export interface PartRevealTarget {
+  x: number
+  y: number
+  scaleX: number
+  scaleY: number
 }
 
 export interface AnswerTargetsResult {
@@ -51,6 +60,37 @@ const STAGE_ASSEMBLE_DURATION = 0.3
 const REDUCED_FADE_DURATION = 0.28
 const BASE_STAGGER_SECONDS = 0.05
 const MAX_STAGGER_SPREAD = 0.24
+const DEFAULT_TARGET_SLOT: TargetSlot = { x: 0, y: 0, w: 1, h: 1 }
+const MIN_REVEAL_SCALE = 0.45
+const MAX_REVEAL_SCALE = 1.35
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+export function computePartRevealTarget(
+  item: Pick<PlacedPart, 'fontSize' | 'targetSlot'>,
+  answerTarget: AnswerTarget,
+  answerFontSize: number,
+): PartRevealTarget {
+  const slot = item.targetSlot ?? DEFAULT_TARGET_SLOT
+  const x = answerTarget.x + (slot.x + slot.w / 2 - 0.5) * answerFontSize
+  const y = answerTarget.y + (slot.y + slot.h / 2 - 0.5) * answerFontSize
+
+  if (item.fontSize <= 0 || answerFontSize <= 0) {
+    return { x, y, scaleX: 1, scaleY: 1 }
+  }
+
+  const rawScaleX = (answerFontSize * slot.w) / item.fontSize
+  const rawScaleY = (answerFontSize * slot.h) / item.fontSize
+
+  return {
+    x,
+    y,
+    scaleX: clamp(rawScaleX, MIN_REVEAL_SCALE, MAX_REVEAL_SCALE),
+    scaleY: clamp(rawScaleY, MIN_REVEAL_SCALE, MAX_REVEAL_SCALE),
+  }
+}
 
 export function computeAnswerTargets(
   charCount: number,

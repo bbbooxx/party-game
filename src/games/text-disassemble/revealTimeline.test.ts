@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildRevealTimeline,
   computeAnswerTargets,
+  computePartRevealTarget,
   REVEAL_EASE,
 } from './revealTimeline'
 
@@ -115,5 +116,77 @@ describe('revealTimeline', () => {
     for (const flight of timeline.partFlights) {
       expect(flight.duration).toBe(0)
     }
+  })
+
+  it('computes distinct spatial reveal targets and aspect-fitted scaleX/scaleY from targetSlot', () => {
+    const answerTarget = { charIndex: 0, x: 300, y: 300 }
+    const answerFontSize = 200
+
+    const leftPart = computePartRevealTarget(
+      { fontSize: 100, targetSlot: { x: 0, y: 0, w: 0.5, h: 1 } },
+      answerTarget,
+      answerFontSize,
+    )
+    const rightPart = computePartRevealTarget(
+      { fontSize: 100, targetSlot: { x: 0.5, y: 0, w: 0.5, h: 1 } },
+      answerTarget,
+      answerFontSize,
+    )
+
+    // Left and right parts land on opposite sides of the character center (300)
+    expect(leftPart.x).toBeCloseTo(250, 5)
+    expect(rightPart.x).toBeCloseTo(350, 5)
+    expect(leftPart.y).toBeCloseTo(300, 5)
+    expect(rightPart.y).toBeCloseTo(300, 5)
+    expect(leftPart.x).not.toBe(answerTarget.x)
+    expect(rightPart.x).not.toBe(answerTarget.x)
+
+    // Aspect scaling: w=0.5 -> rawScaleX = (200*0.5)/100 = 1.0, h=1 -> rawScaleY = 2.0 -> clamped to 1.35
+    expect(leftPart.scaleX).toBeCloseTo(1, 5)
+    expect(leftPart.scaleY).toBeCloseTo(1.35, 5)
+    expect(leftPart.scaleX).toBeLessThan(leftPart.scaleY)
+
+    // Quadrant slots (e.g. 八 top-right vs 厶 bottom-right in fine 松)
+    const topRight = computePartRevealTarget(
+      { fontSize: 120, targetSlot: { x: 0.5, y: 0, w: 0.5, h: 0.5 } },
+      answerTarget,
+      answerFontSize,
+    )
+    const bottomRight = computePartRevealTarget(
+      { fontSize: 120, targetSlot: { x: 0.5, y: 0.5, w: 0.5, h: 0.5 } },
+      answerTarget,
+      answerFontSize,
+    )
+    expect(topRight.x).toBeCloseTo(350, 5)
+    expect(topRight.y).toBeCloseTo(250, 5)
+    expect(bottomRight.x).toBeCloseTo(350, 5)
+    expect(bottomRight.y).toBeCloseTo(350, 5)
+  })
+
+  it('falls back to character center when targetSlot is omitted and clamps extreme scales to [0.45, 1.35]', () => {
+    const answerTarget = { charIndex: 0, x: 240, y: 300 }
+
+    const fallback = computePartRevealTarget(
+      { fontSize: 100 },
+      answerTarget,
+      100,
+    )
+    expect(fallback).toEqual({ x: 240, y: 300, scaleX: 1, scaleY: 1 })
+
+    const tinySlot = computePartRevealTarget(
+      { fontSize: 200, targetSlot: { x: 0, y: 0, w: 0.1, h: 0.1 } },
+      answerTarget,
+      100,
+    )
+    expect(tinySlot.scaleX).toBeCloseTo(0.45, 5)
+    expect(tinySlot.scaleY).toBeCloseTo(0.45, 5)
+
+    const hugeRatio = computePartRevealTarget(
+      { fontSize: 40, targetSlot: { x: 0, y: 0, w: 1, h: 1 } },
+      answerTarget,
+      200,
+    )
+    expect(hugeRatio.scaleX).toBeCloseTo(1.35, 5)
+    expect(hugeRatio.scaleY).toBeCloseTo(1.35, 5)
   })
 })
