@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「文字解體」IDS 字集擴充、精準偏旁 SVG 與常用字覆寫規格書
 
