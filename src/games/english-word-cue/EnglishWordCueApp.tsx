@@ -2,13 +2,11 @@ import {
   ChevronDown,
   Dices,
   ExternalLink,
-  Maximize2,
-  Minimize2,
   RefreshCw,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../platform/FullscreenButton'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
-import { buildProjectorUrl } from '../../platform/projectorUrl'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -17,6 +15,7 @@ import {
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
+import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { WordCueStage } from './components/WordCueStage'
 import {
   DEFAULT_TOPICS,
@@ -42,7 +41,8 @@ export function EnglishWordCueApp({
   const [allowDuplicate, setAllowDuplicate] = useState(false)
   const [includeAllLetters, setIncludeAllLetters] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
-  const [popupBlocked, setPopupBlocked] = useState(false)
+  const { popupBlocked, openProjector: handleOpenProjector } =
+    useProjectorWindow(ENGLISH_WORD_CUE_GAME_ID)
   const [round, setRound] = useState<WordCueRound>(() =>
     drawWordCueRound({
       mode: 'bookend',
@@ -55,19 +55,17 @@ export function EnglishWordCueApp({
   const syncChannelRef = useRef<SyncChannel<WordCueProjectorState> | null>(null)
   const stateRef = useRef<WordCueProjectorState>({
     mode,
-    letterCase: 'upper',
     round,
   })
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
-    stateRef.current = { mode, letterCase: 'upper', round }
+    stateRef.current = { mode, round }
   }, [mode, round])
 
   const broadcastState = useCallback((nextRound: WordCueRound) => {
     const payload: WordCueProjectorState = {
       mode: nextRound.mode,
-      letterCase: 'upper',
       round: nextRound,
     }
     stateRef.current = payload
@@ -188,21 +186,6 @@ export function EnglishWordCueApp({
     broadcastState(nextRound)
   }
 
-  const handleOpenProjector = () => {
-    const url = buildProjectorUrl(undefined, ENGLISH_WORD_CUE_GAME_ID)
-    const opened = window.open(
-      url,
-      'party-game-projector',
-      'popup=yes,width=1280,height=720',
-    )
-    if (!opened) {
-      setPopupBlocked(true)
-    } else {
-      setPopupBlocked(false)
-      opened.focus?.()
-    }
-  }
-
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-4 py-6 sm:py-8">
       <header className="flex flex-col items-center gap-2 text-center">
@@ -259,7 +242,7 @@ export function EnglishWordCueApp({
         </div>
       </div>
 
-      <WordCueStage round={round} letterCase="upper" variant="host" />
+      <WordCueStage round={round} variant="host" />
 
       <div className="flex w-full max-w-[min(92vw,720px)] flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -424,24 +407,11 @@ export function EnglishWordCueApp({
             <span>開啟投影視窗</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{isFullscreen ? '結束全螢幕' : '全螢幕'}</span>
-          </button>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={() => void toggleFullscreen()}
+            variant="inline"
+          />
         </div>
 
         {popupBlocked && (

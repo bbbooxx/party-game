@@ -1,8 +1,6 @@
 import {
   ExternalLink,
   Eye,
-  Maximize2,
-  Minimize2,
   Minus,
   MonitorOff,
   Play,
@@ -13,8 +11,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../platform/FullscreenButton'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
-import { buildProjectorUrl } from '../../platform/projectorUrl'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -23,6 +21,11 @@ import {
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
+import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import {
+  type AppViewMode,
+  resolveInitialViewMode,
+} from '../../platform/viewMode'
 import { EquationChips, FlashMathStage } from './components/FlashMathStage'
 import {
   ALL_QUESTION_TYPES,
@@ -41,14 +44,6 @@ import type {
   FlashMathStagePhase,
   QuestionType,
 } from './types'
-
-type AppViewMode = 'solo' | 'host'
-
-function resolveInitialViewMode(): AppViewMode {
-  if (typeof window === 'undefined') return 'solo'
-  const params = new URLSearchParams(window.location.search)
-  return params.get('mode') === 'host' ? 'host' : 'solo'
-}
 
 const COUNTDOWN_TICK_MS = 1000
 const FLAT_QUESTION_OPTIONS: readonly (
@@ -141,7 +136,8 @@ export function FlashMathApp({
   const [countdownValue, setCountdownValue] = useState<3 | 2 | 1>(3)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const [playRunId, setPlayRunId] = useState(0)
-  const [popupBlocked, setPopupBlocked] = useState(false)
+  const { popupBlocked, openProjector: handleOpenProjector } =
+    useProjectorWindow(FLASH_MATH_GAME_ID)
 
   const timerRef = useRef<number | null>(null)
   const channelRef = useRef<SyncChannel<FlashMathProjectorState> | null>(null)
@@ -326,21 +322,6 @@ export function FlashMathApp({
     })
   }
 
-  const handleOpenProjector = () => {
-    const projectorUrl = buildProjectorUrl(undefined, FLASH_MATH_GAME_ID)
-    const opened = window.open(
-      projectorUrl,
-      'party-game-projector',
-      'popup=yes,width=1280,height=720',
-    )
-    if (!opened) {
-      setPopupBlocked(true)
-    } else {
-      setPopupBlocked(false)
-      opened.focus?.()
-    }
-  }
-
   const currentStageState = toSafeProjectorState({
     phase,
     countdownValue,
@@ -411,25 +392,11 @@ export function FlashMathApp({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
-            title="切換全螢幕（快捷鍵 F）"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{isFullscreen ? '結束全螢幕' : '全螢幕'}</span>
-          </button>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={() => void toggleFullscreen()}
+            variant="inline"
+          />
         </div>
       </header>
 

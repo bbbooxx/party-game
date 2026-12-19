@@ -104,13 +104,12 @@ describe('flashMathEngine', () => {
 
   it('guarantees integer results, no double negatives, and non-negative running totals across 300 rounds when allowNegative is false', () => {
     const rng = createSeededRng(2026)
-    const ranges: NumberRange[] = ['1-9', '1-20', '1-99']
 
     for (let i = 0; i < 300; i++) {
       const config: FlashMathConfig = {
         ...DEFAULT_FLASH_MATH_CONFIG,
         stepCount: 3 + (i % 13),
-        numberRange: ranges[i % ranges.length],
+        numberRange: '1-9',
         allowNegative: false,
         allowMulDiv: i % 2 === 0,
         allowSquare: i % 3 === 0,
@@ -154,7 +153,7 @@ describe('flashMathEngine', () => {
       const config: FlashMathConfig = {
         ...DEFAULT_FLASH_MATH_CONFIG,
         stepCount: 6 + (i % 8),
-        numberRange: i % 2 === 0 ? '1-20' : '1-99',
+        numberRange: '1-9',
         allowNegative: true,
         allowMulDiv: true,
         allowSquare: true,
@@ -211,21 +210,20 @@ describe('flashMathEngine', () => {
 
   it('respects numberRange upper bounds for start and add/sub operands', () => {
     const rng = createSeededRng(1001)
-    for (const range of ['1-9', '1-20', '1-99'] as NumberRange[]) {
-      const { max } = NUMBER_RANGE_LIMITS[range]
-      for (let i = 0; i < 40; i++) {
-        const round = generateFlashMathRound(
-          {
-            ...DEFAULT_FLASH_MATH_CONFIG,
-            numberRange: range,
-            allowNegative: true,
-          },
-          rng,
-        )
-        for (const step of round.steps) {
-          expect(step.operand).toBeGreaterThanOrEqual(1)
-          expect(step.operand).toBeLessThanOrEqual(max)
-        }
+    const range: NumberRange = '1-9'
+    const { max } = NUMBER_RANGE_LIMITS[range]
+    for (let i = 0; i < 40; i++) {
+      const round = generateFlashMathRound(
+        {
+          ...DEFAULT_FLASH_MATH_CONFIG,
+          numberRange: range,
+          allowNegative: true,
+        },
+        rng,
+      )
+      for (const step of round.steps) {
+        expect(step.operand).toBeGreaterThanOrEqual(1)
+        expect(step.operand).toBeLessThanOrEqual(max)
       }
     }
   })
@@ -247,7 +245,7 @@ describe('flashMathEngine', () => {
           {
             ...DEFAULT_FLASH_MATH_CONFIG,
             stepCount: 5,
-            numberRange: '1-20',
+            numberRange: '1-9',
             allowMulDiv: true,
             allowSquare: true,
             allowSqrt: true,
@@ -315,7 +313,7 @@ describe('flashMathEngine', () => {
         {
           ...DEFAULT_FLASH_MATH_CONFIG,
           stepCount: 8,
-          numberRange: '1-20',
+          numberRange: '1-9',
           allowNegative: true,
           allowSquare: true,
           allowSqrt: true,
@@ -371,7 +369,7 @@ describe('flashMathEngine', () => {
           {
             ...DEFAULT_FLASH_MATH_CONFIG,
             stepCount: 6,
-            numberRange: '1-20',
+            numberRange: '1-9',
             allowNegative: true,
             allowSquare: true,
             allowSqrt: true,

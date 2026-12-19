@@ -2,81 +2,31 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import {
+  installMockBroadcastChannel,
+  MockBroadcastChannel,
+} from './test/mockBroadcastChannel'
 
-class MockBroadcastChannel {
-  static channels = new Map<string, Set<MockBroadcastChannel>>()
-  static postedMessages: Array<{ channel: string; data: unknown }> = []
-  readonly name: string
-  onmessage: ((event: MessageEvent) => void) | null = null
-  private listeners = new Set<(event: MessageEvent) => void>()
-
-  constructor(name: string) {
-    this.name = name
-    let set = MockBroadcastChannel.channels.get(name)
-    if (!set) {
-      set = new Set()
-      MockBroadcastChannel.channels.set(name, set)
-    }
-    set.add(this)
-  }
-
-  postMessage(data: unknown) {
-    MockBroadcastChannel.postedMessages.push({ channel: this.name, data })
-    const peers = MockBroadcastChannel.channels.get(this.name)
-    if (!peers) return
-    for (const peer of peers) {
-      if (peer === this) continue
-      const event = new MessageEvent('message', { data })
-      peer.onmessage?.(event)
-      for (const listener of peer.listeners) {
-        listener(event)
-      }
-    }
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.add(listener)
-    }
-  }
-
-  removeEventListener(type: string, listener: (event: MessageEvent) => void) {
-    if (type === 'message') {
-      this.listeners.delete(listener)
-    }
-  }
-
-  close() {
-    MockBroadcastChannel.channels.get(this.name)?.delete(this)
-    this.listeners.clear()
-    this.onmessage = null
-  }
-
-  static reset() {
-    MockBroadcastChannel.channels.clear()
-    MockBroadcastChannel.postedMessages = []
-  }
-}
-
-const originalBroadcastChannel = globalThis.BroadcastChannel
+let restoreBroadcastChannel: (() => void) | null = null
+let postedMessages: Array<{ channel: string; data: unknown }> = []
 
 beforeEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: MockBroadcastChannel,
-  })
+  postedMessages = []
+  restoreBroadcastChannel = installMockBroadcastChannel()
+  const originalPostMessage = MockBroadcastChannel.prototype.postMessage
+  vi.spyOn(MockBroadcastChannel.prototype, 'postMessage').mockImplementation(
+    function (this: MockBroadcastChannel, data: unknown) {
+      postedMessages.push({ channel: this.name, data })
+      return originalPostMessage.call(this, data)
+    },
+  )
   window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
-  MockBroadcastChannel.reset()
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    writable: true,
-    configurable: true,
-    value: originalBroadcastChannel,
-  })
+  restoreBroadcastChannel?.()
+  restoreBroadcastChannel = null
+  postedMessages = []
   window.history.replaceState({}, '', '/')
   vi.restoreAllMocks()
 })
@@ -126,6 +76,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(openSpy).toHaveBeenCalledTimes(1)
     const openedUrl = String(openSpy.mock.calls[0][0])
     expect(openedUrl).toContain('mode=projector')
+    expect(openedUrl).toContain('game=text-disassemble')
   })
 
   it('keeps draft inputs and tree tweaks hidden until 推送題目 is clicked, prevents spoilers before reveal, and supports 回到待機', async () => {
@@ -176,13 +127,26 @@ describe('Dual-window sync and projector mode', () => {
         .map((el) => el.textContent),
     ).toEqual(['木', '目', '心'])
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('想')
-    // Ensure BroadcastChannel payload itself didn't leak answerChars before reveal
-    const lastSync = [...MockBroadcastChannel.postedMessages]
+    // Ensure BroadcastChannel payload itself didn't leak answerChars, charIndex, targetSlot, or original id before reveal
+    const lastSync = [...postedMessages]
       .reverse()
       .find((m) => (m.data as { type?: string })?.type === 'SYNC_STATE')
-    expect(
-      (lastSync?.data as { state?: { answerChars?: unknown } })?.state?.answerChars,
-    ).toBeUndefined()
+    const lastState = (
+      lastSync?.data as {
+        state?: {
+          answerChars?: unknown
+          layout?: { items: Array<Record<string, unknown>> }
+        }
+      }
+    )?.state
+    expect(lastState?.answerChars).toBeUndefined()
+    expect(lastState?.layout?.items).toHaveLength(3)
+    lastState?.layout?.items.forEach((item, idx) => {
+      expect(item.id).toBe(`tile-${idx}`)
+      expect('charIndex' in item).toBe(false)
+      expect('targetSlot' in item).toBe(false)
+      expect('color' in item).toBe(false)
+    })
 
     // Drafting a new word 「好」 without pushing must NOT overwrite projector
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
@@ -275,11 +239,26 @@ describe('Dual-window sync and projector mode', () => {
       within(projectorCanvas).queryByLabelText('字數提示'),
     ).not.toBeInTheDocument()
 
-    // Toggle on 同字同色 -> projector parts take multiple distinct colors
+    // Toggle on 同字同色 -> projector parts take multiple distinct colors, still omitting charIndex & targetSlot
     await user.click(host.getByRole('checkbox', { name: '同字同色' }))
     const coloredParts = within(projectorCanvas).getAllByTestId('puzzle-part')
     const uniqueColors = new Set(coloredParts.map((el) => el.style.color))
     expect(uniqueColors.size).toBeGreaterThan(1)
+
+    const colorHintSync = [...postedMessages]
+      .reverse()
+      .find((m) => (m.data as { type?: string })?.type === 'SYNC_STATE')
+    const colorHintItems = (
+      colorHintSync?.data as {
+        state?: { layout?: { items: Array<Record<string, unknown>> } }
+      }
+    )?.state?.layout?.items
+    colorHintItems?.forEach((item, idx) => {
+      expect(item.id).toBe(`tile-${idx}`)
+      expect('charIndex' in item).toBe(false)
+      expect('targetSlot' in item).toBe(false)
+      expect(typeof item.color).toBe('string')
+    })
 
     // Reshuffle -> projector part positions update immediately
     const getProjectorPositions = () =>
@@ -395,7 +374,7 @@ describe('Dual-window sync and projector mode', () => {
     ).toEqual(['女', '子'])
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('好')
 
-    const lastSync = [...MockBroadcastChannel.postedMessages]
+    const lastSync = [...postedMessages]
       .reverse()
       .find((m) => (m.data as { type?: string })?.type === 'SYNC_STATE')
     const lastState = (

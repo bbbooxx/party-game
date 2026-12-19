@@ -119,13 +119,24 @@ export interface GameSettings {
   enableTransform: boolean
 }
 
+export interface SafePlacedPart
+  extends Omit<PlacedPart, 'charIndex' | 'targetSlot'> {
+  charIndex?: number
+  targetSlot?: TargetSlot
+  color?: string
+}
+
+export interface SafeProjectorLayoutResult extends Omit<LayoutResult, 'items'> {
+  items: SafePlacedPart[]
+}
+
 export type TextDisassembleProjectorState =
   | {
       mode: 'standby'
     }
   | {
       mode: 'playing'
-      layout: LayoutResult
+      layout: LayoutResult | SafeProjectorLayoutResult
       colorByChar: boolean
       showCharCount: boolean
       charCount: number

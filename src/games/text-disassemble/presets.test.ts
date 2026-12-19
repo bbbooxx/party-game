@@ -59,7 +59,10 @@ describe('PRESET_BANK & pickRandomPreset', () => {
     }
   })
 
-  it('picks a random preset from all categories and avoids repeating excludeId', () => {
+  it('keeps static PRESET_BANK un-decomposed on load and lazily resolves parts in pickRandomPreset', () => {
+    expect(DEFAULT_PRESET.parts).toEqual([])
+    expect(PRESET_BANK.every((p) => p.parts.length === 0)).toBe(true)
+
     const picked = pickRandomPreset({
       category: ALL_CATEGORIES,
       excludeId: DEFAULT_PRESET.id,
@@ -67,7 +70,10 @@ describe('PRESET_BANK & pickRandomPreset', () => {
     })
 
     expect(picked.id).not.toBe(DEFAULT_PRESET.id)
-    expect(PRESET_BANK).toContainEqual(picked)
+    expect(picked.parts.length).toBeGreaterThan(0)
+    expect(PRESET_BANK.some((p) => p.id === picked.id && p.answer === picked.answer)).toBe(
+      true,
+    )
   })
 
   it('picks a random preset strictly within the requested category', () => {

@@ -1,4 +1,4 @@
-export type NumberRange = '1-9' | '1-20' | '1-99'
+export type NumberRange = '1-9'
 
 export type FlashMathOperator = 'start' | '+' | '-' | '×' | '÷' | '²' | '√'
 

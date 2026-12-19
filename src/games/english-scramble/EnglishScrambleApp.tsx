@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
-import { buildProjectorUrl } from '../../platform/projectorUrl'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -23,6 +22,11 @@ import {
   type SyncChannel,
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
+import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import {
+  type AppViewMode,
+  resolveInitialViewMode,
+} from '../../platform/viewMode'
 import { EnglishScrambleStage } from './components/EnglishScrambleStage'
 import {
   applyCaseMode,
@@ -52,8 +56,6 @@ import type {
   ScramblePuzzle,
 } from './types'
 
-type AppViewMode = 'solo' | 'host'
-
 type ProjectedRecord =
   | { mode: 'standby' }
   | {
@@ -72,12 +74,6 @@ type ProjectedRecord =
       revealRunId: number
       motionPreference: MotionPreference
     }
-
-function resolveInitialViewMode(): AppViewMode {
-  if (typeof window === 'undefined') return 'solo'
-  const params = new URLSearchParams(window.location.search)
-  return params.get('mode') === 'host' ? 'host' : 'solo'
-}
 
 function toProjectedPlacedLetter(
   item: ScrambleLayout['items'][number],
@@ -215,7 +211,8 @@ export function EnglishScrambleApp({
     'standby',
   )
   const [isDraftSynced, setIsDraftSynced] = useState(false)
-  const [popupBlocked, setPopupBlocked] = useState(false)
+  const { popupBlocked, openProjector: handleOpenProjector } =
+    useProjectorWindow(ENGLISH_SCRAMBLE_GAME_ID)
 
   const syncChannelRef =
     useRef<SyncChannel<EnglishScrambleProjectorState> | null>(null)
@@ -292,21 +289,6 @@ export function EnglishScrambleApp({
     revealRunId,
     motionPreference,
   })
-
-  const handleOpenProjector = useCallback(() => {
-    if (typeof window === 'undefined') return
-    const opened = window.open(
-      buildProjectorUrl(undefined, ENGLISH_SCRAMBLE_GAME_ID),
-      'party-game-projector',
-      'popup=yes,width=1280,height=720',
-    )
-    if (!opened) {
-      setPopupBlocked(true)
-    } else {
-      setPopupBlocked(false)
-      opened.focus?.()
-    }
-  }, [])
 
   const handlePushToProjector = useCallback(() => {
     const next: ProjectedRecord = {
