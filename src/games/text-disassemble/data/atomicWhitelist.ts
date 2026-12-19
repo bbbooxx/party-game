@@ -1,3 +1,5 @@
+import { JI_TOP_LEFT_RADICAL } from './radicalSvgs'
+
 /**
  * Atomic Component Whitelist (~400 characters)
  *
@@ -45,6 +47,7 @@ const VERIFIED_SOLO_ATOMS =
   '禹禺离良萬重' +
   '千于勻夬巨州曲曳更書'
 
-export const ATOMIC_COMPONENT_WHITELIST: ReadonlySet<string> = new Set(
-  Array.from(KANGXI_RADICALS + RADICAL_VARIANTS + VERIFIED_SOLO_ATOMS),
-)
+export const ATOMIC_COMPONENT_WHITELIST: ReadonlySet<string> = new Set([
+  ...Array.from(KANGXI_RADICALS + RADICAL_VARIANTS + VERIFIED_SOLO_ATOMS),
+  JI_TOP_LEFT_RADICAL,
+])

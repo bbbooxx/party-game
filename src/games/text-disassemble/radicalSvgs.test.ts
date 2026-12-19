@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getRadicalSvg,
   hasRadicalSvg,
+  JI_TOP_LEFT_RADICAL,
   RADICAL_SVG_MAP,
   SUPPORTED_RADICAL_SVGS,
 } from './data/radicalSvgs'
@@ -11,8 +12,8 @@ const REQUIRED_HIGH_FREQ_RADICALS = [
   '釒', '飠', '丷', '冂', '亠', '厶', '亻', '彳', '忄', '犭',
   '阝', '⻖', '⻏', '攵', '灬', '爫', '竹', '⺮', '⺼', '刂',
   '卩', '凵', '勹', '匸', '廴', '廾', '弋', '彡', '彐', '⺍',
-  '𠂇', '龴', '虍', '罒', '⺳', '⻊', '⻌', '⻍', '⺡', '⺘',
-  '⺾', '⺿',
+  '⺌', '𠂇', '龴', '虍', '罒', '⺳', '⻊', '⻌', '⻍', '⺡',
+  '⺘', '⺾', '⺿',
 ]
 
 describe('radicalSvgs library', () => {
@@ -27,6 +28,23 @@ describe('radicalSvgs library', () => {
       expect(spec?.viewBox).toBe('0 0 100 100')
       expect(spec?.paths.length).toBeGreaterThan(0)
     }
+  })
+
+  it('provides faithful SVG specs for ⺌ (U+2E8C) and the dedicated Ji top-left radical (with two inner dots)', () => {
+    expect(hasRadicalSvg('⺌')).toBe(true)
+    const xiaoStandardTop = getRadicalSvg('⺌')
+    expect(xiaoStandardTop).toBeDefined()
+    expect(xiaoStandardTop?.viewBox).toBe('0 0 100 100')
+    expect(xiaoStandardTop?.paths).toHaveLength(3)
+
+    expect(Array.from(JI_TOP_LEFT_RADICAL)).toHaveLength(1)
+    expect(hasRadicalSvg(JI_TOP_LEFT_RADICAL)).toBe(true)
+    const jiTopLeft = getRadicalSvg(JI_TOP_LEFT_RADICAL)
+    expect(jiTopLeft).toBeDefined()
+    expect(jiTopLeft?.viewBox).toBe('0 0 100 100')
+    // Outer frame (2 strokes) + faithful 2 inner dots = 4 strokes
+    expect(jiTopLeft?.paths.length).toBeGreaterThanOrEqual(4)
+    expect(jiTopLeft?.ariaLabel).toBe('祭字頭左上部件')
   })
 
   it('returns false / undefined for regular characters and unsupported glyphs', () => {

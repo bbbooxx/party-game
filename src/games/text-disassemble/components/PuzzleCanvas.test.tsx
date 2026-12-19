@@ -92,6 +92,52 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
     expect(shuiColored!.style.color).toBe(probe0.style.color)
     expect(touColored!.style.color).toBe(probe1.style.color)
   })
+
+  it('renders ⺌ and the dedicated Ji top-left radical as currentColor SVGs with accessible label and color-by-char support', () => {
+    const decomposed = decomposeWord('曾祭', { depth: 'fine' })
+    const layout = layoutParts(decomposed.parts)
+
+    const { rerender } = render(<PuzzleCanvas layout={layout} colorByChar={false} />)
+
+    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const parts = within(canvas).getAllByTestId('puzzle-part')
+
+    const xiaoPart = parts.find((el) => el.textContent === '⺌')
+    const jiTopLeftPart = parts.find((el) => el.textContent === '祭字頭左上部件')
+
+    expect(xiaoPart, 'expected ⺌ part on canvas').toBeDefined()
+    expect(jiTopLeftPart, 'expected 祭字頭左上部件 part on canvas').toBeDefined()
+
+    const xiaoSvg = xiaoPart!.querySelector('svg')
+    const jiSvg = jiTopLeftPart!.querySelector('svg')
+    expect(xiaoSvg).not.toBeNull()
+    expect(xiaoSvg?.getAttribute('stroke')).toBe('currentColor')
+    expect(xiaoSvg?.querySelectorAll('path').length).toBe(3)
+
+    expect(jiSvg).not.toBeNull()
+    expect(jiSvg?.getAttribute('stroke')).toBe('currentColor')
+    expect(jiSvg?.querySelectorAll('path').length).toBeGreaterThanOrEqual(4)
+
+    // Monochrome mode: both inherit PAPER_THEME.inkDefault
+    const probeMono = document.createElement('span')
+    probeMono.style.color = PAPER_THEME.inkDefault
+    expect(xiaoPart!.style.color).toBe(probeMono.style.color)
+    expect(jiTopLeftPart!.style.color).toBe(probeMono.style.color)
+
+    // Color-by-char mode: 曾 (charIndex 0) and 祭 (charIndex 1) get distinct palette colors
+    rerender(<PuzzleCanvas layout={layout} colorByChar={true} />)
+    const coloredParts = within(canvas).getAllByTestId('puzzle-part')
+    const xiaoColored = coloredParts.find((el) => el.textContent === '⺌')
+    const jiColored = coloredParts.find((el) => el.textContent === '祭字頭左上部件')
+
+    const probe0 = document.createElement('span')
+    probe0.style.color = getCharColor(0)
+    const probe1 = document.createElement('span')
+    probe1.style.color = getCharColor(1)
+
+    expect(xiaoColored!.style.color).toBe(probe0.style.color)
+    expect(jiColored!.style.color).toBe(probe1.style.color)
+  })
 })
 
 describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
