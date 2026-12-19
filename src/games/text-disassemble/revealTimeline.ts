@@ -56,7 +56,8 @@ const ANSWER_FONT_RATIO_BY_COUNT: Record<number, number> = {
 
 const STAGE_COLOR_DURATION = 0.3
 const STAGE_FLY_WINDOW = 0.6
-const STAGE_ASSEMBLE_DURATION = 0.3
+const STAGE_HOLD_DURATION = 0.65
+const STAGE_ASSEMBLE_DURATION = 0.45
 const REDUCED_FADE_DURATION = 0.28
 const BASE_STAGGER_SECONDS = 0.05
 const MAX_STAGGER_SPREAD = 0.24
@@ -158,7 +159,7 @@ export function buildRevealTimeline({
   const colorDuration = skipColorPhase ? 0 : STAGE_COLOR_DURATION
   const flyStart = colorDuration
   const flyEnd = flyStart + STAGE_FLY_WINDOW
-  const assembleStart = flyEnd
+  const assembleStart = flyEnd + STAGE_HOLD_DURATION
   const assembleDuration = STAGE_ASSEMBLE_DURATION
   const totalDuration = assembleStart + assembleDuration
 

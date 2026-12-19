@@ -32,7 +32,7 @@ describe('revealTimeline', () => {
     }
   })
 
-  it('builds a 1.2s three-stage timeline in monochrome mode (color -> staggered fly -> pop assemble)', () => {
+  it('builds a three-stage timeline with a hold pause before popping the final character in monochrome mode', () => {
     const timeline = buildRevealTimeline({
       partCount: 4,
       skipColorPhase: false,
@@ -40,7 +40,7 @@ describe('revealTimeline', () => {
     })
 
     expect(timeline.mode).toBe('full')
-    expect(timeline.totalDuration).toBeCloseTo(1.2, 5)
+    expect(timeline.totalDuration).toBeCloseTo(2.0, 5)
 
     // Stage 1: 0 ~ 300ms color grouping
     expect(timeline.colorStart).toBe(0)
@@ -63,9 +63,10 @@ describe('revealTimeline', () => {
       }
     }
 
-    // Stage 3: 900 ~ 1200ms part fade-out + full char pop-in (0.92 -> 1.04 -> 1.0)
-    expect(timeline.assembleStart).toBeCloseTo(0.9, 5)
-    expect(timeline.assembleDuration).toBeCloseTo(0.3, 5)
+    // Hold pause: 900 ~ 1550ms so players can inspect assembled parts before reveal
+    // Stage 3: 1550 ~ 2000ms part fade-out + full char pop-in (0.92 -> 1.04 -> 1.0)
+    expect(timeline.assembleStart).toBeCloseTo(1.55, 5)
+    expect(timeline.assembleDuration).toBeCloseTo(0.45, 5)
     expect(timeline.answerScaleKeyframes).toEqual([0.92, 1.04, 1])
   })
 
@@ -80,8 +81,8 @@ describe('revealTimeline', () => {
     expect(timeline.colorDuration).toBe(0)
     expect(timeline.flyStart).toBe(0)
     expect(timeline.flyEnd).toBeCloseTo(0.6, 5)
-    expect(timeline.assembleStart).toBeCloseTo(0.6, 5)
-    expect(timeline.totalDuration).toBeCloseTo(0.9, 5)
+    expect(timeline.assembleStart).toBeCloseTo(1.25, 5)
+    expect(timeline.totalDuration).toBeCloseTo(1.7, 5)
     expect(timeline.partFlights[0].delay).toBe(0)
   })
 
