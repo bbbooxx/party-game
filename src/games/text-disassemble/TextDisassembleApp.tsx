@@ -519,7 +519,7 @@ export function TextDisassembleApp({
 
   return (
     <div
-      className="flex min-h-screen flex-col items-center justify-between px-4 py-6 sm:py-8"
+      className="flex min-h-screen flex-col items-center justify-start px-4 py-6 sm:py-8"
       style={{
         backgroundColor: PAPER_THEME.pageBackground,
         color: PAPER_THEME.inkDefault,
@@ -538,7 +538,7 @@ export function TextDisassembleApp({
         </p>
       </header>
 
-      <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-1 flex-col items-center justify-center gap-4">
+      <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center justify-start gap-4">
         {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
         <div
           role="group"
@@ -585,7 +585,19 @@ export function TextDisassembleApp({
           </button>
         </div>
 
-        {/* Dual-window projector controls (Host Console only) */}
+        <PuzzleCanvas
+          layout={layout}
+          answerChars={answerChars}
+          colorByChar={settings.colorByChar}
+          showCharCount={settings.showCharCount}
+          charCount={activeCharCount}
+          phase={phase}
+          revealRunId={revealRunId}
+          skipColorPhase={skipColorPhase}
+          motionPreference={motionPreference}
+        />
+
+        {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
         {viewMode === 'host' && (
           <section
             aria-label="投影與雙視窗控制"
@@ -674,18 +686,6 @@ export function TextDisassembleApp({
             </div>
           </section>
         )}
-
-        <PuzzleCanvas
-          layout={layout}
-          answerChars={answerChars}
-          colorByChar={settings.colorByChar}
-          showCharCount={settings.showCharCount}
-          charCount={activeCharCount}
-          phase={phase}
-          revealRunId={revealRunId}
-          skipColorPhase={skipColorPhase}
-          motionPreference={motionPreference}
-        />
 
         {/* Difficulty presets + 4 independent switches */}
         <section
