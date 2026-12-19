@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「算什麼東西」閃卡心算與突襲搶答網頁遊戲 v1.0 開發規格書
 
