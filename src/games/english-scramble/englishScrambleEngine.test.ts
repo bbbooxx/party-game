@@ -124,6 +124,29 @@ describe('englishScrambleEngine', () => {
       }
     })
 
+    it('ignores letter casing when ensuring derangement for mixed-case duplicate letters', () => {
+      // Fisher-Yates on indices [0, 1, 2]:
+      // i = 2, rng = 0.99 -> j = 2 (swap 2,2) -> [0, 1, 2]
+      // i = 1, rng = 0.01 -> j = 0 (swap 1,0) -> [1, 0, 2] => 'aAB' (same case-insensitive as 'AaB')
+      const seq = [0.99, 0.01]
+      let cursor = 0
+      const fixedRng = () => {
+        const value = seq[cursor % seq.length]
+        cursor += 1
+        return value
+      }
+
+      const puzzle = createScramblePuzzle('AaB', { rng: fixedRng })
+      const scrambled = puzzle.letters.map((l) => l.char).join('')
+
+      expect(applyCaseMode(scrambled, 'upper')).not.toBe(
+        applyCaseMode('AaB', 'upper'),
+      )
+      expect(applyCaseMode(scrambled, 'lower')).not.toBe(
+        applyCaseMode('AaB', 'lower'),
+      )
+    })
+
     it('does not loop infinitely for single-letter or identical-letter words', () => {
       const single = createScramblePuzzle('A')
       expect(single.letters.map((l) => l.char).join('')).toBe('A')

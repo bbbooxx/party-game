@@ -58,6 +58,21 @@ export interface ScrambleLayout {
   scaleFactor: number
 }
 
+/**
+ * Spoiler-safe placed letter sent over BroadcastChannel.
+ * Strips `wordIndex` and `targetIndex` and uses an opaque `tile-${scrambledIndex}` id.
+ */
+export type ProjectedPlacedLetter = Omit<
+  PlacedLetter,
+  'wordIndex' | 'targetIndex'
+>
+
+export interface ProjectedScrambleLayout {
+  canvasSize: number
+  items: ProjectedPlacedLetter[]
+  scaleFactor: number
+}
+
 export interface ScramblePreset {
   id: string
   answer: string
@@ -68,6 +83,7 @@ export interface ScramblePreset {
 /**
  * Safe projector payload sent over BroadcastChannel.
  * In `scrambled` phase, `answer` and `answerLayout` are strictly omitted,
+ * `layout.items` strip `wordIndex` / `targetIndex` and use opaque ids,
  * `hintText` is omitted unless `showHintText` is true, and
  * `firstLetters` is omitted unless `showFirstLetter` is true.
  */
@@ -77,7 +93,7 @@ export type EnglishScrambleProjectorState =
       phase: 'scrambled' | 'revealed'
       layoutMode: LayoutMode
       caseMode: CaseMode
-      layout: ScrambleLayout
+      layout: ProjectedScrambleLayout
       showWordLengths: boolean
       wordLengths?: number[]
       showFirstLetter: boolean
@@ -89,5 +105,5 @@ export type EnglishScrambleProjectorState =
       /** Only present when phase === 'revealed' */
       answer?: string
       /** Only present when phase === 'revealed' */
-      answerLayout?: ScrambleLayout
+      answerLayout?: ProjectedScrambleLayout
     }

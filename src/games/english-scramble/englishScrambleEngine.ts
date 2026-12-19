@@ -109,7 +109,7 @@ function derangeWordIndices(
   for (let attempt = 0; attempt < 24; attempt++) {
     const candidate = shuffleArray(indices, rng)
     const candidateWord = candidate.map((idx) => chars[idx]).join('')
-    if (candidateWord !== original) {
+    if (candidateWord.toLowerCase() !== original.toLowerCase()) {
       return candidate
     }
   }

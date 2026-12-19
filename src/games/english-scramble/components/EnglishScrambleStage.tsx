@@ -3,8 +3,8 @@ import { Sparkles } from 'lucide-react'
 import { PAPER_THEME } from '../../../platform/theme'
 import type {
   EnglishScrambleProjectorState,
-  PlacedLetter,
-  ScrambleLayout,
+  ProjectedPlacedLetter,
+  ProjectedScrambleLayout,
 } from '../types'
 
 export interface EnglishScrambleStageProps {
@@ -19,14 +19,14 @@ const MAX_DISPLAY_WIDTH_CLASS = {
 
 function buildRenderItems(
   phase: 'scrambled' | 'revealed',
-  scrambledLayout: ScrambleLayout,
-  answerLayout?: ScrambleLayout,
+  scrambledLayout: ProjectedScrambleLayout,
+  answerLayout?: ProjectedScrambleLayout,
 ): {
-  items: PlacedLetter[]
-  originById: Map<string, PlacedLetter>
+  items: ProjectedPlacedLetter[]
+  originById: Map<string, ProjectedPlacedLetter>
   canvasSize: number
 } {
-  const originById = new Map<string, PlacedLetter>()
+  const originById = new Map<string, ProjectedPlacedLetter>()
   for (const item of scrambledLayout.items) {
     originById.set(item.id, item)
   }
