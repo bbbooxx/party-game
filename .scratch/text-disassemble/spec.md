@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「文字解體」網頁遊戲 v1.0 開發規格書
 
