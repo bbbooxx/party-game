@@ -101,3 +101,20 @@ export interface GameSettings {
   fineDecompose: boolean
   enableTransform: boolean
 }
+
+export type TextDisassembleProjectorState =
+  | {
+      mode: 'standby'
+    }
+  | {
+      mode: 'playing'
+      layout: LayoutResult
+      colorByChar: boolean
+      showCharCount: boolean
+      charCount: number
+      phase: PuzzlePhase
+      revealRunId: number
+      skipColorPhase: boolean
+      /** Only populated when phase === 'revealed' to prevent spoiler leaks */
+      answerChars?: string[]
+    }
