@@ -105,9 +105,6 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /主持人控制台/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '想')
     await user.click(host.getByRole('button', { name: /出題/ }))
-    await user.click(
-      host.getByRole('button', { name: /展開拆解微調（含解答）/ }),
-    )
     await user.click(host.getByRole('button', { name: /再拆一層.*想/ }))
 
     // Before clicking 推送題目, projector must stay in standby and leak nothing

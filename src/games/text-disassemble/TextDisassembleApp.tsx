@@ -175,7 +175,7 @@ export function TextDisassembleApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: TextDisassembleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
-  const [isTweakExpanded, setIsTweakExpanded] = useState(false)
+  const [isTweakExpanded, setIsTweakExpanded] = useState(true)
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
     return colorByChar === undefined ? base : { ...base, colorByChar }
@@ -859,7 +859,7 @@ export function TextDisassembleApp({
           </div>
         </section>
 
-        {/* Per-character tree tweaking controls (Host Console only, collapsed by default) */}
+        {/* Per-character tree tweaking controls (Host Console only, expanded by default) */}
         {viewMode === 'host' && charTrees.length > 0 && (
           <section
             aria-label="單字拆解微調"
@@ -874,7 +874,7 @@ export function TextDisassembleApp({
                 className="text-xs tracking-wider"
                 style={{ color: PAPER_THEME.inkMuted }}
               >
-                單字拆解微調（含解答）
+                單字拆解微調
               </span>
               <button
                 type="button"
@@ -895,7 +895,7 @@ export function TextDisassembleApp({
                 ) : (
                   <>
                     <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    展開拆解微調（含解答）
+                    展開拆解微調
                   </>
                 )}
               </button>

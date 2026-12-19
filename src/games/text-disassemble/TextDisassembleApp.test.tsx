@@ -33,9 +33,10 @@ async function switchToHostMode(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function expandTweakPanel(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(
-    screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
-  )
+  const expandBtn = screen.queryByRole('button', { name: /展開拆解微調/ })
+  if (expandBtn) {
+    await user.click(expandBtn)
+  }
 }
 
 describe('TextDisassembleApp', () => {
@@ -520,7 +521,7 @@ describe('TextDisassembleApp', () => {
     expect(screen.getByRole('checkbox', { name: '組裝動畫' })).toBeInTheDocument()
   })
 
-  it('switches to 主持人控制台 with 單字拆解微調 collapsed by default and auto-collapses when returning to 單機遊玩', async () => {
+  it('switches to 主持人控制台 with 單字拆解微調 expanded by default and auto-collapses when returning to 單機遊玩', async () => {
     const user = userEvent.setup()
     const { container } = render(<TextDisassembleApp />)
 
@@ -531,9 +532,19 @@ describe('TextDisassembleApp', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
 
-    // Tweak panel is collapsed by default so answer chars are still hidden until expanded
+    // Tweak panel is expanded by default
+    const collapseTweakBtn = screen.getByRole('button', {
+      name: /收起拆解微調/,
+    })
+    expect(collapseTweakBtn).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('button', { name: /再拆一層：松/ }),
+    ).toBeInTheDocument()
+
+    // Collapse tweak panel -> hides per-character controls
+    await user.click(collapseTweakBtn)
     const expandTweakBtn = screen.getByRole('button', {
-      name: /展開拆解微調（含解答）/,
+      name: /展開拆解微調/,
     })
     expect(expandTweakBtn).toHaveAttribute('aria-expanded', 'false')
     expect(
@@ -543,12 +554,8 @@ describe('TextDisassembleApp', () => {
       expect(container.textContent).not.toContain(ch)
     }
 
-    // Expand tweak panel -> reveals per-character controls
+    // Expand again before switching back to solo
     await user.click(expandTweakBtn)
-    const collapseTweakBtn = screen.getByRole('button', {
-      name: /收起拆解微調/,
-    })
-    expect(collapseTweakBtn).toHaveAttribute('aria-expanded', 'true')
     expect(
       screen.getByRole('button', { name: /再拆一層：松/ }),
     ).toBeInTheDocument()
@@ -562,10 +569,10 @@ describe('TextDisassembleApp', () => {
       expect(container.textContent).not.toContain(ch)
     }
 
-    // Returning to host again keeps tweak panel collapsed by default
+    // Returning to host after solo auto-collapse starts collapsed
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
     expect(
-      screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
+      screen.getByRole('button', { name: /展開拆解微調/ }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(
       screen.queryByRole('button', { name: /再拆一層：松/ }),
@@ -584,8 +591,8 @@ describe('TextDisassembleApp', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
-    ).toHaveAttribute('aria-expanded', 'false')
+      screen.getByRole('button', { name: /收起拆解微調/ }),
+    ).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('shows popup blocked alert when window.open returns null and clears it when popup opens', async () => {
