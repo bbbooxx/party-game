@@ -1,7 +1,19 @@
+export interface TargetSlot {
+  /** Normalized left offset in [0, 1] within parent character 1x1 box */
+  x: number
+  /** Normalized top offset in [0, 1] within parent character 1x1 box */
+  y: number
+  /** Normalized width in (0, 1] within parent character 1x1 box */
+  w: number
+  /** Normalized height in (0, 1] within parent character 1x1 box */
+  h: number
+}
+
 export interface PartItem {
   id: string
   text: string
   charIndex: number
+  targetSlot?: TargetSlot
 }
 
 export interface BoundingBox {
@@ -63,6 +75,7 @@ export interface DecomposeNode {
   text: string
   expanded: boolean
   canExpand: boolean
+  targetSlot?: TargetSlot
   children?: DecomposeNode[]
 }
 

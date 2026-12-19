@@ -8,6 +8,7 @@ import type {
   DecomposeNode,
   DecomposeOptions,
   PartItem,
+  TargetSlot,
   WordDecomposition,
 } from './types'
 
@@ -22,20 +23,94 @@ const DEFAULT_IDS_MAP: Readonly<Record<string, string>> = {
 
 const CJK_UNIFIED_REGEX = /\p{Script=Han}/u
 
-const IDC_SET = new Set([
-  '\u2FF0', // ⿰
-  '\u2FF1', // ⿱
-  '\u2FF2', // ⿲
-  '\u2FF3', // ⿳
-  '\u2FF4', // ⿴
-  '\u2FF5', // ⿵
-  '\u2FF6', // ⿶
-  '\u2FF7', // ⿷
-  '\u2FF8', // ⿸
-  '\u2FF9', // ⿹
-  '\u2FFA', // ⿺
-  '\u2FFB', // ⿻
-])
+const ROOT_SLOT: TargetSlot = { x: 0, y: 0, w: 1, h: 1 }
+
+/**
+ * Normalized sub-rectangle splits for all 12 Unicode Ideographic Description Characters.
+ * Each tuple [rx, ry, rw, rh] subdivides the parent TargetSlot in [0, 1]^2.
+ */
+const IDC_SPLITS: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = {
+  '\u2FF0': [
+    // ⿰ left-to-right
+    [0, 0, 0.5, 1],
+    [0.5, 0, 0.5, 1],
+  ],
+  '\u2FF1': [
+    // ⿱ top-to-bottom
+    [0, 0, 1, 0.5],
+    [0, 0.5, 1, 0.5],
+  ],
+  '\u2FF2': [
+    // ⿲ left-middle-right
+    [0, 0, 1 / 3, 1],
+    [1 / 3, 0, 1 / 3, 1],
+    [2 / 3, 0, 1 / 3, 1],
+  ],
+  '\u2FF3': [
+    // ⿳ top-middle-bottom
+    [0, 0, 1, 1 / 3],
+    [0, 1 / 3, 1, 1 / 3],
+    [0, 2 / 3, 1, 1 / 3],
+  ],
+  '\u2FF4': [
+    // ⿴ full surround (outer frame + inner)
+    [0, 0, 1, 1],
+    [0.18, 0.18, 0.64, 0.64],
+  ],
+  '\u2FF5': [
+    // ⿵ surround from above (outer + inner lower)
+    [0, 0, 1, 1],
+    [0.18, 0.25, 0.64, 0.72],
+  ],
+  '\u2FF6': [
+    // ⿶ surround from below (outer + inner upper)
+    [0, 0, 1, 1],
+    [0.18, 0.03, 0.64, 0.72],
+  ],
+  '\u2FF7': [
+    // ⿷ surround from left (outer + inner right)
+    [0, 0, 1, 1],
+    [0.25, 0.16, 0.72, 0.68],
+  ],
+  '\u2FF8': [
+    // ⿸ surround from upper-left (outer + inner lower-right)
+    [0, 0, 1, 1],
+    [0.28, 0.28, 0.7, 0.7],
+  ],
+  '\u2FF9': [
+    // ⿹ surround from upper-right (outer + inner lower-left)
+    [0, 0, 1, 1],
+    [0.02, 0.28, 0.7, 0.7],
+  ],
+  '\u2FFA': [
+    // ⿺ surround from lower-left (outer + inner upper-right)
+    [0, 0, 1, 1],
+    [0.28, 0.02, 0.7, 0.7],
+  ],
+  '\u2FFB': [
+    // ⿻ overlaid
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+  ],
+}
+
+interface SlottedComponent {
+  text: string
+  slot: TargetSlot
+}
+
+function subdivideSlot(
+  parent: TargetSlot,
+  ratio: readonly [number, number, number, number],
+): TargetSlot {
+  const [rx, ry, rw, rh] = ratio
+  return {
+    x: parent.x + rx * parent.w,
+    y: parent.y + ry * parent.h,
+    w: rw * parent.w,
+    h: rh * parent.h,
+  }
+}
 
 /**
  * Font support predicate: checks the actual bundled @fontsource/iansui Han & radical
@@ -79,46 +154,77 @@ export function sanitizeInput(
 }
 
 /**
- * Extracts direct leaf component characters from an IDS expression
- * (skipping IDC structural operators).
+ * Parses an IDS prefix expression into leaf components with recursively
+ * subdivided spatial TargetSlots relative to `parentSlot`.
  */
-function extractDirectComponents(idsSeq: string): string[] {
-  const parts: string[] = []
-  for (const symbol of Array.from(idsSeq)) {
-    if (!IDC_SET.has(symbol)) {
-      parts.push(symbol)
+function parseIdsWithSlots(
+  idsSeq: string,
+  parentSlot: TargetSlot,
+): SlottedComponent[] {
+  const symbols = Array.from(idsSeq)
+  const result: SlottedComponent[] = []
+  let cursor = 0
+
+  const parseNode = (slot: TargetSlot) => {
+    if (cursor >= symbols.length) return
+    const sym = symbols[cursor++]
+    const splits = IDC_SPLITS[sym]
+    if (splits) {
+      for (const ratio of splits) {
+        parseNode(subdivideSlot(slot, ratio))
+      }
+    } else {
+      result.push({ text: sym, slot })
     }
   }
-  return parts
+
+  parseNode(parentSlot)
+
+  // Defensive fallback: if malformed IDS has trailing tokens, preserve them at parentSlot
+  while (cursor < symbols.length) {
+    const sym = symbols[cursor++]
+    if (!IDC_SPLITS[sym]) {
+      result.push({ text: sym, slot: parentSlot })
+    }
+  }
+
+  return result
 }
 
 /**
- * Resolves one safe expansion step for a component.
- * If a direct child is unsupported (e.g. CJK Ext B intermediate glyph like 𢆉),
- * attempts to transparently unwrap that child into supported sub-components.
+ * Resolves one safe expansion step for a component while preserving spatial slots.
+ * If a direct child is unsupported (e.g. CJK Ext B intermediate glyph like 𢆉 or 𭥴),
+ * transparently unwraps that child within its inherited slot into supported sub-components.
  * Returns null if any branch cannot be safely represented (missing-glyph fallback).
  */
 function resolveSafeChildren(
   text: string,
+  parentSlot: TargetSlot,
   idsMap: Readonly<Record<string, string>>,
   isSupported: (text: string) => boolean,
   ancestors: ReadonlySet<string>,
-): string[] | null {
+): SlottedComponent[] | null {
   const seq = idsMap[text]
   if (!seq) return null
-  const direct = extractDirectComponents(seq)
+  const direct = parseIdsWithSlots(seq, parentSlot)
   if (direct.length < 2) return null
 
-  const resolved: string[] = []
+  const resolved: SlottedComponent[] = []
   const nextAncestors = new Set(ancestors)
   nextAncestors.add(text)
 
   for (const child of direct) {
-    if (nextAncestors.has(child)) return null
-    if (isSupported(child)) {
+    if (nextAncestors.has(child.text)) return null
+    if (isSupported(child.text)) {
       resolved.push(child)
     } else {
-      const unwrapped = resolveSafeChildren(child, idsMap, isSupported, nextAncestors)
+      const unwrapped = resolveSafeChildren(
+        child.text,
+        child.slot,
+        idsMap,
+        isSupported,
+        nextAncestors,
+      )
       if (!unwrapped) {
         return null
       }
@@ -133,6 +239,7 @@ function buildNode(
   text: string,
   id: string,
   level: number,
+  slot: TargetSlot,
   options: {
     depth: 'standard' | 'fine'
     idsMap: Readonly<Record<string, string>>
@@ -148,11 +255,13 @@ function buildNode(
       text,
       expanded: false,
       canExpand: false,
+      targetSlot: slot,
     }
   }
 
   const safeChildren = resolveSafeChildren(
     text,
+    slot,
     options.idsMap,
     options.isSupported,
     ancestors,
@@ -170,17 +279,19 @@ function buildNode(
       text,
       expanded: false,
       canExpand: false,
+      targetSlot: slot,
     }
   }
 
   const nextAncestors = new Set(ancestors)
   nextAncestors.add(text)
 
-  const children = safeChildren.map((childText, idx) =>
+  const children = safeChildren.map((child, idx) =>
     buildNode(
-      childText,
+      child.text,
       `${id}-${idx}`,
       level + 1,
+      child.slot,
       {
         ...options,
         // If current node is not auto-expanded, keep its children collapsed
@@ -195,6 +306,7 @@ function buildNode(
     text,
     expanded: shouldAutoExpand,
     canExpand: true,
+    targetSlot: slot,
     children,
   }
 }
@@ -212,6 +324,7 @@ export function flattenTree(root: DecomposeNode, charIndex: number): PartItem[] 
         id: `${charIndex}-${items.length}`,
         text: node.text,
         charIndex,
+        ...(node.targetSlot ? { targetSlot: node.targetSlot } : {}),
       })
     }
   }
@@ -337,6 +450,7 @@ export function decomposeChar(
     char,
     String(charIndex),
     0,
+    ROOT_SLOT,
     { depth, idsMap, whitelist, isSupported },
     new Set(),
   )
