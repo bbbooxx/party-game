@@ -133,13 +133,16 @@ export function TextDisassembleApp({
   )
   const [selectedCategory, setSelectedCategory] =
     useState<string>(ALL_CATEGORIES)
-  const [charTrees, setCharTrees] = useState<CharTree[]>(() =>
-    buildInitialTrees(initialPreset, false),
-  )
-  const [layout, setLayout] = useState<LayoutResult>(() => {
+  const [{ trees: charTrees, layout }, setPuzzleBoard] = useState<{
+    trees: CharTree[]
+    layout: LayoutResult
+  }>(() => {
     const initialTrees = buildInitialTrees(initialPreset, false)
     const parts = getPartsFromTrees(initialTrees, initialPreset.parts)
-    return layoutParts(parts, { enableTransform: false })
+    return {
+      trees: initialTrees,
+      layout: layoutParts(parts, { enableTransform: false }),
+    }
   })
   const [rawInput, setRawInput] = useState('')
   const [phase, setPhase] = useState<PuzzlePhase>('scrambled')
@@ -232,10 +235,11 @@ export function TextDisassembleApp({
       colorByChar: settings.colorByChar,
       showCharCount: settings.showCharCount,
       charCount: activeCharCount,
-      phase,
+      phase: 'scrambled',
       revealRunId,
       skipColorPhase,
     }
+    setPhase('scrambled')
     isDraftSyncedRef.current = true
     setIsDraftSynced(true)
     broadcastProjected(next)
@@ -244,7 +248,6 @@ export function TextDisassembleApp({
     activeWord,
     broadcastProjected,
     layout,
-    phase,
     revealRunId,
     settings.colorByChar,
     settings.showCharCount,
@@ -263,23 +266,7 @@ export function TextDisassembleApp({
     setRevealRunId((id) => id + 1)
 
     const current = projectedRef.current
-    if (current.mode === 'playing') {
-      broadcastProjected({
-        ...current,
-        phase: 'revealed',
-        revealRunId: current.revealRunId + 1,
-        skipColorPhase: current.colorByChar,
-      })
-    }
-  }, [broadcastProjected, settings.colorByChar])
-
-  const handleReplayReveal = useCallback(() => {
-    setSkipColorPhase(settings.colorByChar)
-    setPhase('revealed')
-    setRevealRunId((id) => id + 1)
-
-    const current = projectedRef.current
-    if (current.mode === 'playing') {
+    if (current.mode === 'playing' && isDraftSyncedRef.current) {
       broadcastProjected({
         ...current,
         phase: 'revealed',
@@ -293,7 +280,7 @@ export function TextDisassembleApp({
     setPhase('scrambled')
 
     const current = projectedRef.current
-    if (current.mode === 'playing') {
+    if (current.mode === 'playing' && isDraftSyncedRef.current) {
       broadcastProjected({
         ...current,
         phase: 'scrambled',
@@ -306,7 +293,7 @@ export function TextDisassembleApp({
       enableTransform: settings.enableTransform,
     })
     setPhase('scrambled')
-    setLayout(nextLayout)
+    setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
 
     const current = projectedRef.current
     if (current.mode === 'playing' && isDraftSyncedRef.current) {
@@ -329,12 +316,12 @@ export function TextDisassembleApp({
       setPhase('scrambled')
       setActiveWord(result.sanitized)
       setActivePresetId(null)
-      setCharTrees(result.chars)
-      setLayout(
-        layoutParts(result.parts, {
+      setPuzzleBoard({
+        trees: result.chars,
+        layout: layoutParts(result.parts, {
           enableTransform: settings.enableTransform,
         }),
-      )
+      })
     },
     [
       markDraftUnsynced,
@@ -356,12 +343,12 @@ export function TextDisassembleApp({
       })
       const nextTrees = result.chars
       const nextParts = getPartsFromTrees(nextTrees, initialPreset.parts)
-      setCharTrees(nextTrees)
-      setLayout(
-        layoutParts(nextParts, {
+      setPuzzleBoard({
+        trees: nextTrees,
+        layout: layoutParts(nextParts, {
           enableTransform: nextSettings.enableTransform,
         }),
-      )
+      })
     },
     [activeWord, initialPreset.parts, markDraftUnsynced],
   )
@@ -382,23 +369,22 @@ export function TextDisassembleApp({
         })
         const nextTrees = result.chars
         const nextParts = getPartsFromTrees(nextTrees, initialPreset.parts)
-        setCharTrees(nextTrees)
-        setLayout(
-          layoutParts(nextParts, {
+        setPuzzleBoard({
+          trees: nextTrees,
+          layout: layoutParts(nextParts, {
             enableTransform: nextSettings.enableTransform,
           }),
-        )
+        })
       } else if (key === 'enableTransform') {
         markDraftUnsynced()
         setPhase('scrambled')
-        setLayout(
-          layoutParts(activeParts, {
-            enableTransform: nextValue,
-          }),
-        )
+        const nextLayout = layoutParts(activeParts, {
+          enableTransform: nextValue,
+        })
+        setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
       } else if (key === 'colorByChar' || key === 'showCharCount') {
         const current = projectedRef.current
-        if (current.mode === 'playing') {
+        if (current.mode === 'playing' && isDraftSyncedRef.current) {
           broadcastProjected({
             ...current,
             [key]: nextValue,
@@ -420,23 +406,22 @@ export function TextDisassembleApp({
     (charIndex: number, action: 'expand' | 'collapse') => {
       markDraftUnsynced()
       setPhase('scrambled')
-      setCharTrees((prevTrees) => {
-        const nextTrees = prevTrees.map((tree) => {
-          if (tree.charIndex !== charIndex) return tree
-          return action === 'expand'
-            ? expandCharTreeOneLevel(tree)
-            : collapseCharTreeOneLevel(tree)
-        })
-        const nextParts = nextTrees.flatMap((t) => t.parts)
-        setLayout(
-          layoutParts(nextParts, {
-            enableTransform: settings.enableTransform,
-          }),
-        )
-        return nextTrees
+      const nextTrees = charTrees.map((tree) => {
+        if (tree.charIndex !== charIndex) return tree
+        return action === 'expand'
+          ? expandCharTreeOneLevel(tree)
+          : collapseCharTreeOneLevel(tree)
+      })
+      const nextParts = nextTrees.flatMap((t) => t.parts)
+      const nextLayout = layoutParts(nextParts, {
+        enableTransform: settings.enableTransform,
+      })
+      setPuzzleBoard({
+        trees: nextTrees,
+        layout: nextLayout,
       })
     },
-    [markDraftUnsynced, settings.enableTransform],
+    [charTrees, markDraftUnsynced, settings.enableTransform],
   )
 
   const handleDrawRandomPreset = useCallback(() => {
@@ -451,12 +436,12 @@ export function TextDisassembleApp({
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
-    setCharTrees(result.chars)
-    setLayout(
-      layoutParts(result.parts, {
+    setPuzzleBoard({
+      trees: result.chars,
+      layout: layoutParts(result.parts, {
         enableTransform: settings.enableTransform,
       }),
-    )
+    })
   }, [
     activePresetId,
     markDraftUnsynced,
@@ -616,9 +601,7 @@ export function TextDisassembleApp({
                       backgroundColor: isActive
                         ? PAPER_THEME.frameOuter
                         : PAPER_THEME.pageBackground,
-                      borderColor: isActive
-                        ? PAPER_THEME.frameInnerGold
-                        : PAPER_THEME.frameInnerGold,
+                      borderColor: PAPER_THEME.frameInnerGold,
                       color: isActive
                         ? PAPER_THEME.canvasBackground
                         : PAPER_THEME.inkDefault,
@@ -889,7 +872,7 @@ export function TextDisassembleApp({
           <>
             <button
               type="button"
-              onClick={handleReplayReveal}
+              onClick={handleReveal}
               className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
               style={{
                 backgroundColor: PAPER_THEME.frameOuter,

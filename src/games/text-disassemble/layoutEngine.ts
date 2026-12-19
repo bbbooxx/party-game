@@ -8,6 +8,7 @@ import type {
 
 const DEFAULT_CANVAS_SIZE = 600
 const DEFAULT_PADDING = 36
+const DEFAULT_BOTTOM_PADDING = 64
 const DEFAULT_MIN_GAP = 8
 const DEFAULT_MAX_RETRIES = 40
 const SHRINK_FACTOR = 0.9
@@ -18,9 +19,12 @@ function computeBaseFontSize(
   count: number,
   canvasSize: number,
   padding: number,
+  bottomPadding: number,
 ): number {
   if (count <= 0) return 0
-  const usable = Math.max(1, canvasSize - padding * 2)
+  const usableWidth = Math.max(1, canvasSize - padding * 2)
+  const usableHeight = Math.max(1, canvasSize - padding - bottomPadding)
+  const usable = Math.min(usableWidth, usableHeight)
   const gridSide = Math.ceil(Math.sqrt(count))
   const estimated = (usable / gridSide) * 0.62
   const maxFont = usable * 0.24
@@ -92,17 +96,22 @@ function tryPlaceAll(
   fontSize: number,
   canvasSize: number,
   padding: number,
+  bottomPadding: number,
   minGap: number,
   maxRetries: number,
   enableTransform: boolean,
   rng: () => number,
 ): PlacedPart[] | null {
   const count = parts.length
-  const usable = canvasSize - padding * 2
+  const usableWidth = canvasSize - padding * 2
+  const usableHeight = canvasSize - padding - bottomPadding
+  if (usableWidth <= 0 || usableHeight <= 0) {
+    return null
+  }
   const cols = Math.ceil(Math.sqrt(count))
   const rows = Math.ceil(count / cols)
-  const cellWidth = usable / cols
-  const cellHeight = usable / rows
+  const cellWidth = usableWidth / cols
+  const cellHeight = usableHeight / rows
 
   const cellIndices = shuffleArray(
     Array.from({ length: cols * rows }, (_, idx) => idx),
@@ -128,9 +137,11 @@ function tryPlaceAll(
       const half = probeBox.width / 2
       const epsilon = 1e-6
 
-      const minCoord = padding + half + epsilon
-      const maxCoord = canvasSize - padding - half - epsilon
-      if (minCoord > maxCoord) {
+      const minX = padding + half + epsilon
+      const maxX = canvasSize - padding - half - epsilon
+      const minY = padding + half + epsilon
+      const maxY = canvasSize - bottomPadding - half - epsilon
+      if (minX > maxX || minY > maxY) {
         return null
       }
 
@@ -141,12 +152,12 @@ function tryPlaceAll(
         // Grid jitter within assigned cell
         const jitterX = (rng() - 0.5) * cellWidth * 0.85
         const jitterY = (rng() - 0.5) * cellHeight * 0.85
-        x = clamp(cellLeft + cellWidth / 2 + jitterX, minCoord, maxCoord)
-        y = clamp(cellTop + cellHeight / 2 + jitterY, minCoord, maxCoord)
+        x = clamp(cellLeft + cellWidth / 2 + jitterX, minX, maxX)
+        y = clamp(cellTop + cellHeight / 2 + jitterY, minY, maxY)
       } else {
         // Fallback: sample anywhere inside safe bounds
-        x = minCoord + rng() * (maxCoord - minCoord)
-        y = minCoord + rng() * (maxCoord - minCoord)
+        x = minX + rng() * (maxX - minX)
+        y = minY + rng() * (maxY - minY)
       }
 
       const box = computeBoundingBox(x, y, fontSize, scale, rotation)
@@ -180,6 +191,8 @@ export function layoutParts(
 ): LayoutResult {
   const canvasSize = options.canvasSize ?? DEFAULT_CANVAS_SIZE
   const padding = options.padding ?? DEFAULT_PADDING
+  const bottomPadding =
+    options.bottomPadding ?? Math.max(padding, DEFAULT_BOTTOM_PADDING)
   const minGap = options.minGap ?? DEFAULT_MIN_GAP
   const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES
   const enableTransform = options.enableTransform ?? false
@@ -197,7 +210,8 @@ export function layoutParts(
   }
 
   const baseFontSize =
-    options.baseFontSize ?? computeBaseFontSize(parts.length, canvasSize, padding)
+    options.baseFontSize ??
+    computeBaseFontSize(parts.length, canvasSize, padding, bottomPadding)
 
   let fontSize = baseFontSize
   let shrinkCount = 0
@@ -208,6 +222,7 @@ export function layoutParts(
       fontSize,
       canvasSize,
       padding,
+      bottomPadding,
       minGap,
       maxRetries,
       enableTransform,
@@ -228,11 +243,12 @@ export function layoutParts(
   }
 
   // Deterministic non-overlapping grid fallback to guarantee 100% convergence
-  const usable = canvasSize - padding * 2
+  const usableWidth = Math.max(1, canvasSize - padding * 2)
+  const usableHeight = Math.max(1, canvasSize - padding - bottomPadding)
   const cols = Math.ceil(Math.sqrt(parts.length))
   const rows = Math.ceil(parts.length / cols)
-  const cellWidth = usable / cols
-  const cellHeight = usable / rows
+  const cellWidth = usableWidth / cols
+  const cellHeight = usableHeight / rows
   const maxAabb = Math.max(1, Math.min(cellWidth, cellHeight) - minGap)
   const worstRotationFactor = enableTransform
     ? Math.cos((25 * Math.PI) / 180) + Math.sin((25 * Math.PI) / 180)

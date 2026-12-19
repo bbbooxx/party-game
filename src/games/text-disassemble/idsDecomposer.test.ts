@@ -9,6 +9,7 @@ import {
   defaultIsSupportedComponent,
   expandCharTreeOneLevel,
   flattenTree,
+  isFontSupportedComponent,
   sanitizeInput,
 } from './idsDecomposer'
 import { hasRadicalSvg } from './data/radicalSvgs'
@@ -31,8 +32,11 @@ describe('sanitizeInput', () => {
 describe('decomposeChar (standard depth & atomic whitelist)', () => {
   it('provides an atomic component whitelist (~400 chars) covering Kangxi radicals and common solo glyphs', () => {
     expect(ATOMIC_COMPONENT_WHITELIST.size).toBeGreaterThanOrEqual(350)
-    for (const ch of ['女', '子', '木', '公', '日', '月', '口', '心', '氵', '工', '十', '冂', '干', '亠', '小']) {
+    for (const ch of ['女', '子', '木', '八', '厶', '日', '月', '口', '心', '氵', '工', '十', '冂', '干', '亠', '小']) {
       expect(ATOMIC_COMPONENT_WHITELIST.has(ch)).toBe(true)
+    }
+    for (const compound of ['公', '六', '共', '光', '全']) {
+      expect(ATOMIC_COMPONENT_WHITELIST.has(compound)).toBe(false)
     }
   })
 
@@ -44,10 +48,12 @@ describe('decomposeChar (standard depth & atomic whitelist)', () => {
   })
 
   it('keeps atomic whitelist characters intact without decomposing into strokes', () => {
-    for (const atomic of ['女', '子', '木', '公', '日', '月', '口', '心']) {
-      const tree = decomposeChar(atomic)
-      expect(tree.parts.map((p) => p.text)).toEqual([atomic])
-      expect(tree.root.expanded).toBe(false)
+    for (const atomic of ['女', '子', '木', '八', '厶', '日', '月', '口', '心']) {
+      for (const depth of ['standard', 'fine'] as const) {
+        const tree = decomposeChar(atomic, { depth })
+        expect(tree.parts.map((p) => p.text)).toEqual([atomic])
+        expect(tree.root.expanded).toBe(false)
+      }
     }
   })
 })
@@ -99,6 +105,13 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
 
     expect(standard.parts.map((p) => p.text)).toEqual(['相', '心'])
     expect(fine.parts.map((p) => p.text)).toEqual(['木', '目', '心'])
+
+    // Compound components like 公 / 全 / 六 must stay grouped in standard mode and expand in fine mode
+    expect(decomposeChar('松', { depth: 'standard' }).parts.map((p) => p.text)).toEqual(['木', '公'])
+    expect(decomposeChar('松', { depth: 'fine' }).parts.map((p) => p.text)).toEqual(['木', '八', '厶'])
+    expect(decomposeChar('詮', { depth: 'standard' }).parts.map((p) => p.text)).toEqual(['言', '全'])
+    expect(decomposeChar('詮', { depth: 'fine' }).parts.map((p) => p.text)).toEqual(['言', '入', '王'])
+    expect(decomposeChar('六', { depth: 'fine' }).parts.map((p) => p.text)).toEqual(['亠', '八'])
   })
 
   it('falls back to parent glyph when isSupportedComponent rejects a child branch', () => {
@@ -135,20 +148,46 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
     expect(parts.every((p) => p.charIndex === 2)).toBe(true)
   })
 
-  it('supports BMP font characters unioned with radical SVG library and rejects unsupported rare glyphs', () => {
-    // BMP common Han & punctuation
+  it('supports Iansui font characters unioned with radical SVG library and rejects CJK punctuation and missing BMP glyphs', () => {
+    // Iansui-covered common Han characters
+    expect(isFontSupportedComponent('工')).toBe(true)
+    expect(isFontSupportedComponent('口')).toBe(true)
     expect(defaultIsSupportedComponent('工')).toBe(true)
     expect(defaultIsSupportedComponent('口')).toBe(true)
+
+    // CJK punctuation (U+3000..U+303F) must NEVER be treated as Han components
+    for (const punct of ['\u3000', '、', '。', '「', '」', '《', '》']) {
+      expect(isFontSupportedComponent(punct)).toBe(false)
+      expect(defaultIsSupportedComponent(punct)).toBe(false)
+    }
+
+    // BMP codepoints missing from @fontsource/iansui must be rejected so tofu never renders
+    for (const missingBmp of ['龷', '卪']) {
+      expect(isFontSupportedComponent(missingBmp)).toBe(false)
+      expect(defaultIsSupportedComponent(missingBmp)).toBe(false)
+    }
+
     // Supplementary / radical-supplement variants covered by SVG library
     expect(defaultIsSupportedComponent('𠂇')).toBe(true)
     expect(defaultIsSupportedComponent('𧾷')).toBe(true)
     expect(defaultIsSupportedComponent('⻊')).toBe(true)
     expect(defaultIsSupportedComponent('⺡')).toBe(true)
-    // Unsupported rare / tofu-prone glyphs (neither in font support set nor SVG library)
+
+    // Unsupported rare / tofu-prone glyphs (neither in Iansui font nor SVG library)
     expect(defaultIsSupportedComponent('𧘇')).toBe(false)
     expect(defaultIsSupportedComponent('④')).toBe(false)
     expect(defaultIsSupportedComponent('\uE000')).toBe(false)
     expect(defaultIsSupportedComponent('⺄')).toBe(false)
+  })
+
+  it('unwraps or falls back when IDS hits BMP glyphs missing from Iansui (e.g. 共 never leaks tofu 龷)', () => {
+    const gongStandard = decomposeChar('共', { depth: 'standard' })
+    expect(gongStandard.parts.map((p) => p.text)).toEqual(['卄', '一', '八'])
+    expect(gongStandard.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+
+    const gongFine = decomposeChar('共', { depth: 'fine' })
+    expect(gongFine.parts.map((p) => p.text)).not.toContain('龷')
+    expect(gongFine.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
   })
 
   it('decomposes characters with high-frequency SVG radicals (including supplementary-plane radicals)', () => {
