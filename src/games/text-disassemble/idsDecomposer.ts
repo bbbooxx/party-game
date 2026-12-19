@@ -1,0 +1,245 @@
+import { ATOMIC_COMPONENT_WHITELIST } from './data/atomicWhitelist'
+import rawIdsMap from './data/idsMap.json'
+import type {
+  CharTree,
+  DecomposeNode,
+  DecomposeOptions,
+  PartItem,
+  WordDecomposition,
+} from './types'
+
+export { ATOMIC_COMPONENT_WHITELIST }
+
+export const MAX_PUZZLE_CHARS = 6
+
+const DEFAULT_IDS_MAP: Readonly<Record<string, string>> = rawIdsMap
+
+const CJK_UNIFIED_REGEX = /\p{Script=Han}/u
+
+const IDC_SET = new Set([
+  '\u2FF0', // ⿰
+  '\u2FF1', // ⿱
+  '\u2FF2', // ⿲
+  '\u2FF3', // ⿳
+  '\u2FF4', // ⿴
+  '\u2FF5', // ⿵
+  '\u2FF6', // ⿶
+  '\u2FF7', // ⿷
+  '\u2FF8', // ⿸
+  '\u2FF9', // ⿹
+  '\u2FFA', // ⿺
+  '\u2FFB', // ⿻
+])
+
+/**
+ * Default support predicate: accepts standard BMP CJK characters and radical blocks,
+ * rejecting supplementary-plane (CJK Ext B+) and private-use glyphs that commonly
+ * render as tofu boxes without dedicated SVG fallbacks.
+ */
+export function defaultIsSupportedComponent(text: string): boolean {
+  const chars = Array.from(text)
+  if (chars.length !== 1) return false
+  const cp = chars[0].codePointAt(0)
+  if (cp === undefined) return false
+  // BMP CJK Unified Ideographs, Ext A, Radicals Supplement, Kangxi Radicals, Strokes
+  return (
+    (cp >= 0x2e80 && cp <= 0x2fdf) ||
+    (cp >= 0x31c0 && cp <= 0x31ef) ||
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0x9fff)
+  )
+}
+
+/**
+ * Strips whitespace, punctuation, and non-Han characters,
+ * then truncates to at most `maxLength` characters (default 6).
+ */
+export function sanitizeInput(
+  raw: string,
+  maxLength: number = MAX_PUZZLE_CHARS,
+): string {
+  if (!raw || maxLength <= 0) return ''
+  const kept: string[] = []
+  for (const ch of Array.from(raw)) {
+    if (CJK_UNIFIED_REGEX.test(ch)) {
+      kept.push(ch)
+      if (kept.length >= maxLength) break
+    }
+  }
+  return kept.join('')
+}
+
+/**
+ * Extracts direct leaf component characters from an IDS expression
+ * (skipping IDC structural operators).
+ */
+function extractDirectComponents(idsSeq: string): string[] {
+  const parts: string[] = []
+  for (const symbol of Array.from(idsSeq)) {
+    if (!IDC_SET.has(symbol)) {
+      parts.push(symbol)
+    }
+  }
+  return parts
+}
+
+/**
+ * Resolves one safe expansion step for a component.
+ * If a direct child is unsupported (e.g. CJK Ext B intermediate glyph like 𢆉),
+ * attempts to transparently unwrap that child into supported sub-components.
+ * Returns null if any branch cannot be safely represented (missing-glyph fallback).
+ */
+function resolveSafeChildren(
+  text: string,
+  idsMap: Readonly<Record<string, string>>,
+  isSupported: (text: string) => boolean,
+  ancestors: ReadonlySet<string>,
+): string[] | null {
+  const seq = idsMap[text]
+  if (!seq) return null
+  const direct = extractDirectComponents(seq)
+  if (direct.length < 2) return null
+
+  const resolved: string[] = []
+  const nextAncestors = new Set(ancestors)
+  nextAncestors.add(text)
+
+  for (const child of direct) {
+    if (nextAncestors.has(child)) return null
+    if (isSupported(child)) {
+      resolved.push(child)
+    } else {
+      const unwrapped = resolveSafeChildren(child, idsMap, isSupported, nextAncestors)
+      if (!unwrapped) {
+        return null
+      }
+      resolved.push(...unwrapped)
+    }
+  }
+
+  return resolved.length >= 2 ? resolved : null
+}
+
+function buildNode(
+  text: string,
+  id: string,
+  level: number,
+  options: {
+    depth: 'standard' | 'fine'
+    idsMap: Readonly<Record<string, string>>
+    whitelist: ReadonlySet<string>
+    isSupported: (text: string) => boolean
+  },
+  ancestors: ReadonlySet<string>,
+): DecomposeNode {
+  const isAtomic = options.whitelist.has(text)
+  const safeChildren = resolveSafeChildren(
+    text,
+    options.idsMap,
+    options.isSupported,
+    ancestors,
+  )
+  const canExpand = safeChildren !== null
+
+  const shouldAutoExpand =
+    canExpand &&
+    !isAtomic &&
+    (options.depth === 'fine' || level === 0)
+
+  if (!canExpand || !safeChildren) {
+    return {
+      id,
+      text,
+      expanded: false,
+      canExpand: false,
+    }
+  }
+
+  const nextAncestors = new Set(ancestors)
+  nextAncestors.add(text)
+
+  const children = safeChildren.map((childText, idx) =>
+    buildNode(
+      childText,
+      `${id}-${idx}`,
+      level + 1,
+      {
+        ...options,
+        // If current node is not auto-expanded, keep its children collapsed
+        depth: shouldAutoExpand ? options.depth : 'standard',
+      },
+      nextAncestors,
+    ),
+  )
+
+  return {
+    id,
+    text,
+    expanded: shouldAutoExpand,
+    canExpand: true,
+    children,
+  }
+}
+
+export function flattenTree(root: DecomposeNode, charIndex: number): PartItem[] {
+  const items: PartItem[] = []
+
+  const visit = (node: DecomposeNode) => {
+    if (node.expanded && node.children && node.children.length > 0) {
+      for (const child of node.children) {
+        visit(child)
+      }
+    } else {
+      items.push({
+        id: `${charIndex}-${items.length}`,
+        text: node.text,
+        charIndex,
+      })
+    }
+  }
+
+  visit(root)
+  return items
+}
+
+export function decomposeChar(
+  char: string,
+  options: DecomposeOptions = {},
+  charIndex: number = 0,
+): CharTree {
+  const depth = options.depth ?? 'standard'
+  const idsMap = options.idsMap ?? DEFAULT_IDS_MAP
+  const whitelist = options.atomicWhitelist ?? ATOMIC_COMPONENT_WHITELIST
+  const isSupported = options.isSupportedComponent ?? defaultIsSupportedComponent
+
+  const root = buildNode(
+    char,
+    String(charIndex),
+    0,
+    { depth, idsMap, whitelist, isSupported },
+    new Set(),
+  )
+
+  return {
+    char,
+    charIndex,
+    root,
+    parts: flattenTree(root, charIndex),
+  }
+}
+
+export function decomposeWord(
+  rawInput: string,
+  options: DecomposeOptions = {},
+): WordDecomposition {
+  const sanitized = sanitizeInput(rawInput, options.maxLength ?? MAX_PUZZLE_CHARS)
+  const chars = Array.from(sanitized).map((ch, idx) =>
+    decomposeChar(ch, options, idx),
+  )
+  const parts = chars.flatMap((c) => c.parts)
+  return {
+    sanitized,
+    chars,
+    parts,
+  }
+}
