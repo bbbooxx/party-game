@@ -22,7 +22,7 @@ import {
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
-import { FlashMathStage } from './components/FlashMathStage'
+import { EquationChips, FlashMathStage } from './components/FlashMathStage'
 import {
   ALL_QUESTION_TYPES,
   DEFAULT_FLASH_MATH_CONFIG,
@@ -40,7 +40,6 @@ import type {
   FlashMathRound,
   FlashMathStagePhase,
   NumberRange,
-  QuestionMode,
   QuestionType,
 } from './types'
 
@@ -54,11 +53,20 @@ function resolveInitialViewMode(): AppViewMode {
 
 const COUNTDOWN_TICK_MS = 1000
 const NUMBER_RANGES: readonly NumberRange[] = ['1-9', '1-20', '1-99']
-const QUESTION_MODE_LABELS: Record<QuestionMode, string> = {
-  sum: '永遠問總和',
-  random: '隨機突襲',
-  manual: '手動選擇',
-}
+const FLAT_QUESTION_OPTIONS: readonly (
+  | { id: 'sum'; label: string; mode: 'sum'; type: 'sum' }
+  | { id: 'random'; label: string; mode: 'random' }
+  | { id: QuestionType; label: string; mode: 'manual'; type: QuestionType }
+)[] = [
+  { id: 'sum', label: '最終答案', mode: 'sum', type: 'sum' },
+  { id: 'random', label: '隨機問法', mode: 'random' },
+  ...ALL_QUESTION_TYPES.filter((t) => t !== 'sum').map((type) => ({
+    id: type,
+    label: QUESTION_TYPE_LABELS[type],
+    mode: 'manual' as const,
+    type,
+  })),
+]
 
 function SwitchTrack({ checked }: { checked: boolean }) {
   return (
@@ -133,6 +141,8 @@ function toSafeProjectorState(
     answerText: round.question.answerText,
     explanation: round.question.explanation,
     fullEquation: round.fullEquation,
+    steps: round.steps,
+    finalResult: round.finalResult,
   }
 }
 
@@ -375,7 +385,7 @@ export function FlashMathApp({
           className="text-sm tracking-wider"
           style={{ color: PAPER_THEME.inkMuted }}
         >
-          閃卡心算與突襲搶答 · 由左至右依序計算，保證全程整數
+          閃卡心算搶答 · 由左至右依序計算，保證全程整數
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -567,12 +577,12 @@ export function FlashMathApp({
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2
               className="text-sm font-medium tracking-widest"
               style={{ color: PAPER_THEME.frameOuter }}
             >
-              主持人預覽（觀眾投影端不會看到）
+              主持人預覽
             </h2>
             <span
               className="rounded-full border px-2.5 py-0.5 text-xs tracking-wider"
@@ -584,11 +594,22 @@ export function FlashMathApp({
               {QUESTION_TYPE_LABELS[round.question.type]}
             </span>
           </div>
-          <div className="flex flex-col gap-2 text-sm sm:text-base">
-            <p data-testid="host-equation-preview" className="tracking-wider">
-              <span style={{ color: PAPER_THEME.inkMuted }}>完整算式：</span>
-              <span className="font-medium">{round.fullEquation}</span>
-            </p>
+          <div className="flex flex-col gap-3 text-sm sm:text-base">
+            <div
+              data-testid="host-equation-preview"
+              aria-label={round.fullEquation}
+              className="flex flex-col items-start gap-2"
+            >
+              <span className="text-xs tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
+                完整算式（下方淡字為累積結果）：
+              </span>
+              <EquationChips
+                steps={round.steps}
+                finalResult={round.finalResult}
+                showRunningTotals
+                size="sm"
+              />
+            </div>
             <p data-testid="host-question-preview" className="tracking-wider">
               <span style={{ color: PAPER_THEME.inkMuted }}>本次提問：</span>
               <span>{round.question.promptText}</span>
@@ -802,14 +823,29 @@ export function FlashMathApp({
             問法模式
           </span>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="問法模式">
-            {(['sum', 'random', 'manual'] as QuestionMode[]).map((mode) => {
-              const isSelected = config.questionMode === mode
+            {FLAT_QUESTION_OPTIONS.map((option) => {
+              const isSelected =
+                option.mode === 'sum'
+                  ? config.questionMode === 'sum'
+                  : option.mode === 'random'
+                    ? config.questionMode === 'random'
+                    : config.questionMode === 'manual' &&
+                      config.manualQuestionType === option.type
               return (
                 <button
-                  key={mode}
+                  key={option.id}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => updateConfig({ questionMode: mode })}
+                  onClick={() =>
+                    updateConfig(
+                      option.mode === 'random'
+                        ? { questionMode: 'random' }
+                        : {
+                            questionMode: option.mode,
+                            manualQuestionType: option.type,
+                          },
+                    )
+                  }
                   className="cursor-pointer rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90"
                   style={{
                     backgroundColor: isSelected
@@ -821,34 +857,10 @@ export function FlashMathApp({
                       : PAPER_THEME.inkDefault,
                   }}
                 >
-                  {QUESTION_MODE_LABELS[mode]}
+                  {option.label}
                 </button>
               )
             })}
-
-            {config.questionMode === 'manual' && (
-              <select
-                aria-label="選擇手動題型"
-                value={config.manualQuestionType}
-                onChange={(e) =>
-                  updateConfig({
-                    manualQuestionType: e.target.value as QuestionType,
-                  })
-                }
-                className="cursor-pointer rounded-xl border px-3 py-1.5 text-sm"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                {ALL_QUESTION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {QUESTION_TYPE_LABELS[type]}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         </div>
       </section>

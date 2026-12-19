@@ -24,11 +24,11 @@ export const NUMBER_RANGE_LIMITS: Record<
 }
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
-  sum: '最終總和（= ?）',
-  nth_step: '第 k 個出現的是什麼？',
-  max_value: '最大的單張數字',
-  min_value: '最小的單張數字',
-  op_count: '運算子出現次數',
+  sum: '最終答案',
+  nth_step: '第 k 張',
+  max_value: '最大數字',
+  min_value: '最小數字',
+  op_count: '運算子次數',
   second_last: '倒數第 2 張',
 }
 
@@ -309,7 +309,17 @@ function buildQuestion(
         explanation: formatEquationText(steps, finalResult),
       }
     case 'nth_step': {
-      const idx = randomInt(0, steps.length - 1, rng)
+      // Pick k from first 3 or last 3 steps when stepCount > 3 (easier to recall in party play)
+      const len = steps.length
+      const indexSet = new Set<number>()
+      if (len > 3) {
+        for (let i = 0; i < 3; i++) indexSet.add(i)
+        for (let i = len - 3; i < len; i++) indexSet.add(i)
+      } else {
+        for (let i = 0; i < len; i++) indexSet.add(i)
+      }
+      const candidates = Array.from(indexSet).sort((a, b) => a - b)
+      const idx = candidates[randomInt(0, candidates.length - 1, rng)]
       const target = steps[idx]
       return {
         type: 'nth_step',
@@ -367,7 +377,7 @@ function buildQuestion(
       const target = steps[steps.length - 2] ?? steps[0]
       return {
         type: 'second_last',
-        promptText: '倒數第 2 張出現的數字是什麼？',
+        promptText: '倒數第 2 個出現的是什麼？',
         answerText: target.displayText,
         explanation: `倒數兩張為：${target.displayText} → ${steps[steps.length - 1].displayText}`,
       }

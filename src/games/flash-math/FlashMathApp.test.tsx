@@ -78,13 +78,14 @@ describe('FlashMathApp', () => {
       expect(checkbox).toBeChecked()
     }
 
-    // Switch question mode to manual and select nth_step
-    await user.click(screen.getByRole('button', { name: '手動選擇' }))
-    const select = screen.getByLabelText('選擇手動題型')
-    await user.selectOptions(select, 'nth_step')
+    // Question modes are flattened as direct buttons (no manual dropdown)
+    expect(screen.queryByLabelText('選擇手動題型')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '最終答案' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '第 k 張' }))
     expect(screen.getByTestId('host-question-preview').textContent).toMatch(
       /第 \d+ 個出現的是什麼？/,
     )
+    expect(screen.getAllByTestId('running-total').length).toBeGreaterThan(0)
   })
 
   it('opens projector popup with popup=yes,width=1280,height=720 without noopener', async () => {

@@ -173,13 +173,6 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
               })}
             </div>
           </div>
-
-          <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            更多遊戲敬請期待
-          </span>
         </div>
       </nav>
 

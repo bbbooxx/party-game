@@ -90,4 +90,6 @@ export type FlashMathProjectorState =
       answerText: string
       explanation: string
       fullEquation: string
+      steps: FlashMathStep[]
+      finalResult: number
     }

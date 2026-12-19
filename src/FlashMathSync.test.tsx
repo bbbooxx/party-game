@@ -177,7 +177,7 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
 
     const expectedEquation = host
       .getByTestId('host-equation-preview')
-      .textContent!.replace('完整算式：', '')
+      .getAttribute('aria-label')!
     const expectedAnswer = host
       .getByTestId('host-answer-preview')
       .textContent!.replace('正解：', '')
@@ -236,13 +236,13 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
     expect(projector.queryByText(expectedEquation)).not.toBeInTheDocument()
     assertNoSpoilerPayloadBeforeReveal()
 
-    // Reveal phase: answer and full equation now appear on projector
+    // Reveal phase: answer and full equation chips now appear on projector
     fireEvent.click(host.getByRole('button', { name: /公布解答/ }))
     expect(projector.getByTestId('flash-math-answer')).toHaveTextContent(
       expectedAnswer,
     )
-    expect(projector.getByTestId('flash-math-equation')).toHaveTextContent(
-      expectedEquation,
-    )
+    expect(
+      projector.getByTestId('flash-math-equation').parentElement,
+    ).toHaveAttribute('aria-label', expectedEquation)
   })
 })

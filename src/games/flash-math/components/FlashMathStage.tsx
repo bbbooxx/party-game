@@ -2,6 +2,7 @@ import { PAPER_THEME } from '../../../platform/theme'
 import type {
   FlashMathOperator,
   FlashMathProjectorState,
+  FlashMathStep,
 } from '../types'
 
 const OPERATOR_COLORS: Record<FlashMathOperator, string> = {
@@ -12,6 +13,96 @@ const OPERATOR_COLORS: Record<FlashMathOperator, string> = {
   '÷': '#DD6B20',
   '²': '#805AD5',
   '√': '#805AD5',
+}
+
+export interface EquationChipsProps {
+  steps: readonly FlashMathStep[]
+  finalResult: number
+  showRunningTotals?: boolean
+  size?: 'sm' | 'md' | 'lg'
+  testId?: string
+}
+
+export function EquationChips({
+  steps,
+  finalResult,
+  showRunningTotals = false,
+  size = 'md',
+  testId,
+}: EquationChipsProps) {
+  const chipTextClass =
+    size === 'lg'
+      ? 'px-3 py-1 text-lg sm:px-3.5 sm:py-1.5 sm:text-xl'
+      : size === 'sm'
+        ? 'px-2.5 py-0.5 text-sm sm:text-base'
+        : 'px-2.5 py-1 text-base sm:px-3 sm:text-lg'
+  const arrowClass =
+    size === 'lg' ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+
+  return (
+    <div
+      data-testid={testId}
+      className="flex flex-wrap items-start justify-center gap-x-1.5 gap-y-2"
+    >
+      {steps.map((step, idx) => {
+        const color = OPERATOR_COLORS[step.operator]
+        return (
+          <div key={step.index} className="inline-flex items-start gap-1.5">
+            <div className="flex flex-col items-center gap-1">
+              <span
+                className={`inline-flex items-center justify-center rounded-lg border font-normal tracking-wide tabular-nums ${chipTextClass}`}
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: `${color}55`,
+                  color,
+                }}
+              >
+                {step.displayText}
+              </span>
+              {showRunningTotals && idx > 0 && (
+                <span
+                  data-testid="running-total"
+                  className="text-xs leading-none tabular-nums"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  = {step.resultAfter}
+                </span>
+              )}
+            </div>
+            {idx < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`mt-1 leading-none select-none ${arrowClass}`}
+                style={{ color: PAPER_THEME.frameInnerGold }}
+              >
+                ›
+              </span>
+            )}
+          </div>
+        )
+      })}
+      <span
+        aria-hidden="true"
+        className={`mt-1 leading-none select-none ${arrowClass}`}
+        style={{ color: PAPER_THEME.inkMuted }}
+      >
+        =
+      </span>
+      <span
+        className={`inline-flex items-center justify-center rounded-lg px-3 font-normal tracking-wide tabular-nums ${
+          size === 'lg'
+            ? 'py-1 text-lg sm:px-4 sm:py-1.5 sm:text-xl'
+            : 'py-0.5 text-sm sm:py-1 sm:text-base'
+        }`}
+        style={{
+          backgroundColor: PAPER_THEME.frameOuter,
+          color: PAPER_THEME.canvasBackground,
+        }}
+      >
+        {finalResult}
+      </span>
+    </div>
+  )
 }
 
 export interface FlashMathStageProps {
@@ -206,7 +297,7 @@ export function FlashMathStage({
             color: PAPER_THEME.frameInnerGold,
           }}
         >
-          {isSum ? '搶答時間' : '突襲反轉'}
+          搶答時間
         </span>
         <p
           data-testid="flash-math-question-prompt"
@@ -261,17 +352,17 @@ export function FlashMathStage({
         style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
         aria-hidden="true"
       />
-      <p
-        data-testid="flash-math-equation"
-        className={
-          isProjector
-            ? 'max-w-3xl text-xl leading-relaxed tracking-wider sm:text-2xl'
-            : 'max-w-xl text-base leading-relaxed tracking-wider sm:text-lg'
-        }
-        style={{ color: PAPER_THEME.inkMuted }}
+      <div
+        aria-label={state.fullEquation}
+        className={isProjector ? 'max-w-4xl' : 'max-w-2xl'}
       >
-        {state.fullEquation}
-      </p>
+        <EquationChips
+          steps={state.steps}
+          finalResult={state.finalResult}
+          size={isProjector ? 'lg' : 'md'}
+          testId="flash-math-equation"
+        />
+      </div>
       {state.questionType !== 'sum' && state.explanation && (
         <p
           className="max-w-2xl text-sm tracking-wide"
