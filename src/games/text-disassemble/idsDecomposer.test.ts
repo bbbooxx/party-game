@@ -3,9 +3,11 @@ import {
   ATOMIC_COMPONENT_WHITELIST,
   decomposeChar,
   decomposeWord,
+  defaultIsSupportedComponent,
   flattenTree,
   sanitizeInput,
 } from './idsDecomposer'
+import { hasRadicalSvg } from './data/radicalSvgs'
 import { layoutParts } from './layoutEngine'
 
 describe('sanitizeInput', () => {
@@ -127,5 +129,51 @@ describe('decomposeChar (fine depth, missing-glyph fallback & tree structure)', 
     const parts = flattenTree(expandedRoot, 2)
     expect(parts.map((p) => p.text)).toEqual(['木', '目', '心'])
     expect(parts.every((p) => p.charIndex === 2)).toBe(true)
+  })
+
+  it('supports BMP font characters unioned with radical SVG library and rejects unsupported rare glyphs', () => {
+    // BMP common Han & punctuation
+    expect(defaultIsSupportedComponent('工')).toBe(true)
+    expect(defaultIsSupportedComponent('口')).toBe(true)
+    // Supplementary / radical-supplement variants covered by SVG library
+    expect(defaultIsSupportedComponent('𠂇')).toBe(true)
+    expect(defaultIsSupportedComponent('𧾷')).toBe(true)
+    expect(defaultIsSupportedComponent('⻊')).toBe(true)
+    expect(defaultIsSupportedComponent('⺡')).toBe(true)
+    // Unsupported rare / tofu-prone glyphs (neither in font support set nor SVG library)
+    expect(defaultIsSupportedComponent('𧘇')).toBe(false)
+    expect(defaultIsSupportedComponent('④')).toBe(false)
+    expect(defaultIsSupportedComponent('\uE000')).toBe(false)
+    expect(defaultIsSupportedComponent('⺄')).toBe(false)
+  })
+
+  it('decomposes characters with high-frequency SVG radicals (including supplementary-plane radicals)', () => {
+    const jiang = decomposeChar('江')
+    expect(jiang.parts.map((p) => p.text)).toEqual(['氵', '工'])
+    expect(hasRadicalSvg('氵')).toBe(true)
+
+    const you = decomposeChar('有')
+    expect(you.parts.map((p) => p.text)).toEqual(['𠂇', '月'])
+    expect(hasRadicalSvg('𠂇')).toBe(true)
+
+    const pao = decomposeChar('跑')
+    expect(pao.parts.map((p) => p.text)).toEqual(['𧾷', '包'])
+    expect(hasRadicalSvg('𧾷')).toBe(true)
+  })
+
+  it('automatically falls back to parent block when real IDS decomposition hits unsupported rare sub-components', () => {
+    // 「表」(⿱龶𧘇), 「衰」(⿳亠⿻口一𧘇), 「長」(⿳④一⿰𠄌⿺乀丿) all contain unsupported glyphs
+    for (const ch of ['表', '衰', '長']) {
+      const tree = decomposeChar(ch, { depth: 'fine' })
+      expect(tree.parts.map((p) => p.text)).toEqual([ch])
+      expect(tree.root.canExpand).toBe(false)
+      expect(tree.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
+    }
+
+    // 「遠」(⿺辶袁) in fine mode: 辶 is supported, 袁 expands to ⿳土口𧘇 (unsupported 𧘇)
+    // -> must stop at 袁 and keep ['辶', '袁'] with zero missing-glyph parts
+    const yuan = decomposeChar('遠', { depth: 'fine' })
+    expect(yuan.parts.map((p) => p.text)).toEqual(['辶', '袁'])
+    expect(yuan.parts.every((p) => defaultIsSupportedComponent(p.text))).toBe(true)
   })
 })

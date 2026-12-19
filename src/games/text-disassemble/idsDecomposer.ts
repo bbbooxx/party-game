@@ -1,5 +1,6 @@
 import { ATOMIC_COMPONENT_WHITELIST } from './data/atomicWhitelist'
 import rawIdsMap from './data/idsMap.json'
+import { hasRadicalSvg } from './data/radicalSvgs'
 import type {
   CharTree,
   DecomposeNode,
@@ -32,22 +33,29 @@ const IDC_SET = new Set([
 ])
 
 /**
- * Default support predicate: accepts standard BMP CJK characters and radical blocks,
- * rejecting supplementary-plane (CJK Ext B+) and private-use glyphs that commonly
- * render as tofu boxes without dedicated SVG fallbacks.
+ * Font support predicate: accepts BMP common Han characters, standard Kangxi radicals,
+ * and CJK punctuation that are reliably covered by Iansui / system CJK fonts.
  */
-export function defaultIsSupportedComponent(text: string): boolean {
+export function isFontSupportedComponent(text: string): boolean {
   const chars = Array.from(text)
   if (chars.length !== 1) return false
   const cp = chars[0].codePointAt(0)
   if (cp === undefined) return false
-  // BMP CJK Unified Ideographs, Ext A, Radicals Supplement, Kangxi Radicals, Strokes
   return (
-    (cp >= 0x2e80 && cp <= 0x2fdf) ||
-    (cp >= 0x31c0 && cp <= 0x31ef) ||
-    (cp >= 0x3400 && cp <= 0x4dbf) ||
-    (cp >= 0x4e00 && cp <= 0x9fff)
+    (cp >= 0x4e00 && cp <= 0x9fff) || // CJK Unified Ideographs (BMP)
+    (cp >= 0x2f00 && cp <= 0x2fd5) || // Kangxi Radicals
+    (cp >= 0x3000 && cp <= 0x303f) // CJK Symbols and Punctuation
   )
+}
+
+/**
+ * Default support predicate: Font support set ∪ Radical SVG vector library.
+ * Any component outside both sets is treated as unsupported so decomposition
+ * automatically halts that branch and falls back to the parent glyph block.
+ */
+export function defaultIsSupportedComponent(text: string): boolean {
+  if (hasRadicalSvg(text)) return true
+  return isFontSupportedComponent(text)
 }
 
 /**
