@@ -1,4 +1,6 @@
 import {
+  ChevronDown,
+  ChevronUp,
   Dices,
   ExternalLink,
   Maximize2,
@@ -9,7 +11,9 @@ import {
   Plus,
   RotateCcw,
   Send,
+  ShieldCheck,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Undo2,
 } from 'lucide-react'
@@ -96,6 +100,14 @@ function toSafeProjectorState(
   return base
 }
 
+type AppViewMode = 'solo' | 'host'
+
+function resolveInitialViewMode(): AppViewMode {
+  if (typeof window === 'undefined') return 'solo'
+  const params = new URLSearchParams(window.location.search)
+  return params.get('mode') === 'host' ? 'host' : 'solo'
+}
+
 interface TextDisassembleAppProps {
   initialPreset?: PuzzlePreset
   colorByChar?: boolean
@@ -148,6 +160,8 @@ export function TextDisassembleApp({
   colorByChar,
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: TextDisassembleAppProps) {
+  const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
+  const [isTweakExpanded, setIsTweakExpanded] = useState(false)
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
     return colorByChar === undefined ? base : { ...base, colorByChar }
@@ -246,6 +260,13 @@ export function TextDisassembleApp({
 
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
+
+  const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
+    setViewMode(nextMode)
+    if (nextMode === 'solo') {
+      setIsTweakExpanded(false)
+    }
+  }, [])
 
   const handleOpenProjector = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -518,93 +539,141 @@ export function TextDisassembleApp({
       </header>
 
       <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-1 flex-col items-center justify-center gap-4">
-        {/* Dual-window projector controls */}
-        <section
-          aria-label="投影與雙視窗控制"
-          className="flex w-full flex-col gap-2 rounded-2xl border p-3 shadow-sm"
+        {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
+        <div
+          role="group"
+          aria-label="遊玩模式"
+          className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              雙視窗投影（
-              {projectedMode === 'standby'
-                ? '目前待機中'
-                : isDraftSynced
-                  ? '已同步至投影'
-                  : '草稿尚未推送'}
-              ）
-            </span>
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
-              title="切換全螢幕（快捷鍵 F）"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {isFullscreen ? '結束全螢幕' : '全螢幕'}
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'solo'}
+            onClick={() => handleSelectViewMode('solo')}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
+            style={{
+              backgroundColor:
+                viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
+              color:
+                viewMode === 'solo'
+                  ? PAPER_THEME.canvasBackground
+                  : PAPER_THEME.inkDefault,
+            }}
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            單機遊玩（防劇透）
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'host'}
+            onClick={() => handleSelectViewMode('host')}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
+            style={{
+              backgroundColor:
+                viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
+              color:
+                viewMode === 'host'
+                  ? PAPER_THEME.canvasBackground
+                  : PAPER_THEME.inkDefault,
+            }}
+          >
+            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+            主持人控制台
+          </button>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleOpenProjector}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              開啟投影視窗
-            </button>
+        {/* Dual-window projector controls (Host Console only) */}
+        {viewMode === 'host' && (
+          <section
+            aria-label="投影與雙視窗控制"
+            className="flex w-full flex-col gap-2 rounded-2xl border p-3 shadow-sm"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                雙視窗投影（
+                {projectedMode === 'standby'
+                  ? '目前待機中'
+                  : isDraftSynced
+                    ? '已同步至投影'
+                    : '草稿尚未推送'}
+                ）
+              </span>
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
+                title="切換全螢幕（快捷鍵 F）"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {isFullscreen ? '結束全螢幕' : '全螢幕'}
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handlePushToProjector}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-              推送題目
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenProjector}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                開啟投影視窗
+              </button>
 
-            <button
-              type="button"
-              onClick={handleSetStandby}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
-              回到待機
-            </button>
-          </div>
-        </section>
+              <button
+                type="button"
+                onClick={handlePushToProjector}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                推送題目
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSetStandby}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+                回到待機
+              </button>
+            </div>
+          </section>
+        )}
 
         <PuzzleCanvas
           layout={layout}
@@ -691,47 +760,49 @@ export function TextDisassembleApp({
           </div>
         </section>
 
-        {/* Custom word input + preset bank random draw */}
+        {/* Custom word input (Host only) + preset bank random draw */}
         <section
           aria-label="出題與示範題庫"
           className="flex w-full flex-col gap-2.5"
         >
-          <form
-            onSubmit={handleSubmit}
-            className="flex w-full items-center gap-2 rounded-2xl border px-3 py-2 shadow-sm"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <input
-              type="text"
-              aria-label="題目詞彙"
-              value={rawInput}
-              onChange={(e) => setRawInput(e.target.value)}
-              placeholder="輸入 1～6 個中文字即時出題（自動過濾標點）"
-              className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base outline-none"
-              style={{ color: PAPER_THEME.inkDefault }}
-            />
-            <span
-              className="shrink-0 text-xs tabular-nums"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              {inputCharCount} / {MAX_PUZZLE_CHARS}
-            </span>
-            <button
-              type="submit"
-              disabled={inputCharCount === 0}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          {viewMode === 'host' && (
+            <form
+              onSubmit={handleSubmit}
+              className="flex w-full items-center gap-2 rounded-2xl border px-3 py-2 shadow-sm"
               style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              出題
-            </button>
-          </form>
+              <input
+                type="text"
+                aria-label="題目詞彙"
+                value={rawInput}
+                onChange={(e) => setRawInput(e.target.value)}
+                placeholder="輸入 1～6 個中文字即時出題（自動過濾標點）"
+                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base outline-none"
+                style={{ color: PAPER_THEME.inkDefault }}
+              />
+              <span
+                className="shrink-0 text-xs tabular-nums"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                {inputCharCount} / {MAX_PUZZLE_CHARS}
+              </span>
+              <button
+                type="submit"
+                disabled={inputCharCount === 0}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                出題
+              </button>
+            </form>
+          )}
 
           <div
             className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-sm"
@@ -785,8 +856,8 @@ export function TextDisassembleApp({
           </div>
         </section>
 
-        {/* Per-character tree tweaking controls */}
-        {charTrees.length > 0 && (
+        {/* Per-character tree tweaking controls (Host Console only, collapsed by default) */}
+        {viewMode === 'host' && charTrees.length > 0 && (
           <section
             aria-label="單字拆解微調"
             className="flex w-full flex-col gap-2 rounded-2xl border p-3.5 shadow-sm"
@@ -795,101 +866,128 @@ export function TextDisassembleApp({
               borderColor: PAPER_THEME.frameInnerGold,
             }}
           >
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              單字拆解微調（免打字）
-            </span>
-            <div className="flex flex-col gap-1.5">
-              {charTrees.map((tree) => {
-                const expandable = canExpandCharTree(tree)
-                const collapsible = canCollapseCharTree(tree)
-                return (
-                  <div
-                    key={`${tree.charIndex}-${tree.char}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5"
-                    style={{
-                      backgroundColor: PAPER_THEME.pageBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                    }}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="shrink-0 text-base font-medium"
-                        style={{
-                          color: settings.colorByChar
-                            ? getCharColor(tree.charIndex)
-                            : PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        {tree.char}
-                      </span>
-                      <div
-                        className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm leading-none"
-                        style={{ color: PAPER_THEME.inkMuted }}
-                      >
-                        {tree.parts.map((part, idx) => (
-                          <span
-                            key={part.id}
-                            className="inline-flex items-center"
-                          >
-                            {idx > 0 && (
-                              <span
-                                aria-hidden="true"
-                                className="mx-0.5 opacity-60"
-                              >
-                                ·
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                單字拆解微調（含解答）
+              </span>
+              <button
+                type="button"
+                aria-expanded={isTweakExpanded}
+                onClick={() => setIsTweakExpanded((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1 text-xs tracking-wider transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                {isTweakExpanded ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    收起拆解微調
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    展開拆解微調（含解答）
+                  </>
+                )}
+              </button>
+            </div>
+            {isTweakExpanded && (
+              <div className="flex flex-col gap-1.5">
+                {charTrees.map((tree) => {
+                  const expandable = canExpandCharTree(tree)
+                  const collapsible = canCollapseCharTree(tree)
+                  return (
+                    <div
+                      key={`${tree.charIndex}-${tree.char}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5"
+                      style={{
+                        backgroundColor: PAPER_THEME.pageBackground,
+                        borderColor: PAPER_THEME.frameInnerGold,
+                      }}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="shrink-0 text-base font-medium"
+                          style={{
+                            color: settings.colorByChar
+                              ? getCharColor(tree.charIndex)
+                              : PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          {tree.char}
+                        </span>
+                        <div
+                          className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm leading-none"
+                          style={{ color: PAPER_THEME.inkMuted }}
+                        >
+                          {tree.parts.map((part, idx) => (
+                            <span
+                              key={part.id}
+                              className="inline-flex items-center"
+                            >
+                              {idx > 0 && (
+                                <span
+                                  aria-hidden="true"
+                                  className="mx-0.5 opacity-60"
+                                >
+                                  ·
+                                </span>
+                              )}
+                              <span className="inline-flex h-[1.15em] min-w-[1em] items-center justify-center">
+                                <RadicalGlyph text={part.text} />
                               </span>
-                            )}
-                            <span className="inline-flex h-[1.15em] min-w-[1em] items-center justify-center">
-                              <RadicalGlyph text={part.text} />
                             </span>
-                          </span>
-                        ))}
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={`再拆一層：${tree.char}`}
+                          disabled={!expandable}
+                          onClick={() =>
+                            handleTweakChar(tree.charIndex, 'expand')
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{
+                            backgroundColor: PAPER_THEME.canvasBackground,
+                            borderColor: PAPER_THEME.frameInnerGold,
+                            color: PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                          再拆一層
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`合併回上一層：${tree.char}`}
+                          disabled={!collapsible}
+                          onClick={() =>
+                            handleTweakChar(tree.charIndex, 'collapse')
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{
+                            backgroundColor: PAPER_THEME.canvasBackground,
+                            borderColor: PAPER_THEME.frameInnerGold,
+                            color: PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          <Minus className="h-3 w-3" aria-hidden="true" />
+                          合併
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        aria-label={`再拆一層：${tree.char}`}
-                        disabled={!expandable}
-                        onClick={() =>
-                          handleTweakChar(tree.charIndex, 'expand')
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{
-                          backgroundColor: PAPER_THEME.canvasBackground,
-                          borderColor: PAPER_THEME.frameInnerGold,
-                          color: PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        <Plus className="h-3 w-3" aria-hidden="true" />
-                        再拆一層
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`合併回上一層：${tree.char}`}
-                        disabled={!collapsible}
-                        onClick={() =>
-                          handleTweakChar(tree.charIndex, 'collapse')
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{
-                          backgroundColor: PAPER_THEME.canvasBackground,
-                          borderColor: PAPER_THEME.frameInnerGold,
-                          color: PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        <Minus className="h-3 w-3" aria-hidden="true" />
-                        合併
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+                  )
+                })}
+              </div>
+            )}
           </section>
         )}
 

@@ -25,7 +25,18 @@ function mockReducedMotion(matches: boolean) {
 afterEach(() => {
   vi.restoreAllMocks()
   mockReducedMotion(false)
+  window.history.replaceState({}, '', '/')
 })
+
+async function switchToHostMode(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+}
+
+async function expandTweakPanel(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
+  )
+}
 
 describe('TextDisassembleApp', () => {
   it('renders the default preset parts inside a square puzzle canvas with a reshuffle button', () => {
@@ -66,6 +77,7 @@ describe('TextDisassembleApp', () => {
   it('decomposes user-entered Chinese word and updates the puzzle canvas immediately on submit', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好')
@@ -82,6 +94,7 @@ describe('TextDisassembleApp', () => {
   it('filters whitespace/punctuation and limits custom input to 6 Chinese characters', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     // 7 Chinese chars mixed with spaces & punctuation -> sanitized to "好明松江南京" (6 chars)
@@ -104,6 +117,7 @@ describe('TextDisassembleApp', () => {
   it('disables submit when input contains no valid Chinese characters', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     const submitBtn = screen.getByRole('button', { name: /出題/ })
@@ -117,6 +131,7 @@ describe('TextDisassembleApp', () => {
   it('switches between 簡單 / 普通 / 困難 difficulty presets and updates toggles and canvas immediately', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     // Enter 「想」 so standard (相, 心) vs fine (木, 目, 心) is clearly observable
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
@@ -215,6 +230,7 @@ describe('TextDisassembleApp', () => {
     }
 
     // Enter 「想」 and toggle on 進階細拆 independently
+    await switchToHostMode(user)
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: /出題/ }))
@@ -235,10 +251,12 @@ describe('TextDisassembleApp', () => {
   it('provides per-character 再拆一層 and 合併回上一層 buttons that tweak parts on the canvas without typing', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: /出題/ }))
+    await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const getCanvasParts = () =>
@@ -341,6 +359,7 @@ describe('TextDisassembleApp', () => {
     expect(canvas).toHaveAttribute('data-skip-color-phase', 'true')
 
     // Submitting a new puzzle automatically resets back to scrambled
+    await switchToHostMode(user)
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好')
     await user.click(screen.getByRole('button', { name: /出題/ }))
@@ -377,10 +396,12 @@ describe('TextDisassembleApp', () => {
         <TextDisassembleApp />
       </StrictMode>,
     )
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: /出題/ }))
+    await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const getCanvasParts = () =>
@@ -400,10 +421,12 @@ describe('TextDisassembleApp', () => {
   it('renders dedicated SVG radicals via RadicalGlyph in 單字拆解微調 panel without leaking raw PUA codepoints (蔡 & 劉)', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '蔡劉')
     await user.click(screen.getByRole('button', { name: /出題/ }))
+    await expandTweakPanel(user)
 
     // Expand 「蔡」 one level so 祭 unfolds to JI_TOP_LEFT_RADICAL + 又 + 示
     await user.click(screen.getByRole('button', { name: /再拆一層：蔡/ }))
@@ -425,10 +448,12 @@ describe('TextDisassembleApp', () => {
   it('expands only 韋 and keeps 王 intact when tweaking 瑋 in the UI', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
+    await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '瑋')
     await user.click(screen.getByRole('button', { name: /出題/ }))
+    await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const tweakPanel = screen.getByRole('region', { name: '單字拆解微調' })
@@ -451,5 +476,115 @@ describe('TextDisassembleApp', () => {
     expect(expandBtn).toBeDisabled()
     expect(within(tweakPanel).getByText('韋字頭')).toBeInTheDocument()
     expect(within(tweakPanel).getByText('韋字底')).toBeInTheDocument()
+  })
+
+  it('defaults to 單機遊玩（防劇透） mode with zero answer spoilers in the DOM while keeping solo play controls', () => {
+    const { container } = render(<TextDisassembleApp />)
+
+    const modeGroup = screen.getByRole('group', { name: '遊玩模式' })
+    const soloBtn = within(modeGroup).getByRole('button', {
+      name: /單機遊玩（防劇透）/,
+    })
+    const hostBtn = within(modeGroup).getByRole('button', {
+      name: /主持人控制台/,
+    })
+    expect(soloBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(hostBtn).toHaveAttribute('aria-pressed', 'false')
+
+    // Zero spoiler guarantee: default preset 「松江南京」 and every single answer char must be absent from DOM
+    const fullText = container.textContent ?? ''
+    expect(fullText).not.toContain('松江南京')
+    for (const ch of ['松', '江', '南', '京']) {
+      expect(fullText, `solo mode leaked answer char ${ch}`).not.toContain(ch)
+    }
+
+    // Host-only controls must not be rendered in solo mode
+    expect(
+      screen.queryByRole('region', { name: '投影與雙視窗控制' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', { name: /題目詞彙/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: '單字拆解微調' }),
+    ).not.toBeInTheDocument()
+
+    // Solo play controls remain available
+    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '難度與提示設定' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: '題庫分類' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /隨機抽題/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /下載 PNG/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /公布解答/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /重新打亂/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '組裝動畫' })).toBeInTheDocument()
+  })
+
+  it('switches to 主持人控制台 with 單字拆解微調 collapsed by default and auto-collapses when returning to 單機遊玩', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<TextDisassembleApp />)
+
+    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+
+    expect(
+      screen.getByRole('region', { name: '投影與雙視窗控制' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
+
+    // Tweak panel is collapsed by default so answer chars are still hidden until expanded
+    const expandTweakBtn = screen.getByRole('button', {
+      name: /展開拆解微調（含解答）/,
+    })
+    expect(expandTweakBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: /再拆一層：松/ }),
+    ).not.toBeInTheDocument()
+    for (const ch of ['松', '江', '南', '京']) {
+      expect(container.textContent).not.toContain(ch)
+    }
+
+    // Expand tweak panel -> reveals per-character controls
+    await user.click(expandTweakBtn)
+    const collapseTweakBtn = screen.getByRole('button', {
+      name: /收起拆解微調/,
+    })
+    expect(collapseTweakBtn).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('button', { name: /再拆一層：松/ }),
+    ).toBeInTheDocument()
+
+    // Switching back to solo hides host panel & auto-collapses tweak panel
+    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    expect(
+      screen.queryByRole('region', { name: '單字拆解微調' }),
+    ).not.toBeInTheDocument()
+    for (const ch of ['松', '江', '南', '京']) {
+      expect(container.textContent).not.toContain(ch)
+    }
+
+    // Returning to host again keeps tweak panel collapsed by default
+    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    expect(
+      screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: /再拆一層：松/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('defaults to 主持人控制台 when URL contains ?mode=host', () => {
+    window.history.replaceState({}, '', '/?mode=host')
+    render(<TextDisassembleApp />)
+
+    expect(
+      screen.getByRole('button', { name: /主持人控制台/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('region', { name: '投影與雙視窗控制' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 })
