@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { getCharColor, PAPER_THEME } from '../../platform/theme'
+import { ExportCardActions } from './components/ExportCardActions'
 import { PuzzleCanvas } from './components/PuzzleCanvas'
 import {
   createSettingsForDifficulty,
@@ -539,6 +540,14 @@ export function TextDisassembleApp({
             </div>
           </section>
         )}
+
+        <ExportCardActions
+          layout={layout}
+          difficulty={settings.difficulty}
+          colorByChar={settings.colorByChar}
+          showCharCount={settings.showCharCount}
+          charCount={activeCharCount}
+        />
       </main>
 
       <footer className="flex flex-wrap items-center justify-center gap-3">
