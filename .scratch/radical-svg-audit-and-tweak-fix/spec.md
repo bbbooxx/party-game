@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「文字解體」微調面板亂碼修正、原子部件封頂與高頻瓶頸偏旁 SVG 補完規格書
 
