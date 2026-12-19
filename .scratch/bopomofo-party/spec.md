@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「詞擅團體」注音搶答網頁遊戲 v1.0 開發規格書
 
