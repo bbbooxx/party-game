@@ -53,3 +53,39 @@ export interface PuzzlePreset {
   category: string
   parts: PartItem[]
 }
+
+export type DecomposeDepth = 'standard' | 'fine'
+
+export interface DecomposeNode {
+  id: string
+  text: string
+  expanded: boolean
+  canExpand: boolean
+  children?: DecomposeNode[]
+}
+
+export interface CharTree {
+  char: string
+  charIndex: number
+  root: DecomposeNode
+  parts: PartItem[]
+}
+
+export interface DecomposeOptions {
+  /** 'standard' expands one level; 'fine' expands recursively until atomic whitelist */
+  depth?: DecomposeDepth
+  /** Max characters accepted by decomposeWord (default 6) */
+  maxLength?: number
+  /** Predicate to guard against unsupported/missing-glyph components (injected by Ticket 03) */
+  isSupportedComponent?: (text: string) => boolean
+  /** Optional custom IDS dictionary override */
+  idsMap?: Readonly<Record<string, string>>
+  /** Optional custom atomic component whitelist override */
+  atomicWhitelist?: ReadonlySet<string>
+}
+
+export interface WordDecomposition {
+  sanitized: string
+  chars: CharTree[]
+  parts: PartItem[]
+}
