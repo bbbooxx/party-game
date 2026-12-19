@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
+import { buildProjectorUrl } from '../../platform/projectorUrl'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -89,13 +90,6 @@ function toSafeProjectorState(
     base.answerChars = record.answerChars
   }
   return base
-}
-
-function buildProjectorUrl(): string {
-  if (typeof window === 'undefined') return '?mode=projector'
-  const url = new URL(window.location.href)
-  url.searchParams.set('mode', 'projector')
-  return url.toString()
 }
 
 interface TextDisassembleAppProps {
