@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
 import { buildProjectorUrl } from '../../platform/projectorUrl'
+import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -34,27 +35,6 @@ export interface BopomofoPartyAppProps {
   channelName?: string
 }
 
-function SwitchTrack({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2F3B52] peer-focus-visible:ring-offset-1"
-      style={{
-        backgroundColor: checked ? PAPER_THEME.frameOuter : '#D8D1C2',
-        borderColor: checked
-          ? PAPER_THEME.frameOuter
-          : PAPER_THEME.frameInnerGold,
-      }}
-    >
-      <span
-        className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-          checked ? 'translate-x-4' : 'translate-x-0'
-        }`}
-      />
-    </span>
-  )
-}
-
 export function BopomofoPartyApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: BopomofoPartyAppProps) {
@@ -62,6 +42,7 @@ export function BopomofoPartyApp({
   const [allowDuplicate, setAllowDuplicate] = useState(false)
   const [includeAllZhuyin, setIncludeAllZhuyin] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
+  const [popupBlocked, setPopupBlocked] = useState(false)
   const [round, setRound] = useState<BopomofoRound>(() =>
     drawBopomofoRound({
       mode: 'pair',
@@ -161,31 +142,6 @@ export function BopomofoPartyApp({
     broadcastState(nextRound)
   }
 
-  const handleTopicSelect = (nextTopic: string) => {
-    setSelectedTopic(nextTopic)
-    if (mode !== 'topic') return
-    const nextRound: BopomofoRound =
-      nextTopic === RANDOM_TOPIC_OPTION
-        ? drawBopomofoRound({
-            mode: 'topic',
-            allowDuplicate,
-            includeAllZhuyin,
-            selectedTopic: RANDOM_TOPIC_OPTION,
-            previousRound: round,
-            keepSymbolFromPrevious: true,
-          })
-        : {
-            roundId: round.roundId + 1,
-            mode: 'topic',
-            symbols: [round.symbols[0]],
-            topic: nextTopic,
-            symbolVersions: [round.symbolVersions?.[0] ?? 1],
-            topicVersion: (round.topicVersion ?? 0) + 1,
-          }
-    setRound(nextRound)
-    broadcastState(nextRound)
-  }
-
   const handleRerollTopic = () => {
     if (mode !== 'topic') return
     const nextRound = drawBopomofoRound({
@@ -200,6 +156,25 @@ export function BopomofoPartyApp({
     broadcastState(nextRound)
   }
 
+  const handleTopicSelect = (nextTopic: string) => {
+    setSelectedTopic(nextTopic)
+    if (mode !== 'topic') return
+    if (nextTopic === RANDOM_TOPIC_OPTION) {
+      handleRerollTopic()
+      return
+    }
+    const nextRound: BopomofoRound = {
+      roundId: round.roundId + 1,
+      mode: 'topic',
+      symbols: [round.symbols[0]],
+      topic: nextTopic,
+      symbolVersions: [round.symbolVersions?.[0] ?? 1],
+      topicVersion: (round.topicVersion ?? 0) + 1,
+    }
+    setRound(nextRound)
+    broadcastState(nextRound)
+  }
+
   const handleRerollTopicSymbol = () => {
     if (round.mode !== 'topic') return
     const nextRound = rerollTopicSymbol(round, { includeAllZhuyin })
@@ -209,7 +184,17 @@ export function BopomofoPartyApp({
 
   const handleOpenProjector = () => {
     const url = buildProjectorUrl(undefined, BOPOMOFO_PARTY_GAME_ID)
-    window.open(url, 'party-game-projector', 'popup=yes,width=1280,height=720')
+    const opened = window.open(
+      url,
+      'party-game-projector',
+      'popup=yes,width=1280,height=720',
+    )
+    if (!opened) {
+      setPopupBlocked(true)
+    } else {
+      setPopupBlocked(false)
+      opened.focus?.()
+    }
   }
 
   return (
@@ -436,6 +421,16 @@ export function BopomofoPartyApp({
             <span>{isFullscreen ? '結束全螢幕' : '全螢幕'}</span>
           </button>
         </div>
+
+        {popupBlocked && (
+          <p
+            role="alert"
+            className="text-center text-xs tracking-wider"
+            style={{ color: '#C53030' }}
+          >
+            瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
+          </p>
+        )}
       </div>
     </main>
   )

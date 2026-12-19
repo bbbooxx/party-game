@@ -29,7 +29,6 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   max_value: '最大數字',
   min_value: '最小數字',
   op_count: '運算子次數',
-  second_last: '倒數第 2 張',
 }
 
 export const ALL_QUESTION_TYPES: readonly QuestionType[] = [
@@ -98,6 +97,18 @@ function canSquare(value: number): boolean {
 
 function operatorSymbolForPrompt(op: FlashMathOperator): string {
   return op === '-' ? '−' : op
+}
+
+function isInlinePowerOrRootStep(step: FlashMathStep): boolean {
+  return (step.operator === '²' || step.operator === '√') && step.operand !== null
+}
+
+function formatOperandLabel(step: FlashMathStep): string {
+  if (isInlinePowerOrRootStep(step)) {
+    const expr = step.displayText.replace(/^[+-]/, '')
+    return `${expr}(=${step.operand})`
+  }
+  return String(step.operand)
 }
 
 export function normalizeConfig(config: FlashMathConfig): FlashMathConfig {
@@ -362,57 +373,56 @@ function buildQuestion(
       }
     }
     case 'max_value': {
-      const numericOperands = steps
-        .map((s) => s.operand)
-        .filter((n): n is number => n !== null)
-      const maxVal = Math.max(...numericOperands)
+      const numericSteps = steps.filter((s) => s.operand !== null)
+      const hasInline = numericSteps.some(isInlinePowerOrRootStep)
+      const maxVal = Math.max(...numericSteps.map((s) => s.operand as number))
       return {
         type: 'max_value',
-        promptText: '剛剛出現過最大的單張數字是什麼？',
+        promptText: hasInline
+          ? '剛剛出現過最大的計算數值是什麼？'
+          : '剛剛出現過最大的單張數字是什麼？',
         answerText: String(maxVal),
-        explanation: `出現過的數字：${numericOperands.join('、')}`,
+        explanation: `出現過的數字：${numericSteps.map(formatOperandLabel).join('、')}`,
       }
     }
     case 'min_value': {
-      const numericOperands = steps
-        .map((s) => s.operand)
-        .filter((n): n is number => n !== null)
-      const minVal = Math.min(...numericOperands)
+      const numericSteps = steps.filter((s) => s.operand !== null)
+      const hasInline = numericSteps.some(isInlinePowerOrRootStep)
+      const minVal = Math.min(...numericSteps.map((s) => s.operand as number))
       return {
         type: 'min_value',
-        promptText: '剛剛出現過最小的單張數字是什麼？',
+        promptText: hasInline
+          ? '剛剛出現過最小的計算數值是什麼？'
+          : '剛剛出現過最小的單張數字是什麼？',
         answerText: String(minVal),
-        explanation: `出現過的數字：${numericOperands.join('、')}`,
+        explanation: `出現過的數字：${numericSteps.map(formatOperandLabel).join('、')}`,
       }
     }
     case 'op_count': {
-      const activeOps = Array.from(
-        new Set(
-          steps
-            .filter((s) => s.operator !== 'start')
-            .map((s) => s.operator),
-        ),
-      )
+      const activeOpSet = new Set<FlashMathOperator>()
+      for (const s of steps) {
+        if (s.operator === 'start') continue
+        activeOpSet.add(s.operator)
+        if (s.displayText.startsWith('+')) {
+          activeOpSet.add('+')
+        } else if (s.displayText.startsWith('-')) {
+          activeOpSet.add('-')
+        }
+      }
+      const activeOps = Array.from(activeOpSet)
       const targetOp =
         activeOps.length > 0
           ? activeOps[randomInt(0, activeOps.length - 1, rng)]
           : '+'
-      const count = steps.filter((s) => s.operator === targetOp).length
+      const count = steps.filter(
+        (s) => s.operator === targetOp || s.displayText.startsWith(targetOp),
+      ).length
       const displayOp = operatorSymbolForPrompt(targetOp)
       return {
         type: 'op_count',
         promptText: `剛剛總共出現幾次「${displayOp}」？`,
         answerText: `${count} 次`,
         explanation: `完整序列：${steps.map((s) => s.displayText).join(' → ')}`,
-      }
-    }
-    case 'second_last': {
-      const target = steps[steps.length - 2] ?? steps[0]
-      return {
-        type: 'second_last',
-        promptText: '倒數第 2 個出現的是什麼？',
-        answerText: target.displayText,
-        explanation: `倒數兩張為：${target.displayText} → ${steps[steps.length - 1].displayText}`,
       }
     }
   }

@@ -587,4 +587,24 @@ describe('TextDisassembleApp', () => {
       screen.getByRole('button', { name: /展開拆解微調（含解答）/ }),
     ).toHaveAttribute('aria-expanded', 'false')
   })
+
+  it('shows popup blocked alert when window.open returns null and clears it when popup opens', async () => {
+    const user = userEvent.setup()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    render(<TextDisassembleApp />)
+    await switchToHostMode(user)
+    await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
+
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。',
+    )
+
+    const mockFocus = vi.fn()
+    openSpy.mockReturnValue({ focus: mockFocus } as unknown as Window)
+    await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
+    expect(mockFocus).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

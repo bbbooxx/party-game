@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
 import { buildProjectorUrl } from '../../platform/projectorUrl'
+import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -114,27 +115,6 @@ interface TextDisassembleAppProps {
   channelName?: string
 }
 
-function SwitchTrack({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2F3B52] peer-focus-visible:ring-offset-1"
-      style={{
-        backgroundColor: checked ? PAPER_THEME.frameOuter : '#D8D1C2',
-        borderColor: checked
-          ? PAPER_THEME.frameOuter
-          : PAPER_THEME.frameInnerGold,
-      }}
-    >
-      <span
-        className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-          checked ? 'translate-x-4' : 'translate-x-0'
-        }`}
-      />
-    </span>
-  )
-}
-
 const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ['easy', 'normal', 'hard']
 
 function buildInitialTrees(
@@ -195,6 +175,7 @@ export function TextDisassembleApp({
     'standby',
   )
   const [isDraftSynced, setIsDraftSynced] = useState(false)
+  const [popupBlocked, setPopupBlocked] = useState(false)
 
   const syncChannelRef = useRef<SyncChannel<TextDisassembleProjectorState> | null>(
     null,
@@ -270,11 +251,17 @@ export function TextDisassembleApp({
 
   const handleOpenProjector = useCallback(() => {
     if (typeof window === 'undefined') return
-    window.open(
+    const opened = window.open(
       buildProjectorUrl(),
       'party-game-projector',
       'popup=yes,width=1280,height=720',
     )
+    if (!opened) {
+      setPopupBlocked(true)
+    } else {
+      setPopupBlocked(false)
+      opened.focus?.()
+    }
   }, [])
 
   const handlePushToProjector = useCallback(() => {
@@ -684,6 +671,16 @@ export function TextDisassembleApp({
                 回到待機
               </button>
             </div>
+
+            {popupBlocked && (
+              <p
+                role="alert"
+                className="text-center text-xs tracking-wider"
+                style={{ color: '#C53030' }}
+              >
+                瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
+              </p>
+            )}
           </section>
         )}
 
