@@ -7,6 +7,25 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const ROOT_DIR = path.resolve(__dirname, '..')
+const IANSUI_CSS_PATH = path.join(
+  ROOT_DIR,
+  'node_modules/@fontsource/iansui/index.css',
+)
+
+// Han & radical Unicode blocks only — mirrors scripts/generate-iansui-ranges.mjs
+// and explicitly excludes CJK Symbols & Punctuation (U+3000..U+303F).
+const ALLOWED_HAN_BLOCKS = [
+  [0x2e80, 0x2eff], // CJK Radicals Supplement
+  [0x2f00, 0x2fd5], // Kangxi Radicals
+  [0x3400, 0x4dbf], // CJK Unified Ideographs Extension A
+  [0x4e00, 0x9fff], // CJK Unified Ideographs (BMP)
+  [0xf900, 0xfaff], // CJK Compatibility Ideographs
+  [0x20000, 0x2ffff], // CJK Unified Ideographs Extensions B..G
+]
 
 const IDC_SET = new Set([
   '\u2FF0', // ⿰
@@ -23,37 +42,42 @@ const IDC_SET = new Set([
   '\u2FFB', // ⿻
 ])
 
-// Extra Taiwan everyday / place-name / food / name characters outside Big5 Level-1
-const EXTRA_TW_CHARS = Array.from(
-  '蚵滷粿菸裡裏麵鹽峯邨喆萱翊睿涵宸宥晞晏甯彤晞樺婕昕妤歆琁瑄珺瑍紘琠' +
-    '糰麩餛飩餃燉焗烤煲燻滷燴涮涮鍋剉冰芋圓仙草豆花珍奶蚵仔麵線臭豆腐' +
-    '滷肉飯牛肉麵小籠包鹹酥雞雞排胡椒餅蔥油餅潤餅肉圓碗粿米糕刈包' +
-    '龜山島蘭嶼綠島澎湖金門馬祖墾丁阿里山日月潭太魯閣九份淡水北投' +
-    '艋舺大稻埕迪化街西門町信義區內湖區南港區士林區板橋區三重區',
-)
+/**
+ * Parses @fontsource/iansui/index.css unicode-range declarations and collects
+ * every Han / radical character actually covered by the bundled Iansui font.
+ */
+function collectIansuiHanChars(cssPath = IANSUI_CSS_PATH) {
+  if (!fs.existsSync(cssPath)) {
+    throw new Error(`Iansui CSS not found at ${cssPath}. Run npm install first.`)
+  }
+  const css = fs.readFileSync(cssPath, 'utf8')
+  const chars = new Set()
 
-function collectBig5CommonChars() {
-  const decoder = new TextDecoder('big5', { fatal: true })
-  const chars = new Set(EXTRA_TW_CHARS)
-  // Big5 Level-1 common characters: 0xA440..0xC67E (5,401 chars)
-  for (let hi = 0xa4; hi <= 0xc6; hi++) {
-    for (const [loStart, loEnd] of [
-      [0x40, 0x7e],
-      [0xa1, 0xfe],
-    ]) {
-      for (let lo = loStart; lo <= loEnd; lo++) {
-        if (hi === 0xc6 && lo > 0x7e) continue
-        try {
-          const ch = decoder.decode(new Uint8Array([hi, lo]))
-          if (/^[\u4e00-\u9fff]$/.test(ch)) {
-            chars.add(ch)
-          }
-        } catch {
-          // ignore unmapped code points
+  for (const match of css.matchAll(/unicode-range:\s*([^;]+);/g)) {
+    for (const token of match[1].split(',')) {
+      const cleaned = token.trim().replace(/^U\+/i, '')
+      if (!cleaned) continue
+      let start
+      let end
+      if (cleaned.includes('-')) {
+        const [startHex, endHex] = cleaned.split('-')
+        start = parseInt(startHex, 16)
+        end = parseInt(endHex, 16)
+      } else {
+        start = parseInt(cleaned, 16)
+        end = start
+      }
+
+      for (const [blockStart, blockEnd] of ALLOWED_HAN_BLOCKS) {
+        const cs = Math.max(start, blockStart)
+        const ce = Math.min(end, blockEnd)
+        for (let cp = cs; cp <= ce; cp++) {
+          chars.add(String.fromCodePoint(cp))
         }
       }
     }
   }
+
   return chars
 }
 
@@ -116,7 +140,8 @@ function main() {
     }
   }
 
-  const seeds = collectBig5CommonChars()
+  const seeds = collectIansuiHanChars()
+  console.log(`Loaded ${seeds.size} Iansui Han seed characters from ${IANSUI_CSS_PATH}`)
   const result = {}
   const queue = [...seeds]
   const visited = new Set()
