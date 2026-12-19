@@ -833,10 +833,16 @@ export function EnglishScrambleApp({
 
           {/* 2 hint switches using shared SwitchTrack + animation switch (word lengths always shown) */}
           <div
-            className="grid grid-cols-1 gap-2 border-t pt-2.5 sm:grid-cols-3"
+            className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-3"
             style={{ borderColor: PAPER_THEME.frameInnerGold }}
           >
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs tracking-wider">
+            <label
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
               <span>提示首字母</span>
               <input
                 type="checkbox"
@@ -847,7 +853,13 @@ export function EnglishScrambleApp({
               <SwitchTrack checked={showFirstLetter} />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs tracking-wider">
+            <label
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
               <span>顯示中文提示</span>
               <input
                 type="checkbox"
@@ -858,7 +870,13 @@ export function EnglishScrambleApp({
               <SwitchTrack checked={showHintText} />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs tracking-wider">
+            <label
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
               <span>揭曉歸位動畫</span>
               <input
                 type="checkbox"
