@@ -47,7 +47,7 @@ export function BopomofoStage({
 
           {round.mode === 'topic' && round.topic && (
             <motion.div
-              key={`topic-${round.roundId}-${round.topic}`}
+              key={`topic-${round.topicVersion ?? 1}-${round.topic}`}
               initial={{ opacity: 0, y: -10, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
@@ -74,9 +74,11 @@ export function BopomofoStage({
               isPair ? 'gap-5 sm:gap-10' : 'gap-0'
             }`}
           >
-            {round.symbols.map((symbol, index) => (
+            {round.symbols.map((symbol, index) => {
+              const slotVersion = round.symbolVersions?.[index] ?? round.roundId
+              return (
               <motion.div
-                key={`slot-${index}-${round.roundId}-${symbol}`}
+                key={`slot-${index}-v${slotVersion}`}
                 initial={{ opacity: 0, rotateY: -65, scale: 0.88 }}
                 animate={{ opacity: 1, rotateY: 0, scale: 1 }}
                 transition={{
@@ -111,7 +113,8 @@ export function BopomofoStage({
                   {symbol}
                 </span>
               </motion.div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </div>

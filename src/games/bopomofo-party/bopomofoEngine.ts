@@ -83,6 +83,11 @@ export interface RerollPairSlotOptions {
   random?: () => number
 }
 
+export interface RerollTopicSymbolOptions {
+  includeAllZhuyin: boolean
+  random?: () => number
+}
+
 function getPool(includeAllZhuyin: boolean): readonly string[] {
   return includeAllZhuyin ? ALL_BOPOMOFO_POOL : INITIAL_BOPOMOFO_POOL
 }
@@ -138,6 +143,8 @@ export function drawBopomofoRound(
         mode: 'topic',
         symbols: [previousRound.symbols[0]],
         topic,
+        symbolVersions: [previousRound.symbolVersions?.[0] ?? 1],
+        topicVersion: (previousRound.topicVersion ?? 0) + 1,
       }
     }
 
@@ -156,6 +163,8 @@ export function drawBopomofoRound(
       mode: 'topic',
       symbols: [symbol],
       topic,
+      symbolVersions: [(previousRound?.symbolVersions?.[0] ?? 0) + 1],
+      topicVersion: (previousRound?.topicVersion ?? 0) + 1,
     }
   }
 
@@ -175,10 +184,35 @@ export function drawBopomofoRound(
     }
   }
 
+  const prevLeftVer = previousRound?.symbolVersions?.[0] ?? 0
+  const prevRightVer = previousRound?.symbolVersions?.[1] ?? 0
+
   return {
     roundId,
     mode: 'pair',
     symbols: [first, second],
+    symbolVersions: [prevLeftVer + 1, prevRightVer + 1],
+  }
+}
+
+export function rerollTopicSymbol(
+  round: BopomofoRound,
+  options: RerollTopicSymbolOptions,
+): BopomofoRound {
+  const { includeAllZhuyin, random = Math.random } = options
+  const pool = getPool(includeAllZhuyin)
+  const prevSymbol = round.symbols[0]
+  const candidates =
+    prevSymbol && pool.length > 1 ? pool.filter((s) => s !== prevSymbol) : pool
+  const nextSymbol = pickFrom(candidates, random)
+
+  return {
+    roundId: round.roundId + 1,
+    mode: 'topic',
+    symbols: [nextSymbol],
+    topic: round.topic,
+    symbolVersions: [(round.symbolVersions?.[0] ?? 0) + 1],
+    topicVersion: round.topicVersion ?? 1,
   }
 }
 
@@ -209,10 +243,17 @@ export function rerollPairSlot(
   const nextSymbol = pickFrom(effectivePool, random)
   const nextSymbols: [string, string] =
     slotIndex === 0 ? [nextSymbol, otherSymbol] : [otherSymbol, nextSymbol]
+  const prevLeftVer = round.symbolVersions?.[0] ?? 1
+  const prevRightVer = round.symbolVersions?.[1] ?? 1
+  const nextVersions: [number, number] =
+    slotIndex === 0
+      ? [prevLeftVer + 1, prevRightVer]
+      : [prevLeftVer, prevRightVer + 1]
 
   return {
     roundId: round.roundId + 1,
     mode: 'pair',
     symbols: nextSymbols,
+    symbolVersions: nextVersions,
   }
 }

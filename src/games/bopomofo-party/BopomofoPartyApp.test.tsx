@@ -126,9 +126,19 @@ describe('BopomofoPartyApp', () => {
     expect(within(stage).getByTestId('bopomofo-topic').textContent).not.toBe(
       topicBefore,
     )
+
+    // Click 換注音 -> topic stays the same, symbol changes
+    const topicBeforeSymbolReroll =
+      within(stage).getByTestId('bopomofo-topic').textContent
+    const symbolBeforeReroll = getDisplayedSymbols()[0]
+    await user.click(screen.getByRole('button', { name: /換注音/ }))
+    expect(within(stage).getByTestId('bopomofo-topic').textContent).toBe(
+      topicBeforeSymbolReroll,
+    )
+    expect(getDisplayedSymbols()[0]).not.toBe(symbolBeforeReroll)
   })
 
-  it('opens projector window with game=bopomofo-party and mode=projector', async () => {
+  it('opens projector window as a popup matching TextDisassembleApp (no noopener)', async () => {
     const user = userEvent.setup()
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
 
@@ -136,8 +146,11 @@ describe('BopomofoPartyApp', () => {
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
 
     expect(openSpy).toHaveBeenCalledTimes(1)
-    const openedUrl = String(openSpy.mock.calls[0][0])
-    expect(openedUrl).toContain('game=bopomofo-party')
-    expect(openedUrl).toContain('mode=projector')
+    const [openedUrl, windowName, features] = openSpy.mock.calls[0]
+    expect(String(openedUrl)).toContain('game=bopomofo-party')
+    expect(String(openedUrl)).toContain('mode=projector')
+    expect(windowName).toBe('party-game-projector')
+    expect(String(features)).toContain('popup=yes')
+    expect(String(features)).not.toContain('noopener')
   })
 })

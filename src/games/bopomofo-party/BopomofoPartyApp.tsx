@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   Dices,
   ExternalLink,
   Maximize2,
@@ -20,6 +21,7 @@ import {
   drawBopomofoRound,
   RANDOM_TOPIC_OPTION,
   rerollPairSlot,
+  rerollTopicSymbol,
 } from './bopomofoEngine'
 import { BopomofoStage } from './components/BopomofoStage'
 import type {
@@ -177,6 +179,8 @@ export function BopomofoPartyApp({
             mode: 'topic',
             symbols: [round.symbols[0]],
             topic: nextTopic,
+            symbolVersions: [round.symbolVersions?.[0] ?? 1],
+            topicVersion: (round.topicVersion ?? 0) + 1,
           }
     setRound(nextRound)
     broadcastState(nextRound)
@@ -196,9 +200,16 @@ export function BopomofoPartyApp({
     broadcastState(nextRound)
   }
 
+  const handleRerollTopicSymbol = () => {
+    if (round.mode !== 'topic') return
+    const nextRound = rerollTopicSymbol(round, { includeAllZhuyin })
+    setRound(nextRound)
+    broadcastState(nextRound)
+  }
+
   const handleOpenProjector = () => {
     const url = buildProjectorUrl(undefined, BOPOMOFO_PARTY_GAME_ID)
-    window.open(url, 'party-game-projector', 'noopener,noreferrer')
+    window.open(url, 'party-game-projector', 'popup=yes,width=1280,height=720')
   }
 
   return (
@@ -303,17 +314,13 @@ export function BopomofoPartyApp({
             </>
           ) : (
             <>
-              <label className="inline-flex items-center gap-2">
-                <span
-                  className="sr-only"
-                >
-                  主題選擇
-                </span>
+              <label className="relative inline-flex items-center">
+                <span className="sr-only">主題選擇</span>
                 <select
                   aria-label="主題選擇"
                   value={selectedTopic}
                   onChange={(e) => handleTopicSelect(e.target.value)}
-                  className="cursor-pointer rounded-xl border px-3 py-2.5 text-sm tracking-wider shadow-sm"
+                  className="cursor-pointer appearance-none rounded-xl border py-2.5 pr-9 pl-4 text-sm tracking-wider shadow-sm transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#2F3B52] focus-visible:ring-offset-1 focus-visible:outline-none"
                   style={{
                     backgroundColor: PAPER_THEME.canvasBackground,
                     borderColor: PAPER_THEME.frameInnerGold,
@@ -329,6 +336,11 @@ export function BopomofoPartyApp({
                     </option>
                   ))}
                 </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 h-4 w-4 opacity-70"
+                  aria-hidden="true"
+                  style={{ color: PAPER_THEME.inkDefault }}
+                />
               </label>
               <button
                 type="button"
@@ -342,6 +354,19 @@ export function BopomofoPartyApp({
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>換主題</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRerollTopicSymbol}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                <span>換注音</span>
               </button>
             </>
           )}

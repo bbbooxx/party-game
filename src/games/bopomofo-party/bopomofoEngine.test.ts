@@ -6,6 +6,7 @@ import {
   INITIAL_BOPOMOFO_POOL,
   RANDOM_TOPIC_OPTION,
   rerollPairSlot,
+  rerollTopicSymbol,
 } from './bopomofoEngine'
 
 describe('bopomofoEngine', () => {
@@ -178,6 +179,8 @@ describe('bopomofoEngine', () => {
       mode: 'topic' as const,
       symbols: ['ㄇ'] as [string],
       topic: '生活用品',
+      symbolVersions: [1] as [number],
+      topicVersion: 1,
     }
     const next = drawBopomofoRound({
       mode: 'topic',
@@ -190,5 +193,48 @@ describe('bopomofoEngine', () => {
     expect(next.roundId).toBe(3)
     expect(next.symbols).toEqual(['ㄇ'])
     expect(next.topic).not.toBe('生活用品')
+    expect(next.symbolVersions).toEqual([1])
+    expect(next.topicVersion).toBe(2)
+  })
+
+  it('rerolls only the symbol in topic mode while preserving topic and topicVersion', () => {
+    const initial = {
+      roundId: 4,
+      mode: 'topic' as const,
+      symbols: ['ㄅ'] as [string],
+      topic: '動物',
+      symbolVersions: [2] as [number],
+      topicVersion: 3,
+    }
+    const next = rerollTopicSymbol(initial, {
+      includeAllZhuyin: false,
+      random: () => 0,
+    })
+    expect(next.roundId).toBe(5)
+    expect(next.mode).toBe('topic')
+    expect(next.topic).toBe('動物')
+    expect(next.symbols[0]).not.toBe('ㄅ')
+    expect(next.topicVersion).toBe(3)
+    expect(next.symbolVersions).toEqual([3])
+  })
+
+  it('increments only the rerolled slot version in pair mode', () => {
+    const initial = {
+      roundId: 1,
+      mode: 'pair' as const,
+      symbols: ['ㄅ', 'ㄆ'] as [string, string],
+      symbolVersions: [1, 1] as [number, number],
+    }
+    const leftReroll = rerollPairSlot(initial, 0, {
+      allowDuplicate: false,
+      includeAllZhuyin: false,
+    })
+    expect(leftReroll.symbolVersions).toEqual([2, 1])
+
+    const rightReroll = rerollPairSlot(leftReroll, 1, {
+      allowDuplicate: false,
+      includeAllZhuyin: false,
+    })
+    expect(rightReroll.symbolVersions).toEqual([2, 2])
   })
 })
