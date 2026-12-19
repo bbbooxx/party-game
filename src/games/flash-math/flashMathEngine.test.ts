@@ -238,7 +238,6 @@ describe('flashMathEngine', () => {
       'max_value',
       'min_value',
       'op_count',
-      'second_last',
     ]
 
     for (const type of types) {
@@ -265,9 +264,6 @@ describe('flashMathEngine', () => {
         if (type === 'sum') {
           expect(round.question.promptText).toBe('= ?')
           expect(round.question.answerText).toBe(String(round.finalResult))
-        } else if (type === 'second_last') {
-          const secondLast = round.steps[round.steps.length - 2]
-          expect(round.question.answerText).toBe(secondLast.displayText)
         } else if (type === 'nth_step') {
           const forwardMatch = round.question.promptText.match(/^第 (\d+) 個出現的是什麼？$/)
           const reverseMatch = round.question.promptText.match(/^倒數第 (\d+) 個出現的是什麼？$/)
@@ -301,12 +297,133 @@ describe('flashMathEngine', () => {
           expect(opMatch).not.toBeNull()
           const symbol = opMatch![1] === '−' ? '-' : opMatch![1]
           const expectedCount = round.steps.filter(
-            (s) => s.operator === symbol,
+            (s) => s.operator === symbol || s.displayText.startsWith(symbol),
           ).length
           expect(round.question.answerText).toBe(`${expectedCount} 次`)
         }
       }
     }
+  })
+
+  it('counts inline +/- signs from square and sqrt steps in op_count questions', () => {
+    const rng = createSeededRng(202604)
+    let sawInlinePlusCounted = false
+    let sawInlineMinusCounted = false
+
+    for (let i = 0; i < 400; i++) {
+      const round = generateFlashMathRound(
+        {
+          ...DEFAULT_FLASH_MATH_CONFIG,
+          stepCount: 8,
+          numberRange: '1-20',
+          allowNegative: true,
+          allowSquare: true,
+          allowSqrt: true,
+          questionMode: 'manual',
+          manualQuestionType: 'op_count',
+        },
+        rng,
+      )
+      const opMatch = round.question.promptText.match(/「([+−×÷²√-])」/)
+      expect(opMatch).not.toBeNull()
+      const symbol = opMatch![1] === '−' ? '-' : opMatch![1]
+
+      const expectedCount = round.steps.filter(
+        (s) => s.operator === symbol || s.displayText.startsWith(symbol),
+      ).length
+      expect(round.question.answerText).toBe(`${expectedCount} 次`)
+
+      if (
+        symbol === '+' &&
+        round.steps.some(
+          (s) =>
+            (s.operator === '²' || s.operator === '√') &&
+            s.displayText.startsWith('+'),
+        )
+      ) {
+        sawInlinePlusCounted = true
+      }
+      if (
+        symbol === '-' &&
+        round.steps.some(
+          (s) =>
+            (s.operator === '²' || s.operator === '√') &&
+            s.displayText.startsWith('-'),
+        )
+      ) {
+        sawInlineMinusCounted = true
+      }
+    }
+
+    expect(sawInlinePlusCounted).toBe(true)
+    expect(sawInlineMinusCounted).toBe(true)
+  })
+
+  it('annotates inline square/sqrt sources in max_value and min_value explanations', () => {
+    const rng = createSeededRng(202605)
+    let sawInlineSquareExplanation = false
+    let sawInlineSqrtExplanation = false
+    let sawPlainPrompt = false
+
+    for (const type of ['max_value', 'min_value'] as const) {
+      for (let i = 0; i < 80; i++) {
+        const round = generateFlashMathRound(
+          {
+            ...DEFAULT_FLASH_MATH_CONFIG,
+            stepCount: 6,
+            numberRange: '1-20',
+            allowNegative: true,
+            allowSquare: true,
+            allowSqrt: true,
+            questionMode: 'manual',
+            manualQuestionType: type,
+          },
+          rng,
+        )
+        const inlineSquareSteps = round.steps.filter(
+          (s) => s.operator === '²' && s.operand !== null,
+        )
+        const inlineSqrtSteps = round.steps.filter(
+          (s) => s.operator === '√' && s.operand !== null,
+        )
+        const hasInline =
+          inlineSquareSteps.length > 0 || inlineSqrtSteps.length > 0
+
+        if (hasInline) {
+          expect(round.question.promptText).toBe(
+            type === 'max_value'
+              ? '剛剛出現過最大的計算數值是什麼？'
+              : '剛剛出現過最小的計算數值是什麼？',
+          )
+        } else {
+          sawPlainPrompt = true
+          expect(round.question.promptText).toBe(
+            type === 'max_value'
+              ? '剛剛出現過最大的單張數字是什麼？'
+              : '剛剛出現過最小的單張數字是什麼？',
+          )
+        }
+
+        for (const s of inlineSquareSteps) {
+          const base = s.displayText.replace(/^[+-]/, '')
+          expect(round.question.explanation).toContain(
+            `${base}(=${s.operand})`,
+          )
+          sawInlineSquareExplanation = true
+        }
+        for (const s of inlineSqrtSteps) {
+          const rootExpr = s.displayText.replace(/^[+-]/, '')
+          expect(round.question.explanation).toContain(
+            `${rootExpr}(=${s.operand})`,
+          )
+          sawInlineSqrtExplanation = true
+        }
+      }
+    }
+
+    expect(sawInlineSquareExplanation).toBe(true)
+    expect(sawInlineSqrtExplanation).toBe(true)
+    expect(sawPlainPrompt).toBe(true)
   })
 
   it('produces varied question types in random mode', () => {

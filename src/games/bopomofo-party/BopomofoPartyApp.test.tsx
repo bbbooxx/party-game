@@ -152,5 +152,14 @@ describe('BopomofoPartyApp', () => {
     expect(windowName).toBe('party-game-projector')
     expect(String(features)).toContain('popup=yes')
     expect(String(features)).not.toContain('noopener')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。',
+    )
+
+    const mockFocus = vi.fn()
+    openSpy.mockReturnValue({ focus: mockFocus } as unknown as Window)
+    await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
+    expect(mockFocus).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

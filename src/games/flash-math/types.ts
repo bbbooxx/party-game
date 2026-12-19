@@ -10,7 +10,6 @@ export type QuestionType =
   | 'max_value'
   | 'min_value'
   | 'op_count'
-  | 'second_last'
 
 export type FlashMathStagePhase =
   | 'standby'
