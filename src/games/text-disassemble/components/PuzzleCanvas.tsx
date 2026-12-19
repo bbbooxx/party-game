@@ -14,6 +14,7 @@ export interface PuzzleCanvasProps {
   phase?: PuzzlePhase
   revealRunId?: number
   skipColorPhase?: boolean
+  frameClassName?: string
 }
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -100,6 +101,7 @@ export function PuzzleCanvas({
   phase = 'scrambled',
   revealRunId = 0,
   skipColorPhase = false,
+  frameClassName = 'max-w-[min(86vw,560px)]',
 }: PuzzleCanvasProps) {
   const { items, canvasSize } = layout
   const canvasRef = useRef<HTMLDivElement | null>(null)
@@ -148,7 +150,7 @@ export function PuzzleCanvas({
 
   return (
     <div
-      className="w-full max-w-[min(86vw,560px)] aspect-square rounded-2xl p-2.5 shadow-lg"
+      className={`w-full ${frameClassName} aspect-square rounded-2xl p-2.5 shadow-lg`}
       style={{
         backgroundColor: PAPER_THEME.frameOuter,
       }}

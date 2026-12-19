@@ -1,6 +1,11 @@
 import {
   Dices,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
   Minus,
+  Monitor,
+  MonitorOff,
   Plus,
   RotateCcw,
   Send,
@@ -8,8 +13,15 @@ import {
   Sparkles,
   Undo2,
 } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
+import {
+  createSyncChannel,
+  DEFAULT_SYNC_CHANNEL_NAME,
+  type SyncChannel,
+} from '../../platform/syncChannel'
 import { getCharColor, PAPER_THEME } from '../../platform/theme'
+import { useFullscreen } from '../../platform/useFullscreen'
 import { ExportCardActions } from './components/ExportCardActions'
 import { PuzzleCanvas } from './components/PuzzleCanvas'
 import {
@@ -40,11 +52,56 @@ import type {
   PartItem,
   PuzzlePhase,
   PuzzlePreset,
+  TextDisassembleProjectorState,
 } from './types'
+
+type ProjectedRecord =
+  | { mode: 'standby' }
+  | {
+      mode: 'playing'
+      answerChars: string[]
+      layout: LayoutResult
+      colorByChar: boolean
+      showCharCount: boolean
+      charCount: number
+      phase: PuzzlePhase
+      revealRunId: number
+      skipColorPhase: boolean
+    }
+
+function toSafeProjectorState(
+  record: ProjectedRecord,
+): TextDisassembleProjectorState {
+  if (record.mode === 'standby') {
+    return { mode: 'standby' }
+  }
+  const base: TextDisassembleProjectorState = {
+    mode: 'playing',
+    layout: record.layout,
+    colorByChar: record.colorByChar,
+    showCharCount: record.showCharCount,
+    charCount: record.charCount,
+    phase: record.phase,
+    revealRunId: record.revealRunId,
+    skipColorPhase: record.skipColorPhase,
+  }
+  if (record.phase === 'revealed') {
+    base.answerChars = record.answerChars
+  }
+  return base
+}
+
+function buildProjectorUrl(): string {
+  if (typeof window === 'undefined') return '?mode=projector'
+  const url = new URL(window.location.href)
+  url.searchParams.set('mode', 'projector')
+  return url.toString()
+}
 
 interface TextDisassembleAppProps {
   initialPreset?: PuzzlePreset
   colorByChar?: boolean
+  channelName?: string
 }
 
 const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ['easy', 'normal', 'hard']
@@ -70,6 +127,7 @@ function getPartsFromTrees(
 export function TextDisassembleApp({
   initialPreset = DEFAULT_PRESET,
   colorByChar,
+  channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: TextDisassembleAppProps) {
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
@@ -93,6 +151,67 @@ export function TextDisassembleApp({
   const [phase, setPhase] = useState<PuzzlePhase>('scrambled')
   const [revealRunId, setRevealRunId] = useState(0)
   const [skipColorPhase, setSkipColorPhase] = useState(false)
+  const [projectedMode, setProjectedMode] = useState<'standby' | 'playing'>(
+    'standby',
+  )
+  const [isDraftSynced, setIsDraftSynced] = useState(false)
+
+  const syncChannelRef = useRef<SyncChannel<TextDisassembleProjectorState> | null>(
+    null,
+  )
+  const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
+  const isDraftSyncedRef = useRef(false)
+  const { isFullscreen, toggleFullscreen } = useFullscreen(true)
+
+  useEffect(() => {
+    const channel = createSyncChannel<TextDisassembleProjectorState>(channelName)
+    syncChannelRef.current = channel
+
+    const unsubscribe = channel.subscribe((message) => {
+      if (
+        message.type === 'PROJECTOR_READY' &&
+        message.gameId === TEXT_DISASSEMBLE_GAME_ID
+      ) {
+        channel.postMessage({
+          type: 'SYNC_STATE',
+          gameId: TEXT_DISASSEMBLE_GAME_ID,
+          state: toSafeProjectorState(projectedRef.current),
+        })
+      }
+    })
+
+    return () => {
+      unsubscribe()
+      channel.close()
+      if (syncChannelRef.current === channel) {
+        syncChannelRef.current = null
+      }
+    }
+  }, [channelName])
+
+  const broadcastProjected = useCallback((next: ProjectedRecord) => {
+    projectedRef.current = next
+    setProjectedMode(next.mode)
+    const channel = syncChannelRef.current
+    if (!channel) return
+    if (next.mode === 'standby') {
+      channel.postMessage({
+        type: 'SET_STANDBY',
+        gameId: TEXT_DISASSEMBLE_GAME_ID,
+      })
+    } else {
+      channel.postMessage({
+        type: 'SYNC_STATE',
+        gameId: TEXT_DISASSEMBLE_GAME_ID,
+        state: toSafeProjectorState(next),
+      })
+    }
+  }, [])
+
+  const markDraftUnsynced = useCallback(() => {
+    isDraftSyncedRef.current = false
+    setIsDraftSynced(false)
+  }, [])
 
   const activeParts = getPartsFromTrees(charTrees, initialPreset.parts)
   const answerChars = Array.from(activeWord)
@@ -102,28 +221,108 @@ export function TextDisassembleApp({
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
 
+  const handleOpenProjector = useCallback(() => {
+    if (typeof window === 'undefined') return
+    window.open(
+      buildProjectorUrl(),
+      'party-game-projector',
+      'popup=yes,width=1280,height=720',
+    )
+  }, [])
+
+  const handlePushToProjector = useCallback(() => {
+    const next: ProjectedRecord = {
+      mode: 'playing',
+      answerChars: Array.from(activeWord),
+      layout,
+      colorByChar: settings.colorByChar,
+      showCharCount: settings.showCharCount,
+      charCount: activeCharCount,
+      phase,
+      revealRunId,
+      skipColorPhase,
+    }
+    isDraftSyncedRef.current = true
+    setIsDraftSynced(true)
+    broadcastProjected(next)
+  }, [
+    activeCharCount,
+    activeWord,
+    broadcastProjected,
+    layout,
+    phase,
+    revealRunId,
+    settings.colorByChar,
+    settings.showCharCount,
+    skipColorPhase,
+  ])
+
+  const handleSetStandby = useCallback(() => {
+    isDraftSyncedRef.current = false
+    setIsDraftSynced(false)
+    broadcastProjected({ mode: 'standby' })
+  }, [broadcastProjected])
+
   const handleReveal = useCallback(() => {
     setSkipColorPhase(settings.colorByChar)
     setPhase('revealed')
     setRevealRunId((id) => id + 1)
-  }, [settings.colorByChar])
+
+    const current = projectedRef.current
+    if (current.mode === 'playing') {
+      broadcastProjected({
+        ...current,
+        phase: 'revealed',
+        revealRunId: current.revealRunId + 1,
+        skipColorPhase: current.colorByChar,
+      })
+    }
+  }, [broadcastProjected, settings.colorByChar])
 
   const handleReplayReveal = useCallback(() => {
     setSkipColorPhase(settings.colorByChar)
     setPhase('revealed')
     setRevealRunId((id) => id + 1)
-  }, [settings.colorByChar])
+
+    const current = projectedRef.current
+    if (current.mode === 'playing') {
+      broadcastProjected({
+        ...current,
+        phase: 'revealed',
+        revealRunId: current.revealRunId + 1,
+        skipColorPhase: current.colorByChar,
+      })
+    }
+  }, [broadcastProjected, settings.colorByChar])
 
   const handleRestoreScrambled = useCallback(() => {
     setPhase('scrambled')
-  }, [])
+
+    const current = projectedRef.current
+    if (current.mode === 'playing') {
+      broadcastProjected({
+        ...current,
+        phase: 'scrambled',
+      })
+    }
+  }, [broadcastProjected])
 
   const handleReshuffle = useCallback(() => {
+    const nextLayout = layoutParts(activeParts, {
+      enableTransform: settings.enableTransform,
+    })
     setPhase('scrambled')
-    setLayout(
-      layoutParts(activeParts, { enableTransform: settings.enableTransform }),
-    )
-  }, [activeParts, settings.enableTransform])
+    setLayout(nextLayout)
+
+    const current = projectedRef.current
+    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+      broadcastProjected({
+        ...current,
+        layout: nextLayout,
+        phase: 'scrambled',
+      })
+    }
+  }, [activeParts, broadcastProjected, settings.enableTransform])
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -132,6 +331,7 @@ export function TextDisassembleApp({
         depth: settings.fineDecompose ? 'fine' : 'standard',
       })
       if (result.parts.length === 0) return
+      markDraftUnsynced()
       setPhase('scrambled')
       setActiveWord(result.sanitized)
       setActivePresetId(null)
@@ -142,12 +342,18 @@ export function TextDisassembleApp({
         }),
       )
     },
-    [rawInput, settings.enableTransform, settings.fineDecompose],
+    [
+      markDraftUnsynced,
+      rawInput,
+      settings.enableTransform,
+      settings.fineDecompose,
+    ],
   )
 
   const handleSelectDifficulty = useCallback(
     (level: DifficultyLevel) => {
       const nextSettings = createSettingsForDifficulty(level)
+      markDraftUnsynced()
       setSettings(nextSettings)
       setPhase('scrambled')
 
@@ -163,47 +369,62 @@ export function TextDisassembleApp({
         }),
       )
     },
-    [activeWord, initialPreset.parts],
+    [activeWord, initialPreset.parts, markDraftUnsynced],
   )
 
   const handleToggleSetting = useCallback(
     (
       key: 'colorByChar' | 'showCharCount' | 'fineDecompose' | 'enableTransform',
     ) => {
-      setSettings((prev) => {
-        const nextValue = !prev[key]
-        const nextSettings: GameSettings = { ...prev, [key]: nextValue }
+      const nextValue = !settings[key]
+      const nextSettings: GameSettings = { ...settings, [key]: nextValue }
+      setSettings(nextSettings)
 
-        if (key === 'fineDecompose') {
-          setPhase('scrambled')
-          const result = decomposeWord(activeWord, {
-            depth: nextValue ? 'fine' : 'standard',
+      if (key === 'fineDecompose') {
+        markDraftUnsynced()
+        setPhase('scrambled')
+        const result = decomposeWord(activeWord, {
+          depth: nextValue ? 'fine' : 'standard',
+        })
+        const nextTrees = result.chars
+        const nextParts = getPartsFromTrees(nextTrees, initialPreset.parts)
+        setCharTrees(nextTrees)
+        setLayout(
+          layoutParts(nextParts, {
+            enableTransform: nextSettings.enableTransform,
+          }),
+        )
+      } else if (key === 'enableTransform') {
+        markDraftUnsynced()
+        setPhase('scrambled')
+        setLayout(
+          layoutParts(activeParts, {
+            enableTransform: nextValue,
+          }),
+        )
+      } else if (key === 'colorByChar' || key === 'showCharCount') {
+        const current = projectedRef.current
+        if (current.mode === 'playing') {
+          broadcastProjected({
+            ...current,
+            [key]: nextValue,
           })
-          const nextTrees = result.chars
-          const nextParts = getPartsFromTrees(nextTrees, initialPreset.parts)
-          setCharTrees(nextTrees)
-          setLayout(
-            layoutParts(nextParts, {
-              enableTransform: nextSettings.enableTransform,
-            }),
-          )
-        } else if (key === 'enableTransform') {
-          setPhase('scrambled')
-          setLayout(
-            layoutParts(activeParts, {
-              enableTransform: nextValue,
-            }),
-          )
         }
-
-        return nextSettings
-      })
+      }
     },
-    [activeParts, activeWord, initialPreset.parts],
+    [
+      activeParts,
+      activeWord,
+      broadcastProjected,
+      initialPreset.parts,
+      markDraftUnsynced,
+      settings,
+    ],
   )
 
   const handleTweakChar = useCallback(
     (charIndex: number, action: 'expand' | 'collapse') => {
+      markDraftUnsynced()
       setPhase('scrambled')
       setCharTrees((prevTrees) => {
         const nextTrees = prevTrees.map((tree) => {
@@ -221,7 +442,7 @@ export function TextDisassembleApp({
         return nextTrees
       })
     },
-    [settings.enableTransform],
+    [markDraftUnsynced, settings.enableTransform],
   )
 
   const handleDrawRandomPreset = useCallback(() => {
@@ -232,6 +453,7 @@ export function TextDisassembleApp({
     const result = decomposeWord(picked.answer, {
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
+    markDraftUnsynced()
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -243,6 +465,7 @@ export function TextDisassembleApp({
     )
   }, [
     activePresetId,
+    markDraftUnsynced,
     selectedCategory,
     settings.enableTransform,
     settings.fineDecompose,
@@ -270,6 +493,94 @@ export function TextDisassembleApp({
       </header>
 
       <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-1 flex-col items-center justify-center gap-4">
+        {/* Dual-window projector controls */}
+        <section
+          aria-label="投影與雙視窗控制"
+          className="flex w-full flex-col gap-2 rounded-2xl border p-3 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
+            >
+              雙視窗投影（
+              {projectedMode === 'standby'
+                ? '目前待機中'
+                : isDraftSynced
+                  ? '已同步至投影'
+                  : '草稿尚未推送'}
+              ）
+            </span>
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
+              title="切換全螢幕（快捷鍵 F）"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {isFullscreen ? '結束全螢幕' : '全螢幕'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenProjector}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              開啟投影視窗
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePushToProjector}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+              推送題目
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSetStandby}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+              回到待機
+            </button>
+          </div>
+        </section>
+
         <PuzzleCanvas
           layout={layout}
           answerChars={answerChars}

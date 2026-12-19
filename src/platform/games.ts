@@ -1,0 +1,19 @@
+export const TEXT_DISASSEMBLE_GAME_ID = 'text-disassemble'
+
+export interface PartyGameEntry {
+  id: string
+  name: string
+  status: 'active' | 'coming-soon'
+}
+
+/**
+ * Lightweight platform game registry.
+ * Additional party games can be appended here in future releases.
+ */
+export const PARTY_GAMES: readonly PartyGameEntry[] = [
+  {
+    id: TEXT_DISASSEMBLE_GAME_ID,
+    name: '文字解體',
+    status: 'active',
+  },
+]
