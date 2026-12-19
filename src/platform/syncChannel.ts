@@ -14,6 +14,10 @@ export type SyncMessage<TState = unknown> =
       type: 'SET_STANDBY'
       gameId: string
     }
+  | {
+      type: 'SWITCH_GAME'
+      gameId: string
+    }
 
 export interface SyncChannel<TState = unknown> {
   postMessage: (message: SyncMessage<TState>) => void
@@ -33,7 +37,8 @@ function isSyncMessage<TState>(value: unknown): value is SyncMessage<TState> {
     typeof record.type === 'string' &&
     (record.type === 'PROJECTOR_READY' ||
       record.type === 'SYNC_STATE' ||
-      record.type === 'SET_STANDBY')
+      record.type === 'SET_STANDBY' ||
+      record.type === 'SWITCH_GAME')
   )
 }
 

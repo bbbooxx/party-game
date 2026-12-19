@@ -1,13 +1,29 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { BopomofoPartyApp } from './games/bopomofo-party/BopomofoPartyApp'
+import { BopomofoPartyProjector } from './games/bopomofo-party/BopomofoPartyProjector'
+import type { BopomofoProjectorState } from './games/bopomofo-party/types'
 import { TextDisassembleApp } from './games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from './games/text-disassemble/TextDisassembleProjector'
-import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './platform/games'
-import { DEFAULT_SYNC_CHANNEL_NAME } from './platform/syncChannel'
+import {
+  BOPOMOFO_PARTY_GAME_ID,
+  PARTY_GAMES,
+  TEXT_DISASSEMBLE_GAME_ID,
+} from './platform/games'
+import {
+  createSyncChannel,
+  DEFAULT_SYNC_CHANNEL_NAME,
+  type SyncChannel,
+} from './platform/syncChannel'
 import { PAPER_THEME } from './platform/theme'
 
 export interface AppProps {
   mode?: 'host' | 'projector'
   channelName?: string
+}
+
+function isActiveGameId(gameId: string | null | undefined): gameId is string {
+  if (!gameId) return false
+  return PARTY_GAMES.some((game) => game.id === gameId && game.status === 'active')
 }
 
 function resolveViewMode(explicitMode?: 'host' | 'projector'): 'host' | 'projector' {
@@ -17,14 +33,75 @@ function resolveViewMode(explicitMode?: 'host' | 'projector'): 'host' | 'project
   return params.get('mode') === 'projector' ? 'projector' : 'host'
 }
 
+function resolveInitialGameId(): string {
+  if (typeof window === 'undefined') return TEXT_DISASSEMBLE_GAME_ID
+  const params = new URLSearchParams(window.location.search)
+  const gameParam = params.get('game')
+  return isActiveGameId(gameParam) ? gameParam : TEXT_DISASSEMBLE_GAME_ID
+}
+
+function ProjectorRouter({ channelName }: { channelName: string }) {
+  const [projectedGameId, setProjectedGameId] = useState<string>(resolveInitialGameId)
+  const [lastBopomofoState, setLastBopomofoState] =
+    useState<BopomofoProjectorState | null>(null)
+
+  useEffect(() => {
+    const channel = createSyncChannel(channelName)
+    const unsubscribe = channel.subscribe((message) => {
+      if (message.type === 'SWITCH_GAME' && isActiveGameId(message.gameId)) {
+        setProjectedGameId(message.gameId)
+      } else if (message.type === 'SYNC_STATE' && isActiveGameId(message.gameId)) {
+        if (message.gameId === BOPOMOFO_PARTY_GAME_ID) {
+          setLastBopomofoState(message.state as BopomofoProjectorState)
+        }
+        setProjectedGameId(message.gameId)
+      }
+    })
+    return () => {
+      unsubscribe()
+      channel.close()
+    }
+  }, [channelName])
+
+  if (projectedGameId === BOPOMOFO_PARTY_GAME_ID) {
+    return (
+      <BopomofoPartyProjector
+        channelName={channelName}
+        initialState={lastBopomofoState}
+      />
+    )
+  }
+
+  return <TextDisassembleProjector channelName={channelName} />
+}
+
 function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
   const viewMode = resolveViewMode(mode)
-  const [activeGameId, setActiveGameId] = useState<string>(
-    TEXT_DISASSEMBLE_GAME_ID,
-  )
+  const [activeGameId, setActiveGameId] = useState<string>(resolveInitialGameId)
+  const syncChannelRef = useRef<SyncChannel | null>(null)
+
+  useEffect(() => {
+    if (viewMode === 'projector') return
+    const channel = createSyncChannel(channelName)
+    syncChannelRef.current = channel
+    return () => {
+      channel.close()
+      if (syncChannelRef.current === channel) {
+        syncChannelRef.current = null
+      }
+    }
+  }, [channelName, viewMode])
 
   if (viewMode === 'projector') {
-    return <TextDisassembleProjector channelName={channelName} />
+    return <ProjectorRouter channelName={channelName} />
+  }
+
+  const handleSelectGame = (gameId: string) => {
+    setActiveGameId(gameId)
+    syncChannelRef.current?.postMessage({
+      type: 'SWITCH_GAME',
+      gameId,
+    })
   }
 
   return (
@@ -61,7 +138,7 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     disabled={game.status !== 'active'}
-                    onClick={() => setActiveGameId(game.id)}
+                    onClick={() => handleSelectGame(game.id)}
                     className="cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     style={{
                       backgroundColor: isActive
@@ -91,6 +168,9 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
 
       {activeGameId === TEXT_DISASSEMBLE_GAME_ID && (
         <TextDisassembleApp channelName={channelName} />
+      )}
+      {activeGameId === BOPOMOFO_PARTY_GAME_ID && (
+        <BopomofoPartyApp channelName={channelName} />
       )}
     </div>
   )

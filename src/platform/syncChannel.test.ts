@@ -94,9 +94,15 @@ describe('createSyncChannel', () => {
       { type: 'SET_STANDBY', gameId: 'text-disassemble' },
     ])
 
+    host.postMessage({ type: 'SWITCH_GAME', gameId: 'bopomofo-party' })
+    expect(projectorReceived).toEqual([
+      { type: 'SET_STANDBY', gameId: 'text-disassemble' },
+      { type: 'SWITCH_GAME', gameId: 'bopomofo-party' },
+    ])
+
     projector.close()
     host.postMessage({ type: 'SET_STANDBY', gameId: 'text-disassemble' })
-    expect(projectorReceived).toHaveLength(1)
+    expect(projectorReceived).toHaveLength(2)
 
     host.close()
   })

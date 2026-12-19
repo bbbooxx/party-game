@@ -22,4 +22,18 @@ describe('buildProjectorUrl', () => {
       buildProjectorUrl('https://alice.github.io/party-game/?mode=host&v=1#top'),
     ).toBe('https://alice.github.io/party-game/?mode=projector&v=1#top')
   })
+
+  it('includes game parameter when gameId is provided', () => {
+    expect(
+      buildProjectorUrl('https://party-game.vercel.app/', 'bopomofo-party'),
+    ).toBe('https://party-game.vercel.app/?game=bopomofo-party&mode=projector')
+    expect(
+      buildProjectorUrl(
+        'https://alice.github.io/party-game/?mode=host&game=text-disassemble#top',
+        'bopomofo-party',
+      ),
+    ).toBe(
+      'https://alice.github.io/party-game/?mode=projector&game=bopomofo-party#top',
+    )
+  })
 })
