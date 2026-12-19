@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FlashMathApp } from './FlashMathApp'
@@ -63,12 +63,10 @@ describe('FlashMathApp', () => {
       initialEquation,
     )
 
-    // Switch number range to 1～20
-    const rangeGroup = screen.getByRole('group', { name: '數字範圍' })
-    await user.click(within(rangeGroup).getByRole('button', { name: '1～20' }))
+    // Number range selector is removed (fixed to 1~9)
     expect(
-      within(rangeGroup).getByRole('button', { name: '1～20' }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.queryByRole('group', { name: '數字範圍' }),
+    ).not.toBeInTheDocument()
 
     // Toggle all four operator switches
     for (const label of ['允許負數', '乘除 ×÷', '平方 x²', '開根號 √']) {

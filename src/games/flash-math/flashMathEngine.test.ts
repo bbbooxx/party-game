@@ -34,12 +34,16 @@ function replayRound(round: ReturnType<typeof generateFlashMathRound>): number {
       case '÷':
         acc /= step.operand ?? Number.NaN
         break
-      case '²':
-        acc = acc * acc
+      case '²': {
+        const sign = step.displayText.startsWith('-') ? -1 : 1
+        acc += sign * (step.operand ?? Number.NaN)
         break
-      case '√':
-        acc = Math.sqrt(acc)
+      }
+      case '√': {
+        const sign = step.displayText.startsWith('-') ? -1 : 1
+        acc += sign * (step.operand ?? Number.NaN)
         break
+      }
     }
     expect(Number.isInteger(acc)).toBe(true)
     expect(Number.isFinite(acc)).toBe(true)
@@ -116,15 +120,11 @@ describe('flashMathEngine', () => {
         expect(step.displayText).not.toMatch(/-\(-/)
         expect(step.displayText).not.toContain('--')
         expect(step.displayText).not.toContain('+-')
-        if (step.operator !== '²' && step.operator !== '√') {
-          expect(step.operand).not.toBeNull()
-          expect(Number.isInteger(step.operand)).toBe(true)
-          expect(step.operand as number).toBeGreaterThanOrEqual(0)
-          if (step.operator !== 'start') {
-            expect(step.operand as number).toBeGreaterThan(0)
-          }
-        } else {
-          expect(step.operand).toBeNull()
+        expect(step.operand).not.toBeNull()
+        expect(Number.isInteger(step.operand)).toBe(true)
+        expect(step.operand as number).toBeGreaterThanOrEqual(0)
+        if (step.operator !== 'start') {
+          expect(step.operand as number).toBeGreaterThan(0)
         }
       }
     }
@@ -155,13 +155,13 @@ describe('flashMathEngine', () => {
         expect(step.displayText).not.toContain('--')
         expect(step.displayText).not.toContain('+-')
         if (step.operator === '√') {
-          const idx = step.index
-          expect(round.steps[idx - 1].resultAfter).toBeGreaterThanOrEqual(0)
+          expect(step.displayText).toMatch(/^[+-]√(4|9|16|25|36|49|64|81)$/)
+          expect(step.operand).toBeGreaterThanOrEqual(2)
+          expect(step.operand).toBeLessThanOrEqual(9)
         }
         if (step.operator === '²') {
-          const prev = round.steps[step.index - 1].resultAfter
-          expect(Math.abs(prev)).toBeGreaterThanOrEqual(2)
-          expect(Math.abs(prev)).toBeLessThanOrEqual(12)
+          expect(step.displayText).toMatch(/^[+-][2-5]²$/)
+          expect([4, 9, 16, 25]).toContain(step.operand)
         }
         if (step.operator === '×') {
           expect(step.operand).toBeGreaterThanOrEqual(2)

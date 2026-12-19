@@ -31,7 +31,6 @@ import {
   MAX_STEP_COUNT,
   MIN_INTERVAL_SECONDS,
   MIN_STEP_COUNT,
-  NUMBER_RANGE_LIMITS,
   QUESTION_TYPE_LABELS,
 } from './flashMathEngine'
 import type {
@@ -39,7 +38,6 @@ import type {
   FlashMathProjectorState,
   FlashMathRound,
   FlashMathStagePhase,
-  NumberRange,
   QuestionType,
 } from './types'
 
@@ -52,7 +50,6 @@ function resolveInitialViewMode(): AppViewMode {
 }
 
 const COUNTDOWN_TICK_MS = 1000
-const NUMBER_RANGES: readonly NumberRange[] = ['1-9', '1-20', '1-99']
 const FLAT_QUESTION_OPTIONS: readonly (
   | { id: 'sum'; label: string; mode: 'sum'; type: 'sum' }
   | { id: 'random'; label: string; mode: 'random' }
@@ -732,41 +729,6 @@ export function FlashMathApp({
                 {config.intervalSeconds.toFixed(1)}s
               </span>
             </div>
-          </div>
-        </div>
-
-        {/* Number Range */}
-        <div className="flex flex-col gap-2">
-          <span
-            className="text-xs tracking-widest sm:text-sm"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            數字範圍
-          </span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="數字範圍">
-            {NUMBER_RANGES.map((range) => {
-              const isSelected = config.numberRange === range
-              return (
-                <button
-                  key={range}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateConfig({ numberRange: range })}
-                  className="cursor-pointer rounded-xl border px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90"
-                  style={{
-                    backgroundColor: isSelected
-                      ? PAPER_THEME.frameOuter
-                      : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: isSelected
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {NUMBER_RANGE_LIMITS[range].label}
-                </button>
-              )
-            })}
           </div>
         </div>
 

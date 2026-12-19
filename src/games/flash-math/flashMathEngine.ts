@@ -86,17 +86,6 @@ function getMulFactors(value: number): number[] {
   return factors
 }
 
-function isInterestingPerfectSquare(value: number): boolean {
-  if (value < 4) return false
-  const root = Math.sqrt(value)
-  return Number.isInteger(root)
-}
-
-function canSquare(value: number): boolean {
-  const abs = Math.abs(value)
-  return abs >= 2 && abs <= 12
-}
-
 function operatorSymbolForPrompt(op: FlashMathOperator): string {
   return op === '-' ? '−' : op
 }
@@ -213,12 +202,12 @@ function buildNextStep(
     }
   }
 
-  if (config.allowSquare && canSquare(current)) {
-    candidates.push({ op: '²', weight: 2 })
+  if (config.allowSquare) {
+    candidates.push({ op: '²', weight: 2.5 })
   }
 
-  if (config.allowSqrt && isInterestingPerfectSquare(current)) {
-    candidates.push({ op: '√', weight: 3 })
+  if (config.allowSqrt) {
+    candidates.push({ op: '√', weight: 2.5 })
   }
 
   const totalWeight = candidates.reduce((sum, item) => sum + item.weight, 0)
@@ -261,23 +250,33 @@ function buildNextStep(
     }
   }
 
-  if (chosenOp === '²' && canSquare(current)) {
+  if (chosenOp === '²') {
+    const base = randomInt(2, 5, rng)
+    const value = base * base
+    const canSub = config.allowNegative || current >= value
+    const sign: '+' | '-' = canSub && rng() < 0.45 ? '-' : '+'
+    const resultAfter = sign === '+' ? current + value : current - value
     return {
       index,
       operator: '²',
-      operand: null,
-      displayText: formatStepDisplay('²', null),
-      resultAfter: current * current,
+      operand: value,
+      displayText: `${sign}${base}²`,
+      resultAfter,
     }
   }
 
-  if (chosenOp === '√' && isInterestingPerfectSquare(current)) {
+  if (chosenOp === '√') {
+    const root = randomInt(2, 9, rng)
+    const radicand = root * root
+    const canSub = config.allowNegative || current >= root
+    const sign: '+' | '-' = canSub && rng() < 0.45 ? '-' : '+'
+    const resultAfter = sign === '+' ? current + root : current - root
     return {
       index,
       operator: '√',
-      operand: null,
-      displayText: formatStepDisplay('√', null),
-      resultAfter: Math.sqrt(current),
+      operand: root,
+      displayText: `${sign}√${radicand}`,
+      resultAfter,
     }
   }
 
