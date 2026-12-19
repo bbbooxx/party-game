@@ -19,20 +19,23 @@ describe('PWA_OPTIONS', () => {
     expect(manifest && typeof manifest === 'object').toBe(true)
     if (!manifest || typeof manifest !== 'object') return
 
-    expect(manifest.name).toContain('文字解體')
-    expect(manifest.short_name).toBe('文字解體')
+    expect(manifest.name).toContain('派對遊戲')
+    expect(manifest.short_name).toBe('派對遊戲')
     expect(manifest.start_url).toBe('./')
     expect(manifest.scope).toBe('./')
     expect(manifest.display).toBe('standalone')
     expect(manifest.background_color).toBe('#F4F1EA')
     expect(manifest.theme_color).toBe('#F4F1EA')
-    expect(manifest.icons && manifest.icons.length).toBeGreaterThan(0)
+    expect(manifest.icons && manifest.icons.length).toBeGreaterThanOrEqual(2)
     for (const icon of manifest.icons ?? []) {
       expect(icon.src.startsWith('/')).toBe(false)
     }
+    const purposes = (manifest.icons ?? []).map((icon) => icon.purpose)
+    expect(purposes).toContain('any')
+    expect(purposes).toContain('maskable')
   })
 
-  it('configures Workbox precaching for app assets, woff2 fonts, and offline projector query param', () => {
+  it('configures Workbox precaching for app assets, woff2 fonts, and offline projector query params', () => {
     const workbox = PWA_OPTIONS.workbox
     expect(workbox).toBeDefined()
 
@@ -48,5 +51,6 @@ describe('PWA_OPTIONS', () => {
 
     const ignoreParams = workbox?.ignoreURLParametersMatching ?? []
     expect(ignoreParams.some((pattern) => pattern.test('mode'))).toBe(true)
+    expect(ignoreParams.some((pattern) => pattern.test('game'))).toBe(true)
   })
 })

@@ -58,6 +58,7 @@ export function useFullscreen(enableShortcut = true): FullscreenState {
     if (!enableShortcut || typeof window === 'undefined') return
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key !== 'f' && event.key !== 'F') return
       if (isEditableTarget(event.target)) return

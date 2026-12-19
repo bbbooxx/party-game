@@ -33,12 +33,16 @@ interface StorageEnvelope<TState> {
 function isSyncMessage<TState>(value: unknown): value is SyncMessage<TState> {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
+  if (typeof record.gameId !== 'string' || typeof record.type !== 'string') {
+    return false
+  }
+  if (record.type === 'SYNC_STATE') {
+    return 'state' in record
+  }
   return (
-    typeof record.type === 'string' &&
-    (record.type === 'PROJECTOR_READY' ||
-      record.type === 'SYNC_STATE' ||
-      record.type === 'SET_STANDBY' ||
-      record.type === 'SWITCH_GAME')
+    record.type === 'PROJECTOR_READY' ||
+    record.type === 'SET_STANDBY' ||
+    record.type === 'SWITCH_GAME'
   )
 }
 
@@ -52,6 +56,13 @@ export function createSyncChannel<TState = unknown>(
     if (closed) return
     for (const listener of listeners) {
       listener(message)
+    }
+  }
+
+  const subscribe: SyncChannel<TState>['subscribe'] = (listener) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
     }
   }
 
@@ -69,12 +80,7 @@ export function createSyncChannel<TState = unknown>(
         if (closed) return
         channel.postMessage(message)
       },
-      subscribe(listener) {
-        listeners.add(listener)
-        return () => {
-          listeners.delete(listener)
-        }
-      },
+      subscribe,
       close() {
         if (closed) return
         closed = true
@@ -85,7 +91,8 @@ export function createSyncChannel<TState = unknown>(
     }
   }
 
-  const storageKey = `party-game-sync:${channelName}`
+  const scopePath = typeof window !== 'undefined' ? window.location.pathname : ''
+  const storageKey = `party-game-sync:${scopePath}:${channelName}`
   const handleStorage = (event: StorageEvent) => {
     if (event.key !== storageKey || !event.newValue) return
     try {
@@ -115,12 +122,7 @@ export function createSyncChannel<TState = unknown>(
         // Ignore storage quota or private mode restrictions
       }
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe,
     close() {
       if (closed) return
       closed = true
