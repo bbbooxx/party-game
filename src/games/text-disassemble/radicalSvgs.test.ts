@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CHANG_TOP_RADICAL,
+  FEI_WING_RADICAL,
   getRadicalSvg,
+  GU_TOP_RADICAL,
   hasRadicalSvg,
+  HEI_TOP_RADICAL,
   JI_TOP_LEFT_RADICAL,
   LIU_TOP_LEFT_RADICAL,
   LONG_RIGHT_RADICAL,
   MA_BODY_RADICAL,
   NIAO_BODY_RADICAL,
   RADICAL_SVG_MAP,
+  SHU_BOTTOM_RADICAL,
+  SU_BOTTOM_RADICAL,
   SUPPORTED_RADICAL_SVGS,
+  WEI_TOP_RADICAL,
   WU_BODY_RADICAL,
+  ZHUAN_TOP_RADICAL,
 } from './data/radicalSvgs'
 
 const REQUIRED_HIGH_FREQ_RADICALS = [
@@ -137,6 +145,58 @@ describe('radicalSvgs library', () => {
       expect(spec).toBeDefined()
       expect(spec?.viewBox).toBe('0 0 100 100')
       expect(spec?.paths).toHaveLength(expectedStrokes)
+      expect(spec?.ariaLabel).toBe(expectedLabel)
+    }
+  })
+
+  it('provides dedicated SVG specs with accessible labels for the 10 complex pictograph and common-char radicals', () => {
+    const unicodeRadicals: ReadonlyArray<readonly [string, string]> = [
+      ['丆', '頁字頭部件'],
+      ['𠃌', '橫折鉤部件'],
+    ]
+
+    for (const [radical, expectedLabel] of unicodeRadicals) {
+      expect(hasRadicalSvg(radical), `missing SVG for ${radical}`).toBe(true)
+      expect(SUPPORTED_RADICAL_SVGS.has(radical)).toBe(true)
+      const spec = getRadicalSvg(radical)
+      expect(spec).toBeDefined()
+      expect(spec?.viewBox).toBe('0 0 100 100')
+      expect(spec?.paths.length).toBeGreaterThan(0)
+      expect(spec?.ariaLabel).toBe(expectedLabel)
+    }
+
+    const puaRadicals: ReadonlyArray<readonly [string, string, string]> = [
+      [HEI_TOP_RADICAL, '\uE007', '黑字上半部件'],
+      [GU_TOP_RADICAL, '\uE008', '骨字上半部件'],
+      [SHU_BOTTOM_RADICAL, '\uE009', '鼠字下半部件'],
+      [ZHUAN_TOP_RADICAL, '\uE00A', '專字上半部件'],
+      [CHANG_TOP_RADICAL, '\uE00B', '長字上半部件'],
+      [FEI_WING_RADICAL, '\uE00C', '飛翼部件'],
+      [WEI_TOP_RADICAL, '\uE00D', '為字上半部件'],
+      [SU_BOTTOM_RADICAL, '\uE00E', '肅字下半部件'],
+    ]
+
+    const seenCodepoints = new Set<string>([
+      JI_TOP_LEFT_RADICAL,
+      LIU_TOP_LEFT_RADICAL,
+      LONG_RIGHT_RADICAL,
+      NIAO_BODY_RADICAL,
+      WU_BODY_RADICAL,
+      MA_BODY_RADICAL,
+    ])
+
+    for (const [constant, expectedCodepoint, expectedLabel] of puaRadicals) {
+      expect(constant).toBe(expectedCodepoint)
+      expect(Array.from(constant)).toHaveLength(1)
+      expect(seenCodepoints.has(constant)).toBe(false)
+      seenCodepoints.add(constant)
+
+      expect(hasRadicalSvg(constant)).toBe(true)
+      expect(SUPPORTED_RADICAL_SVGS.has(constant)).toBe(true)
+      const spec = getRadicalSvg(constant)
+      expect(spec).toBeDefined()
+      expect(spec?.viewBox).toBe('0 0 100 100')
+      expect(spec?.paths.length).toBeGreaterThan(0)
       expect(spec?.ariaLabel).toBe(expectedLabel)
     }
   })
