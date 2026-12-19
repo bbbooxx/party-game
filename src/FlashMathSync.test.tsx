@@ -224,7 +224,7 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
       assertNoSpoilerPayloadBeforeReveal()
 
       act(() => {
-        vi.advanceTimersByTime(1200)
+        vi.advanceTimersByTime(1500)
       })
     }
 

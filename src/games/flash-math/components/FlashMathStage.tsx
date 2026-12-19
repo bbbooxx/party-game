@@ -75,7 +75,7 @@ export function EquationChips({
                 className={`mt-1 leading-none select-none ${arrowClass}`}
                 style={{ color: PAPER_THEME.frameInnerGold }}
               >
-                ›
+                →
               </span>
             )}
           </div>
@@ -359,6 +359,7 @@ export function FlashMathStage({
         <EquationChips
           steps={state.steps}
           finalResult={state.finalResult}
+          showRunningTotals
           size={isProjector ? 'lg' : 'md'}
           testId="flash-math-equation"
         />

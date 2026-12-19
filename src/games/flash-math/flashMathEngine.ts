@@ -43,7 +43,7 @@ export const ALL_QUESTION_TYPES: readonly QuestionType[] = [
 
 export const DEFAULT_FLASH_MATH_CONFIG: FlashMathConfig = {
   stepCount: 5,
-  intervalSeconds: 1.2,
+  intervalSeconds: 1.5,
   numberRange: '1-9',
   allowNegative: false,
   allowMulDiv: false,

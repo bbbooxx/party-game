@@ -64,7 +64,7 @@ describe('flashMathEngine', () => {
   it('provides expected default configuration', () => {
     expect(DEFAULT_FLASH_MATH_CONFIG).toMatchObject({
       stepCount: 5,
-      intervalSeconds: 1.2,
+      intervalSeconds: 1.5,
       numberRange: '1-9',
       allowNegative: false,
       allowMulDiv: false,
