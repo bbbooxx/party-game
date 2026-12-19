@@ -513,7 +513,12 @@ export function EnglishScrambleApp({
           <button
             type="button"
             aria-pressed={viewMode === 'solo'}
-            onClick={() => setViewMode('solo')}
+            onClick={() => {
+              setViewMode('solo')
+              if (caseMode === 'preserve') {
+                handleSelectCaseMode('upper')
+              }
+            }}
             className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
             style={{
               backgroundColor:
@@ -798,7 +803,10 @@ export function EnglishScrambleApp({
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              {CASE_MODE_OPTIONS.map((option) => {
+              {(viewMode === 'solo'
+                ? CASE_MODE_OPTIONS.filter((opt) => opt.mode !== 'preserve')
+                : CASE_MODE_OPTIONS
+              ).map((option) => {
                 const isSelected = caseMode === option.mode
                 return (
                   <button
@@ -823,22 +831,11 @@ export function EnglishScrambleApp({
             </div>
           </div>
 
-          {/* 3 hint switches using shared SwitchTrack + animation switch */}
+          {/* 2 hint switches using shared SwitchTrack + animation switch (word lengths always shown) */}
           <div
-            className="grid grid-cols-1 gap-2 border-t pt-2.5 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-2 border-t pt-2.5 sm:grid-cols-3"
             style={{ borderColor: PAPER_THEME.frameInnerGold }}
           >
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs tracking-wider">
-              <span>顯示底線字數</span>
-              <input
-                type="checkbox"
-                checked={showWordLengths}
-                onChange={() => handleToggleHint('showWordLengths')}
-                className="peer sr-only"
-              />
-              <SwitchTrack checked={showWordLengths} />
-            </label>
-
             <label className="flex cursor-pointer items-center justify-between gap-2 text-xs tracking-wider">
               <span>提示首字母</span>
               <input

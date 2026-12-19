@@ -85,7 +85,11 @@ export function EnglishScrambleStage({
 
   const isRevealed = state.phase === 'revealed'
   const shouldReduceMotion =
-    prefersReducedMotion === true || state.motionPreference === 'reduced'
+    state.motionPreference === 'full'
+      ? false
+      : state.motionPreference === 'reduced'
+        ? true
+        : prefersReducedMotion === true
   const { items, originById, canvasSize } = buildRenderItems(
     state.phase,
     state.layout,
@@ -107,6 +111,7 @@ export function EnglishScrambleStage({
       aria-label="瞎拼英文舞台"
       data-phase={state.phase}
       data-layout={state.layoutMode}
+      data-motion-mode={shouldReduceMotion ? 'reduced' : 'full'}
       className={`mx-auto flex flex-col items-center gap-4 ${MAX_DISPLAY_WIDTH_CLASS[variant]}`}
     >
       <div

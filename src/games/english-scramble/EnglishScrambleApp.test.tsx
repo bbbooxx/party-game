@@ -119,7 +119,7 @@ describe('EnglishScrambleApp', () => {
     )
   })
 
-  it('controls word length, first letter, and Chinese hint switches independently', () => {
+  it('always displays word lengths and controls first letter / Chinese hint switches independently', () => {
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -127,16 +127,19 @@ describe('EnglishScrambleApp', () => {
       />,
     )
 
-    // Turn on first letter hint (with word lengths still on)
+    // In solo mode, 依輸入原樣 is hidden and word lengths are always shown
+    expect(
+      screen.queryByRole('button', { name: '依輸入原樣' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', { name: '顯示底線字數' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('hint-word-lengths')).toBeInTheDocument()
+
+    // Turn on first letter hint (shown inside word length slots)
     fireEvent.click(screen.getByRole('checkbox', { name: '提示首字母' }))
     const firstSlots = screen.getAllByTestId('hint-first-letter-slot')
     expect(firstSlots.map((el) => el.textContent)).toEqual(['I', 'C'])
-
-    // Turn off word lengths -> first letters render as standalone badges
-    fireEvent.click(screen.getByRole('checkbox', { name: '顯示底線字數' }))
-    expect(screen.queryByTestId('hint-word-lengths')).not.toBeInTheDocument()
-    const badges = screen.getAllByTestId('hint-first-letter-badge')
-    expect(badges.map((el) => el.textContent)).toEqual(['I', 'C'])
 
     // Turn on Chinese hint
     fireEvent.click(screen.getByRole('checkbox', { name: '顯示中文提示' }))
