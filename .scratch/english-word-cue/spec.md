@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # 「頭尾拼字」英文聯想搶答網頁遊戲 v1.0 開發規格書
 
