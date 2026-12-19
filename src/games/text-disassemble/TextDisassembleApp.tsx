@@ -102,6 +102,27 @@ interface TextDisassembleAppProps {
   channelName?: string
 }
 
+function SwitchTrack({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2F3B52] peer-focus-visible:ring-offset-1"
+      style={{
+        backgroundColor: checked ? PAPER_THEME.frameOuter : '#D8D1C2',
+        borderColor: checked
+          ? PAPER_THEME.frameOuter
+          : PAPER_THEME.frameInnerGold,
+      }}
+    >
+      <span
+        className={`h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+          checked ? 'translate-x-4' : 'translate-x-0'
+        }`}
+      />
+    </span>
+  )
+}
+
 const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ['easy', 'normal', 'hard']
 
 function buildInitialTrees(
@@ -651,7 +672,7 @@ export function TextDisassembleApp({
             ).map(([key, label]) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs whitespace-nowrap sm:text-sm"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs whitespace-nowrap transition hover:opacity-90 sm:text-sm"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -662,8 +683,9 @@ export function TextDisassembleApp({
                   type="checkbox"
                   checked={settings[key]}
                   onChange={() => handleToggleSetting(key)}
-                  className="h-4 w-4 cursor-pointer accent-[#2F3B52]"
+                  className="peer sr-only"
                 />
+                <SwitchTrack checked={settings[key]} />
               </label>
             ))}
           </div>
@@ -941,20 +963,21 @@ export function TextDisassembleApp({
           </>
         )}
         <label
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm whitespace-nowrap shadow-sm transition hover:opacity-90"
+          className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border px-4 py-2 text-sm whitespace-nowrap shadow-sm transition hover:opacity-90"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
             color: PAPER_THEME.inkDefault,
           }}
         >
+          <span>組裝動畫</span>
           <input
             type="checkbox"
             checked={enableRevealAnimation}
             onChange={handleToggleRevealAnimation}
-            className="h-4 w-4 cursor-pointer accent-[#2F3B52]"
+            className="peer sr-only"
           />
-          <span>組裝動畫</span>
+          <SwitchTrack checked={enableRevealAnimation} />
         </label>
       </footer>
     </div>
