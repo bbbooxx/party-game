@@ -27,4 +27,5 @@ export const IDS_OVERRIDES: Readonly<Record<string, string>> = {
   劉: `⿰⿱⿰${LIU_TOP_LEFT_RADICAL}刀金刂`,
   留: `⿱⿰${LIU_TOP_LEFT_RADICAL}刀田`,
   貿: `⿱⿰${LIU_TOP_LEFT_RADICAL}刀貝`,
+  派: '⿰氵⿸𠂆𧘇',
 }
