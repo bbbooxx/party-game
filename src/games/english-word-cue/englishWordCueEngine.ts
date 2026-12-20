@@ -19,23 +19,23 @@ export const COMMON_START_LETTERS: readonly string[] =
 export const COMMON_END_LETTERS: readonly string[] =
   ALL_ENGLISH_LETTERS.filter((letter) => !EXCLUDED_END_LETTERS.has(letter))
 
-/** 15 curated bilingual topics suited for English party word cueing */
+/** 15 curated Chinese topics suited for English party word cueing */
 export const DEFAULT_TOPICS: readonly string[] = [
-  '食物／飲料 (Food & Drinks)',
-  '水果／蔬菜 (Fruits & Veggies)',
-  '動物 (Animals)',
-  '生活用品 (Daily Objects)',
-  '地名／國家 (Places & Countries)',
-  '交通工具 (Transportation)',
-  '身體部位 (Body Parts)',
-  '學校相關 (School)',
-  '運動／休閒 (Sports & Hobbies)',
-  '工作／職業 (Jobs)',
-  '品牌／店名 (Brands & Shops)',
-  '影視／音樂 (Movies & Music)',
-  '科技／3C (Tech & Gadgets)',
-  '顏色／形狀 (Colors & Shapes)',
-  '天氣／自然 (Weather & Nature)',
+  '食物／飲料',
+  '水果／蔬菜',
+  '動物',
+  '生活用品',
+  '地名／國家',
+  '交通工具',
+  '身體部位',
+  '學校相關',
+  '運動／休閒',
+  '工作／職業',
+  '品牌／店名',
+  '影視／音樂',
+  '科技／3C',
+  '顏色／形狀',
+  '天氣／自然',
 ]
 
 export interface DrawWordCueRoundOptions {
