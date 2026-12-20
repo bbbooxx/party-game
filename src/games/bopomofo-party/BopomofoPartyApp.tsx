@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   Dices,
   ExternalLink,
   Eye,
@@ -10,6 +9,10 @@ import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
+import {
+  CUSTOM_TOPIC_OPTION,
+  TopicSelector,
+} from '../../platform/TopicSelector'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -35,8 +38,6 @@ import type {
 export interface BopomofoPartyAppProps {
   channelName?: string
 }
-
-const CUSTOM_TOPIC_OPTION = '__custom__'
 
 export function BopomofoPartyApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
@@ -120,6 +121,11 @@ export function BopomofoPartyApp({
     }
   }, [channelName])
 
+  const resolveEffectiveTopic = () =>
+    selectedTopic === CUSTOM_TOPIC_OPTION
+      ? customTopic.trim() || RANDOM_TOPIC_OPTION
+      : selectedTopic
+
   const handleModeChange = (nextMode: BopomofoMode) => {
     if (nextMode === mode) return
     setMode(nextMode)
@@ -127,7 +133,7 @@ export function BopomofoPartyApp({
       mode: nextMode,
       allowDuplicate,
       includeAllZhuyin,
-      selectedTopic,
+      selectedTopic: resolveEffectiveTopic(),
       previousRound: round,
     })
     setRound(nextRound)
@@ -140,7 +146,7 @@ export function BopomofoPartyApp({
       mode,
       allowDuplicate,
       includeAllZhuyin,
-      selectedTopic,
+      selectedTopic: resolveEffectiveTopic(),
       previousRound: round,
     })
     setRound(nextRound)
@@ -336,35 +342,6 @@ export function BopomofoPartyApp({
             </>
           ) : (
             <>
-              <label className="relative inline-flex items-center">
-                <span className="sr-only">主題選擇</span>
-                <select
-                  aria-label="主題選擇"
-                  value={selectedTopic}
-                  onChange={(e) => handleTopicSelect(e.target.value)}
-                  className="cursor-pointer appearance-none rounded-xl border py-2.5 pr-9 pl-4 text-sm tracking-wider shadow-sm transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#2F3B52] focus-visible:ring-offset-1 focus-visible:outline-none"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
-                >
-                  <option value={RANDOM_TOPIC_OPTION}>
-                    {RANDOM_TOPIC_OPTION}
-                  </option>
-                  {DEFAULT_TOPICS.map((topic) => (
-                    <option key={topic} value={topic}>
-                      {topic}
-                    </option>
-                  ))}
-                  <option value={CUSTOM_TOPIC_OPTION}>自訂主題…</option>
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 h-4 w-4 opacity-70"
-                  aria-hidden="true"
-                  style={{ color: PAPER_THEME.inkDefault }}
-                />
-              </label>
               <button
                 type="button"
                 onClick={handleRerollTopic}
@@ -397,23 +374,6 @@ export function BopomofoPartyApp({
           )}
         </div>
 
-        {mode === 'topic' && selectedTopic === CUSTOM_TOPIC_OPTION && (
-          <input
-            type="text"
-            aria-label="自訂主題內容"
-            maxLength={20}
-            value={customTopic}
-            onChange={(e) => handleCustomTopicChange(e.target.value)}
-            placeholder="輸入自訂主題（如：辦公室同事、早餐店）"
-            className="w-full max-w-sm rounded-xl border px-3.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#2F3B52]"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          />
-        )}
-
         <section
           aria-label="雙視窗投影控制"
           className="flex w-full flex-wrap items-center justify-center gap-2.5 rounded-2xl border p-4 shadow-sm"
@@ -442,6 +402,18 @@ export function BopomofoPartyApp({
             variant="inline"
           />
         </section>
+
+        {mode === 'topic' && (
+          <TopicSelector
+            topics={DEFAULT_TOPICS}
+            randomOption={RANDOM_TOPIC_OPTION}
+            selectedTopic={selectedTopic}
+            customTopic={customTopic}
+            customPlaceholder="輸入自訂主題（如：辦公室同事、早餐店）"
+            onSelectTopic={handleTopicSelect}
+            onChangeCustomTopic={handleCustomTopicChange}
+          />
+        )}
 
         <section
           aria-label="注音規則設定"

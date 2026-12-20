@@ -135,15 +135,15 @@ describe('BopomofoPartyApp', () => {
       screen.queryByRole('button', { name: /換右邊/ }),
     ).not.toBeInTheDocument()
 
-    // Manually select a topic
-    const select = screen.getByRole('combobox', { name: /主題選擇/ })
-    await user.selectOptions(select, '動物')
+    // Manually select a topic via chip selector
+    await user.click(screen.getByRole('button', { name: /選擇主題/ }))
+    await user.click(screen.getByRole('button', { name: '動物' }))
     expect(within(stage).getByTestId('bopomofo-topic')).toHaveTextContent(
       '動物',
     )
 
     // Switch back to random and click 換主題 -> symbol stays the same, topic changes
-    await user.selectOptions(select, '隨機')
+    await user.click(screen.getByRole('button', { name: '隨機' }))
     const symbolBefore = getDisplayedSymbols()[0]
     const topicBefore = within(stage).getByTestId('bopomofo-topic').textContent
     await user.click(screen.getByRole('button', { name: /換主題/ }))
@@ -162,14 +162,22 @@ describe('BopomofoPartyApp', () => {
     )
     expect(getDisplayedSymbols()[0]).not.toBe(symbolBeforeReroll)
 
-    // Custom topic input updates the displayed topic live
-    await user.selectOptions(select, '__custom__')
+    // Custom topic input updates the displayed topic live and survives 下一題 (never shows __custom__)
+    await user.click(screen.getByRole('button', { name: '自訂主題' }))
     await user.type(
       screen.getByRole('textbox', { name: '自訂主題內容' }),
       '辦公室同事',
     )
     expect(within(stage).getByTestId('bopomofo-topic')).toHaveTextContent(
       '辦公室同事',
+    )
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(within(stage).getByTestId('bopomofo-topic')).toHaveTextContent(
+      '辦公室同事',
+    )
+    expect(within(stage).getByTestId('bopomofo-topic').textContent).not.toContain(
+      '__custom__',
     )
   })
 

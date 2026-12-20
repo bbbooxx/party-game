@@ -97,12 +97,10 @@ describe('EnglishWordCueApp', () => {
 
     expect(DEFAULT_TOPICS).toContain(topicEl())
 
-    // Manual select topic
+    // Manual select topic via chip selector
     const targetTopic = DEFAULT_TOPICS[2]
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: '主題選擇' }),
-      targetTopic,
-    )
+    await user.click(screen.getByRole('button', { name: /選擇主題/ }))
+    await user.click(screen.getByRole('button', { name: targetTopic }))
     expect(topicEl()).toBe(targetTopic)
 
     // Reroll letter keeps topic unchanged
@@ -116,27 +114,35 @@ describe('EnglishWordCueApp', () => {
     await user.click(screen.getByRole('button', { name: /換主題/ }))
     expect(letterEl()).toBe(keptLetter)
     expect(topicEl()).not.toBe(targetTopic)
-    expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
-      RANDOM_TOPIC_OPTION,
+    expect(screen.getByRole('button', { name: RANDOM_TOPIC_OPTION })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
 
-    // Next round after 換主題 should not stay locked to the previous fixed topic
+    // Next round after 換主題 stays on 隨機
     await user.click(screen.getByRole('button', { name: /下一題/ }))
     await user.click(screen.getByRole('button', { name: /翻開題目/ }))
-    expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
-      RANDOM_TOPIC_OPTION,
+    expect(screen.getByRole('button', { name: RANDOM_TOPIC_OPTION })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
-    // Custom topic input updates the displayed topic live
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: '主題選擇' }),
-      '__custom__',
-    )
+
+    // Custom topic input updates the displayed topic live and survives 下一題 (never shows __custom__)
+    await user.click(screen.getByRole('button', { name: '自訂主題' }))
     await user.type(
       screen.getByRole('textbox', { name: '自訂主題內容' }),
       '電影名稱',
     )
     expect(within(stage).getByTestId('word-cue-topic')).toHaveTextContent(
       '電影名稱',
+    )
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(within(stage).getByTestId('word-cue-topic')).toHaveTextContent(
+      '電影名稱',
+    )
+    expect(within(stage).getByTestId('word-cue-topic').textContent).not.toContain(
+      '__custom__',
     )
   })
 

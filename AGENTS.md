@@ -14,4 +14,5 @@ single-context (`GLOSSARY.md` + `docs/adr/` at repo root). See `docs/agents/doma
 
 ### Platform UX rules
 
-- ReadyCover & round flow: `docs/adr/0001-ready-cover-and-round-flow.md` (pure `ReadyCover`, external `翻開題目` / `下一題` buttons, cover-first in solo / single-mode games).
+- ReadyCover & round flow: `docs/adr/0001-ready-cover-and-round-flow.md` (pure `ReadyCover`, external `翻開題目` / `下一題` buttons, cover-first in all modes).
+- Page layout & card system: `docs/adr/0002-page-layout-and-card-system.md` (`GamePageLayout`, `StageFrame`, 560px column, 5-layer order, `rounded-2xl p-4 gap-4`, `scrollbar-gutter: stable`).

@@ -1,0 +1,39 @@
+# ADR 0002：統一頁面骨架、560px 欄寬與卡片視覺系統
+
+- **Status**: accepted
+- **Date**: 2026-12-21
+- **Related**: [ADR 0001](./0001-ready-cover-and-round-flow.md)
+
+## Context
+
+5 款遊戲先前各自撰寫外層容器、標題字級、舞台尺寸、按鈕與開關樣式，導致切換頂部導航分頁時出現肉眼可見的上下與左右跳動，且手機版 iOS Safari 會發生 `aspect-square` 溢位跑版。
+
+## Decision
+
+所有遊戲統一共用以下版面與視覺 tokens（新增遊戲必須直接沿用）：
+
+1. **全域捲軸防跳動**：`src/index.css` 設定 `html { scrollbar-gutter: stable; }`，消除長短頁面切換時的水平位移。
+2. **共用頁面外殼**：使用 `src/platform/GamePageLayout.tsx`（含 `GameHeader`）：
+   - `<h1>`：`text-2xl font-normal tracking-[0.2em] sm:text-3xl`
+   - 副標 `<p>`：`text-sm tracking-wider`（`PAPER_THEME.inkMuted`）
+   - 外層間距：`px-4 py-6 sm:py-8`；`<main>`：`my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center gap-4`
+3. **共用正方形舞台**：使用 `src/platform/StageFrame.tsx` 與 `src/platform/theme.ts` tokens：
+   - Host：`w-full max-w-[min(92vw,560px)] aspect-square shrink-0`
+   - Projector：`w-full max-w-[min(88vw,78dvh,640px)] aspect-square shrink-0 landscape:max-w-[min(68dvh,560px)]`
+   - 內外層皆加 `overflow-hidden`，避免 iOS Safari flex-col 下 `aspect-square` 溢位。
+4. **固定 5 層垂直順序**：
+   1. 標題區（`GameHeader`）
+   2. 模式切換列（`w-full rounded-2xl border p-1 shadow-sm`，按鈕 `flex-1 py-2 text-sm whitespace-nowrap`）
+   3. 正方形舞台（`StageFrame`）
+   4. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
+   5. 下方卡片：**雙視窗投影控制卡在上** → **遊戲設定／規則卡在下**
+5. **統一卡片與開關樣式**：
+   - 所有白底卡片：`rounded-2xl border p-4 shadow-sm`（`canvasBackground` + `frameInnerGold`），卡片間距一律 `gap-4`。
+   - 卡片內按鈕與開關 pill：米白底金框（`pageBackground` + `frameInnerGold`）、`text-sm whitespace-nowrap`。
+   - 在 `560px` 寬度內，長文案開關群組採 `grid-cols-2 gap-2.5`（避免 `sm:grid-cols-4` 撐爆）。
+6. **待機畫面一致性**：`ReadyCover` 統一含星星 icon 與 `whitespace-nowrap` 自適應標題；`covered === true` 時不顯示左上角水印小灰字。
+
+## Consequences
+
+- 瀏覽器 `1280×900` 實測切換 5 個頂部分頁，標題、模式切換列、舞台與主操作按鈕 `top` 與尺寸 **0px 跳動**。
+- 未來新增遊戲直接套用 `GamePageLayout`、`StageFrame`、`ReadyCover` 即可保持全站一致。
