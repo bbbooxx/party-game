@@ -95,6 +95,7 @@ function ProjectorRouter({
     lastStateByGame: {},
   }))
   const [buzzEnabled, setBuzzEnabled] = useState(false)
+  const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzed, setBuzzed] = useState(false)
   const transportRef = useRef<RoomTransport | null>(null)
   const clientIdRef = useRef<string>(getOrCreateClientId())
@@ -170,6 +171,7 @@ function ProjectorRouter({
         localBridge.postMessage(inner)
       } else if (msg.kind === 'buzz_config') {
         setBuzzEnabled(msg.enabled)
+        setBuzzOpen(msg.open ?? false)
         if (!msg.enabled) setBuzzed(false)
       } else if (msg.kind === 'reset_buzz') {
         setBuzzed(false)
@@ -265,6 +267,7 @@ function ProjectorRouter({
       {renderStage()}
       <ViewerBuzzPanel
         enabled={buzzEnabled}
+        open={buzzOpen}
         buzzed={buzzed}
         onBuzz={handleBuzz}
       />
@@ -292,12 +295,14 @@ function App({
   const [roomStatus, setRoomStatus] = useState<RoomStatus>('idle')
   const [viewerCount, setViewerCount] = useState(0)
   const [buzzEnabled, setBuzzEnabled] = useState(false)
+  const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
 
   const roomTransportRef = useRef<RoomTransport | null>(null)
   const hostTokenRef = useRef<string>('')
   const activeGameIdRef = useRef<string>(activeGameId)
   const buzzEnabledRef = useRef<boolean>(buzzEnabled)
+  const buzzOpenRef = useRef<boolean>(buzzOpen)
 
   const isRemoteConfigured =
     Boolean(createRoomTransport) || hasSupabaseConfig()
@@ -309,6 +314,10 @@ function App({
   useEffect(() => {
     buzzEnabledRef.current = buzzEnabled
   }, [buzzEnabled])
+
+  useEffect(() => {
+    buzzOpenRef.current = buzzOpen
+  }, [buzzOpen])
 
   useEffect(() => {
     if (viewMode === 'projector') return
@@ -376,12 +385,17 @@ function App({
           kind: 'buzz_config',
           hostToken: hostTokenRef.current,
           enabled: buzzEnabledRef.current,
+          open: buzzOpenRef.current,
         })
         syncChannelRef.current?.postMessage({
           type: 'PROJECTOR_READY',
           gameId: currentGame,
         })
-      } else if (msg.kind === 'buzz' && buzzEnabledRef.current) {
+      } else if (
+        msg.kind === 'buzz' &&
+        buzzEnabledRef.current &&
+        buzzOpenRef.current
+      ) {
         setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
       }
     })
@@ -395,16 +409,31 @@ function App({
     setRoomStatus('idle')
     setViewerCount(0)
     setBuzzEnabled(false)
+    setBuzzOpen(false)
     setBuzzEntries([])
   }, [])
 
   const handleToggleBuzz = useCallback((enabled: boolean) => {
     setBuzzEnabled(enabled)
+    setBuzzOpen(false)
     if (!enabled) setBuzzEntries([])
     roomTransportRef.current?.send({
       kind: 'buzz_config',
       hostToken: hostTokenRef.current,
       enabled,
+      open: false,
+    })
+  }, [])
+
+  const handleToggleBuzzOpen = useCallback(() => {
+    const next = !buzzOpenRef.current
+    buzzOpenRef.current = next
+    setBuzzOpen(next)
+    roomTransportRef.current?.send({
+      kind: 'buzz_config',
+      hostToken: hostTokenRef.current,
+      enabled: buzzEnabledRef.current,
+      open: next,
     })
   }, [])
 
@@ -518,7 +547,12 @@ function App({
       </nav>
 
       {hostRoomId && buzzEnabled && (
-        <HostBuzzBar entries={buzzEntries} onClear={handleClearBuzz} />
+        <HostBuzzBar
+          entries={buzzEntries}
+          buzzOpen={buzzOpen}
+          onToggleOpen={handleToggleBuzzOpen}
+          onClear={handleClearBuzz}
+        />
       )}
 
       <RoomProjectionModal

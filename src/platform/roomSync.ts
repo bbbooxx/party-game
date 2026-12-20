@@ -17,6 +17,7 @@ export type RoomMessage =
       kind: 'buzz_config'
       hostToken: string
       enabled: boolean
+      open?: boolean
     }
   | {
       kind: 'buzz'

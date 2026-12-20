@@ -23,17 +23,23 @@ afterEach(() => {
 
 describe('Remote QR room projection and buzz ordering', () => {
   it('shows setup notice and disables room creation when Supabase env is missing', async () => {
-    const user = userEvent.setup()
-    render(<App mode="host" channelName="remote-unconfigured" />)
+    vi.stubEnv('VITE_SUPABASE_URL', '')
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '')
+    try {
+      const user = userEvent.setup()
+      render(<App mode="host" channelName="remote-unconfigured" />)
 
-    await user.click(screen.getByRole('button', { name: '手機投影' }))
-    const dialog = screen.getByRole('dialog', { name: '手機與平板投影房間' })
-    expect(within(dialog).getByRole('note')).toHaveTextContent(
-      'VITE_SUPABASE_URL',
-    )
-    expect(
-      within(dialog).getByRole('button', { name: '建立投影房間' }),
-    ).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: '手機投影' }))
+      const dialog = screen.getByRole('dialog', { name: '手機與平板投影房間' })
+      expect(within(dialog).getByRole('note')).toHaveTextContent(
+        'VITE_SUPABASE_URL',
+      )
+      expect(
+        within(dialog).getByRole('button', { name: '建立投影房間' }),
+      ).toBeDisabled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('syncs game switches over the room bridge and hides/shows the buzz UI cleanly', async () => {
@@ -126,8 +132,21 @@ describe('Remote QR room projection and buzz ordering', () => {
       viewer.getByRole('region', { name: '舉手搶答控制列' }),
     ).toBeInTheDocument()
 
-    // Another player buzzes first via transport directly, then this viewer buzzes second
+    // Starts locked until host explicitly clicks 開放搶答
+    expect(
+      viewer.getByRole('button', { name: '等待主持人開放…' }),
+    ).toBeDisabled()
+
     const extraPlayer = hub.connect('viewer')
+    act(() => {
+      extraPlayer.send({ kind: 'buzz', clientId: 'p-early', name: '偷跑王' })
+    })
+    expect(buzzBar.textContent).not.toContain('偷跑王')
+
+    // Host opens buzzing -> viewer button unlocks and host records arrival order
+    await user.click(within(buzzBar).getByRole('button', { name: '開放搶答' }))
+    expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
+
     act(() => {
       extraPlayer.send({ kind: 'buzz', clientId: 'p-first', name: '小美' })
     })
@@ -142,6 +161,12 @@ describe('Remote QR room projection and buzz ordering', () => {
     await user.click(within(buzzBar).getByRole('button', { name: '清空' }))
     expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
     expect(buzzBar.textContent).toContain('等待觀眾舉手')
+
+    // Host locks buzzing again -> viewer button returns to locked waiting state
+    await user.click(within(buzzBar).getByRole('button', { name: '鎖定搶答' }))
+    expect(
+      viewer.getByRole('button', { name: '等待主持人開放…' }),
+    ).toBeDisabled()
 
     extraPlayer.close()
     void viewerTransport

@@ -1,10 +1,11 @@
-import { Check, Hand } from 'lucide-react'
+import { Check, Hand, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { loadSavedNickname, saveNickname } from './roomSync'
 import { PAPER_THEME } from './theme'
 
 export interface ViewerBuzzPanelProps {
   enabled: boolean
+  open: boolean
   buzzed: boolean
   onBuzz: (name: string) => void
 }
@@ -15,6 +16,7 @@ export interface ViewerBuzzPanelProps {
  */
 export function ViewerBuzzPanel({
   enabled,
+  open,
   buzzed,
   onBuzz,
 }: ViewerBuzzPanelProps) {
@@ -22,8 +24,10 @@ export function ViewerBuzzPanel({
 
   if (!enabled) return null
 
+  const canPress = open && !buzzed
+
   const handleBuzzClick = () => {
-    if (buzzed) return
+    if (!canPress) return
     const trimmed = nickname.trim()
     saveNickname(trimmed)
     onBuzz(trimmed || '匿名玩家')
@@ -60,11 +64,15 @@ export function ViewerBuzzPanel({
         />
         <button
           type="button"
-          disabled={buzzed}
+          disabled={!canPress}
           onClick={handleBuzzClick}
-          className="flex min-h-14 w-full touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-medium tracking-[0.2em] shadow-md transition active:scale-[0.98] disabled:cursor-default disabled:opacity-80"
+          className="flex min-h-14 w-full touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-medium tracking-[0.2em] shadow-md transition active:scale-[0.98] disabled:cursor-default disabled:opacity-70"
           style={{
-            backgroundColor: buzzed ? '#2F855A' : PAPER_THEME.frameOuter,
+            backgroundColor: buzzed
+              ? '#2F855A'
+              : open
+                ? PAPER_THEME.frameOuter
+                : PAPER_THEME.inkMuted,
             color: PAPER_THEME.canvasBackground,
           }}
         >
@@ -73,10 +81,15 @@ export function ViewerBuzzPanel({
               <Check className="h-5 w-5" aria-hidden="true" />
               已舉手
             </>
-          ) : (
+          ) : open ? (
             <>
               <Hand className="h-5 w-5" aria-hidden="true" />
               舉手搶答
+            </>
+          ) : (
+            <>
+              <Lock className="h-5 w-5" aria-hidden="true" />
+              等待主持人開放…
             </>
           )}
         </button>
