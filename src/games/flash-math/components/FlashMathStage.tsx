@@ -1,3 +1,4 @@
+import { ReadyCover } from '../../../platform/ReadyCover'
 import { PAPER_THEME } from '../../../platform/theme'
 import type {
   FlashMathOperator,
@@ -125,37 +126,22 @@ export function FlashMathStage({
         role="region"
         aria-label={isProjector ? '算什麼東西投影待機畫面' : '閃卡心算舞台'}
         data-phase="standby"
-        className={`flex w-full ${cardWidthClass} flex-col items-center justify-center rounded-2xl border-2 px-8 py-12 text-center shadow-sm select-none`}
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-          color: PAPER_THEME.inkDefault,
-        }}
+        className={`flex w-full ${cardWidthClass} items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3`}
+        style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >
-        <h2
-          className={
-            isProjector
-              ? 'text-5xl font-normal tracking-[0.26em] sm:text-7xl'
-              : 'text-4xl font-normal tracking-[0.24em] sm:text-5xl'
-          }
-        >
-          算什麼東西
-        </h2>
         <div
-          className="my-6 h-0.5 w-24"
-          style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
-          aria-hidden="true"
-        />
-        <p
-          className={
-            isProjector
-              ? 'text-xl tracking-widest sm:text-2xl'
-              : 'text-base tracking-widest sm:text-lg'
-          }
-          style={{ color: PAPER_THEME.inkMuted }}
+          className="h-full w-full rounded-xl border-2"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
         >
-          準備開始，請專注螢幕
-        </p>
+          <ReadyCover
+            title="算什麼東西"
+            subtitle="準備開始，請專注螢幕"
+            size={variant}
+          />
+        </div>
       </div>
     )
   }

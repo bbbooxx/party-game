@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
+import { ReadyCover } from '../../platform/ReadyCover'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -57,32 +58,23 @@ export function TextDisassembleProjector({
         <div
           role="region"
           aria-label="投影待機畫面"
-          className="flex aspect-square w-full max-w-[min(88vh,88vw,720px)] items-center justify-center rounded-2xl p-3 shadow-lg"
+          className="flex aspect-square w-full max-w-[min(88vw,78dvh,640px)] items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3 landscape:max-w-[min(68dvh,560px)]"
           style={{
             backgroundColor: PAPER_THEME.frameOuter,
           }}
         >
           <div
-            className="flex h-full w-full flex-col items-center justify-center gap-6 rounded-xl border-2 px-8 text-center select-none"
+            className="h-full w-full rounded-xl border-2"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
             }}
           >
-            <h1 className="text-5xl font-normal tracking-[0.28em] sm:text-7xl">
-              文字解體
-            </h1>
-            <div
-              className="h-0.5 w-24"
-              style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
-              aria-hidden="true"
+            <ReadyCover
+              title="文字解體"
+              subtitle="準備中，請稍候"
+              size="projector"
             />
-            <p
-              className="text-base tracking-widest sm:text-xl"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              準備中，請稍候
-            </p>
           </div>
         </div>
       ) : (

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Sparkles } from 'lucide-react'
+import { ReadyCover } from '../../../platform/ReadyCover'
 import { PAPER_THEME } from '../../../platform/theme'
 import type {
   EnglishScrambleProjectorState,
@@ -55,30 +55,26 @@ export function EnglishScrambleStage({
       <section
         aria-label="瞎拼英文投影待機畫面"
         data-phase="standby"
-        className={`relative mx-auto flex aspect-square flex-col items-center justify-center rounded-3xl border-[10px] p-8 text-center shadow-md ${MAX_DISPLAY_WIDTH_CLASS[variant]}`}
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameOuter,
-          boxShadow: `inset 0 0 0 3px ${PAPER_THEME.frameInnerGold}`,
-        }}
+        className={`mx-auto flex aspect-square items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3 ${
+          variant === 'projector'
+            ? 'w-full max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
+            : 'w-full max-w-[min(92vw,520px)]'
+        }`}
+        style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >
-        <Sparkles
-          className="mb-4 h-10 w-10 opacity-70"
-          style={{ color: PAPER_THEME.frameInnerGold }}
-          aria-hidden="true"
-        />
-        <h2
-          className="text-3xl tracking-[0.25em] sm:text-4xl"
-          style={{ color: PAPER_THEME.inkDefault }}
+        <div
+          className="h-full w-full rounded-xl border-2"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
         >
-          瞎拼英文
-        </h2>
-        <p
-          className="mt-3 text-base tracking-widest sm:text-lg"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          準備好重組字母了嗎？
-        </p>
+          <ReadyCover
+            title="瞎拼英文"
+            subtitle="準備好重組字母了嗎？"
+            size={variant}
+          />
+        </div>
       </section>
     )
   }

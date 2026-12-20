@@ -16,7 +16,7 @@ export function FullscreenButton({
 }: FullscreenButtonProps) {
   const variantClasses =
     variant === 'floating'
-      ? 'fixed right-4 bottom-4 rounded-full px-3 py-2 text-xs opacity-40 shadow-sm hover:opacity-100 focus-visible:opacity-100'
+      ? 'fixed top-4 right-4 z-30 rounded-full px-3 py-2 text-xs opacity-50 shadow-sm hover:opacity-100 focus-visible:opacity-100'
       : 'rounded-xl px-3 py-1.5 text-sm hover:opacity-90'
 
   return (
