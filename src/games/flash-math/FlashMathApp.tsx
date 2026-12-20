@@ -445,15 +445,51 @@ export function FlashMathApp({
           <SkipForward className="h-4 w-4" aria-hidden="true" />
           <span>下一題</span>
         </button>
+      </section>
 
-        {viewMode === 'host' && (
-          <>
+      {/* Dual-window projector controls (Host Console only) */}
+      {viewMode === 'host' && (
+        <section
+          aria-label="雙視窗投影控制"
+          className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
+            >
+              雙視窗投影
+            </span>
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={() => void toggleFullscreen()}
+              variant="inline"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenProjector}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              <span>開啟投影視窗</span>
+            </button>
             <button
               type="button"
               onClick={handleStandby}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-90"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
               style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
+                backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
                 color: PAPER_THEME.inkDefault,
               }}
@@ -461,43 +497,24 @@ export function FlashMathApp({
               <MonitorOff className="h-4 w-4" aria-hidden="true" />
               <span>回到待機</span>
             </button>
-            <button
-              type="button"
-              onClick={handleOpenProjector}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-90"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.frameOuter,
-              }}
+          </div>
+          {popupBlocked && (
+            <p
+              role="alert"
+              className="text-center text-xs tracking-wider"
+              style={{ color: '#C53030' }}
             >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span>開啟投影視窗</span>
-            </button>
-            <FullscreenButton
-              isFullscreen={isFullscreen}
-              onToggle={() => void toggleFullscreen()}
-              variant="inline"
-            />
-          </>
-        )}
-      </section>
-
-      {popupBlocked && (
-        <p
-          role="alert"
-          className="text-center text-xs tracking-wider"
-          style={{ color: '#C53030' }}
-        >
-          瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
-        </p>
+              瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
+            </p>
+          )}
+        </section>
       )}
 
       {/* Host-only Answer & Sequence Preview */}
       {viewMode === 'host' && (
         <section
           aria-label="主持人題目預覽"
-          className="w-full rounded-2xl border p-4 shadow-sm sm:p-5"
+          className="w-full rounded-2xl border p-4 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -556,7 +573,7 @@ export function FlashMathApp({
       {/* Game Configuration Panel */}
       <section
         aria-label="題目設定"
-        className="flex w-full flex-col gap-5 rounded-2xl border p-4 shadow-sm sm:p-5"
+        className="flex w-full flex-col gap-4 rounded-2xl border p-4 shadow-sm"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,
@@ -632,7 +649,13 @@ export function FlashMathApp({
 
         {/* Operator Switches */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <span>答案允許負數</span>
             <input
               type="checkbox"
@@ -642,7 +665,13 @@ export function FlashMathApp({
             />
             <SwitchTrack checked={config.allowNegative} />
           </label>
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <span>乘除 ×÷</span>
             <input
               type="checkbox"
@@ -652,7 +681,13 @@ export function FlashMathApp({
             />
             <SwitchTrack checked={config.allowMulDiv} />
           </label>
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <span>平方 x²</span>
             <input
               type="checkbox"
@@ -662,7 +697,13 @@ export function FlashMathApp({
             />
             <SwitchTrack checked={config.allowSquare} />
           </label>
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <span>開根號 √</span>
             <input
               type="checkbox"

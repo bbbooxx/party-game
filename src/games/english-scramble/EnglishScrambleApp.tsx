@@ -15,6 +15,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GameHeader } from '../../platform/GameHeader'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
@@ -26,6 +27,7 @@ import {
   type SyncChannel,
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
+import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import {
   type AppViewMode,
@@ -223,6 +225,7 @@ export function EnglishScrambleApp({
   const [isDraftSynced, setIsDraftSynced] = useState(false)
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(ENGLISH_SCRAMBLE_GAME_ID)
+  const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   const syncChannelRef =
     useRef<SyncChannel<EnglishScrambleProjectorState> | null>(null)
@@ -678,7 +681,7 @@ export function EnglishScrambleApp({
         {viewMode === 'host' && (
           <section
             aria-label="雙視窗投影控制"
-            className="flex w-full flex-col gap-2.5 rounded-2xl border p-3.5 shadow-sm"
+            className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -700,47 +703,53 @@ export function EnglishScrambleApp({
                     : '待機中'}
                 </span>
               </div>
+              <FullscreenButton
+                isFullscreen={isFullscreen}
+                onToggle={() => void toggleFullscreen()}
+                variant="inline"
+              />
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenProjector}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  開啟投影視窗
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePushToProjector}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs tracking-wider transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  推送題目
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSetStandby}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
-                >
-                  <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  回到待機
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenProjector}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                開啟投影視窗
+              </button>
+              <button
+                type="button"
+                onClick={handlePushToProjector}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                推送題目
+              </button>
+              <button
+                type="button"
+                onClick={handleSetStandby}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <MonitorOff className="h-4 w-4" aria-hidden="true" />
+                回到待機
+              </button>
             </div>
 
             {popupBlocked && (
@@ -784,7 +793,7 @@ export function EnglishScrambleApp({
         {/* Layout mode & Case mode controls */}
         <section
           aria-label="排列與大小寫設定"
-          className="flex w-full flex-col gap-3 rounded-2xl border p-3.5 shadow-sm"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -897,7 +906,7 @@ export function EnglishScrambleApp({
             style={{ borderColor: PAPER_THEME.frameInnerGold }}
           >
             <label
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
@@ -914,7 +923,7 @@ export function EnglishScrambleApp({
             </label>
 
             <label
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
@@ -931,7 +940,7 @@ export function EnglishScrambleApp({
             </label>
 
             <label
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider whitespace-nowrap"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
@@ -952,12 +961,12 @@ export function EnglishScrambleApp({
         {/* Custom English input (Host only) + preset bank random draw */}
         <section
           aria-label="出題與示範題庫"
-          className="flex w-full flex-col gap-2.5"
+          className="flex w-full flex-col gap-4"
         >
           {viewMode === 'host' && (
             <form
               onSubmit={handleSubmit}
-              className="flex w-full flex-col gap-2 rounded-2xl border p-3.5 shadow-sm"
+              className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
               style={{
                 backgroundColor: PAPER_THEME.canvasBackground,
                 borderColor: PAPER_THEME.frameInnerGold,

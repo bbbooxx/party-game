@@ -731,7 +731,7 @@ export function TextDisassembleApp({
         {viewMode === 'host' && (
           <section
             aria-label="投影與雙視窗控制"
-            className="flex w-full flex-col gap-2 rounded-2xl border p-3 shadow-sm"
+            className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -816,7 +816,7 @@ export function TextDisassembleApp({
         {/* Difficulty presets + 4 independent switches */}
         <section
           aria-label="難度與提示設定"
-          className="flex w-full flex-col gap-3 rounded-2xl border p-3.5 shadow-sm"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -867,7 +867,7 @@ export function TextDisassembleApp({
             ).map(([key, label]) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs whitespace-nowrap transition hover:opacity-90 sm:text-sm"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -889,7 +889,7 @@ export function TextDisassembleApp({
         {/* Custom word input (Host only) + preset bank random draw */}
         <section
           aria-label="出題與示範題庫"
-          className="flex w-full flex-col gap-2.5"
+          className="flex w-full flex-col gap-4"
         >
           {viewMode === 'host' && (
             <form
@@ -986,7 +986,7 @@ export function TextDisassembleApp({
         {viewMode === 'host' && charTrees.length > 0 && (
           <section
             aria-label="單字拆解微調"
-            className="flex w-full flex-col gap-2 rounded-2xl border p-3.5 shadow-sm"
+            className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,

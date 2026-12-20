@@ -414,8 +414,38 @@ export function BopomofoPartyApp({
           />
         )}
 
-        <div
-          className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-xl border px-5 py-3 shadow-sm"
+        <section
+          aria-label="雙視窗投影控制"
+          className="flex w-full flex-wrap items-center justify-center gap-2.5 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleOpenProjector}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span>開啟投影視窗</span>
+          </button>
+
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={() => void toggleFullscreen()}
+            variant="inline"
+          />
+        </section>
+
+        <section
+          aria-label="注音規則設定"
+          className="flex w-full flex-wrap items-center justify-center gap-3 rounded-2xl border p-4 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -454,35 +484,7 @@ export function BopomofoPartyApp({
             <SwitchTrack checked={includeAllZhuyin} />
             <span>含全部 37 個注音</span>
           </label>
-        </div>
-
-        <div
-          className="flex w-full flex-wrap items-center justify-center gap-2.5 rounded-xl border px-5 py-3 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleOpenProjector}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            <span>開啟投影視窗</span>
-          </button>
-
-          <FullscreenButton
-            isFullscreen={isFullscreen}
-            onToggle={() => void toggleFullscreen()}
-            variant="inline"
-          />
-        </div>
+        </section>
 
         {popupBlocked && (
           <p
