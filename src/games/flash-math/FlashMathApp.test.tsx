@@ -18,7 +18,7 @@ describe('FlashMathApp', () => {
     render(<FlashMathApp channelName="fm-solo-default" />)
 
     expect(
-      screen.getByRole('button', { name: /單機遊玩（防劇透）/ }),
+      screen.getByRole('button', { name: /單機遊玩/ }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(
       screen.queryByTestId('host-equation-preview'),

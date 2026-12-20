@@ -35,6 +35,8 @@ export interface BopomofoPartyAppProps {
   channelName?: string
 }
 
+const CUSTOM_TOPIC_OPTION = '__custom__'
+
 export function BopomofoPartyApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: BopomofoPartyAppProps) {
@@ -42,6 +44,7 @@ export function BopomofoPartyApp({
   const [allowDuplicate, setAllowDuplicate] = useState(false)
   const [includeAllZhuyin, setIncludeAllZhuyin] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
+  const [customTopic, setCustomTopic] = useState('')
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(BOPOMOFO_PARTY_GAME_ID)
   const [round, setRound] = useState<BopomofoRound>(() =>
@@ -180,11 +183,43 @@ export function BopomofoPartyApp({
       handleRerollTopic()
       return
     }
+    if (nextTopic === CUSTOM_TOPIC_OPTION) {
+      const trimmed = customTopic.trim()
+      if (!trimmed) return
+      const nextRound: BopomofoRound = {
+        roundId: round.roundId + 1,
+        mode: 'topic',
+        symbols: [round.symbols[0]],
+        topic: trimmed,
+        symbolVersions: [round.symbolVersions?.[0] ?? 1],
+        topicVersion: (round.topicVersion ?? 0) + 1,
+      }
+      setRound(nextRound)
+      broadcastState(nextRound)
+      return
+    }
     const nextRound: BopomofoRound = {
       roundId: round.roundId + 1,
       mode: 'topic',
       symbols: [round.symbols[0]],
       topic: nextTopic,
+      symbolVersions: [round.symbolVersions?.[0] ?? 1],
+      topicVersion: (round.topicVersion ?? 0) + 1,
+    }
+    setRound(nextRound)
+    broadcastState(nextRound)
+  }
+
+  const handleCustomTopicChange = (value: string) => {
+    setCustomTopic(value)
+    if (mode !== 'topic' || selectedTopic !== CUSTOM_TOPIC_OPTION) return
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const nextRound: BopomofoRound = {
+      roundId: round.roundId + 1,
+      mode: 'topic',
+      symbols: [round.symbols[0]],
+      topic: trimmed,
       symbolVersions: [round.symbolVersions?.[0] ?? 1],
       topicVersion: (round.topicVersion ?? 0) + 1,
     }
@@ -328,6 +363,7 @@ export function BopomofoPartyApp({
                       {topic}
                     </option>
                   ))}
+                  <option value={CUSTOM_TOPIC_OPTION}>自訂主題…</option>
                 </select>
                 <ChevronDown
                   className="pointer-events-none absolute right-2.5 h-4 w-4 opacity-70"
@@ -367,6 +403,23 @@ export function BopomofoPartyApp({
           )}
         </div>
 
+        {mode === 'topic' && selectedTopic === CUSTOM_TOPIC_OPTION && (
+          <input
+            type="text"
+            aria-label="自訂主題內容"
+            maxLength={20}
+            value={customTopic}
+            onChange={(e) => handleCustomTopicChange(e.target.value)}
+            placeholder="輸入自訂主題（如：辦公室同事、早餐店）"
+            className="w-full max-w-sm rounded-xl border px-3.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#2F3B52]"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          />
+        )}
+
         <div
           className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-xl border px-5 py-3 shadow-sm"
           style={{
@@ -397,13 +450,19 @@ export function BopomofoPartyApp({
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <div
+          className="flex w-full flex-wrap items-center justify-center gap-2.5 rounded-xl border px-5 py-3 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
           <button
             type="button"
             onClick={handleOpenProjector}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
             style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
+              backgroundColor: PAPER_THEME.pageBackground,
               borderColor: PAPER_THEME.frameInnerGold,
               color: PAPER_THEME.inkDefault,
             }}

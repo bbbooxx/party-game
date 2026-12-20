@@ -344,57 +344,49 @@ export function FlashMathApp({
           閃卡心算搶答 · 由左至右依序計算，保證全程整數
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <div
-            role="group"
-            aria-label="顯示模式"
-            className="inline-flex rounded-full border p-1 shadow-xs"
+        <div
+          role="group"
+          aria-label="顯示模式"
+          className="inline-flex w-full max-w-[min(92vw,520px)] items-center rounded-2xl border p-1 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <button
+            type="button"
+            aria-pressed={viewMode === 'solo'}
+            onClick={() => setViewMode('solo')}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
             style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
+              backgroundColor:
+                viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
+              color:
+                viewMode === 'solo'
+                  ? PAPER_THEME.canvasBackground
+                  : PAPER_THEME.inkDefault,
             }}
           >
-            <button
-              type="button"
-              aria-pressed={viewMode === 'solo'}
-              onClick={() => setViewMode('solo')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs tracking-wider transition sm:text-sm"
-              style={{
-                backgroundColor:
-                  viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
-                color:
-                  viewMode === 'solo'
-                    ? PAPER_THEME.canvasBackground
-                    : PAPER_THEME.inkDefault,
-              }}
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span>單機遊玩（防劇透）</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'host'}
-              onClick={() => setViewMode('host')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs tracking-wider transition sm:text-sm"
-              style={{
-                backgroundColor:
-                  viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
-                color:
-                  viewMode === 'host'
-                    ? PAPER_THEME.canvasBackground
-                    : PAPER_THEME.inkDefault,
-              }}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>主持人控制台</span>
-            </button>
-          </div>
-
-          <FullscreenButton
-            isFullscreen={isFullscreen}
-            onToggle={() => void toggleFullscreen()}
-            variant="inline"
-          />
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>單機遊玩</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'host'}
+            onClick={() => setViewMode('host')}
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
+            style={{
+              backgroundColor:
+                viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
+              color:
+                viewMode === 'host'
+                  ? PAPER_THEME.canvasBackground
+                  : PAPER_THEME.inkDefault,
+            }}
+          >
+            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>主持人控制台</span>
+          </button>
         </div>
       </header>
 
@@ -495,6 +487,11 @@ export function FlashMathApp({
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
               <span>開啟投影視窗</span>
             </button>
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={() => void toggleFullscreen()}
+              variant="inline"
+            />
           </>
         )}
       </section>

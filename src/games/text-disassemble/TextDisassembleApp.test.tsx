@@ -484,12 +484,12 @@ describe('TextDisassembleApp', () => {
     expect(within(tweakPanel).getByText('韋字底')).toBeInTheDocument()
   })
 
-  it('defaults to 單機遊玩（防劇透） mode with zero answer spoilers in the DOM while keeping solo play controls', () => {
+  it('defaults to 單機遊玩 mode with zero answer spoilers in the DOM while keeping solo play controls', () => {
     const { container } = render(<TextDisassembleApp />)
 
     const modeGroup = screen.getByRole('group', { name: '遊玩模式' })
     const soloBtn = within(modeGroup).getByRole('button', {
-      name: /單機遊玩（防劇透）/,
+      name: /單機遊玩/,
     })
     const hostBtn = within(modeGroup).getByRole('button', {
       name: /主持人控制台/,
@@ -566,7 +566,7 @@ describe('TextDisassembleApp', () => {
     ).toBeInTheDocument()
 
     // Switching back to solo hides host panel & auto-collapses tweak panel
-    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
     expect(
       screen.queryByRole('region', { name: '單字拆解微調' }),
     ).not.toBeInTheDocument()
@@ -592,7 +592,7 @@ describe('TextDisassembleApp', () => {
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
     const cover = screen.getByRole('region', { name: '準備畫面' })
     expect(cover).toBeInTheDocument()
     expect(within(cover).queryAllByRole('button')).toHaveLength(0)
@@ -604,7 +604,7 @@ describe('TextDisassembleApp', () => {
 
     // Cover again, then external 下一題 draws a new puzzle and stays covered until 翻開題目
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    await user.click(screen.getByRole('button', { name: /單機遊玩（防劇透）/ }))
+    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
     await user.click(screen.getByRole('button', { name: /下一題/ }))
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /翻開題目/ }))

@@ -40,13 +40,6 @@ export function BopomofoStage({
             fontFamily: PAPER_THEME.fontFamily,
           }}
         >
-          <span
-            className="pointer-events-none absolute top-4 left-5 text-xs tracking-[0.28em] opacity-55 select-none sm:text-sm"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            詞擅團體
-          </span>
-
           {covered ? (
             <ReadyCover
               title="詞擅團體"
@@ -55,6 +48,12 @@ export function BopomofoStage({
             />
           ) : (
           <>
+          <span
+            className="pointer-events-none absolute top-4 left-5 text-xs tracking-[0.28em] opacity-55 select-none sm:text-sm"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            詞擅團體
+          </span>
           {round.mode === 'topic' && round.topic && (
             <motion.div
               key={`topic-${round.topicVersion ?? 1}-${round.topic}`}

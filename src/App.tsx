@@ -352,8 +352,8 @@ function App({
   const viewerRoomId =
     explicitRoomId !== undefined ? explicitRoomId : resolveRoomIdFromUrl()
   const [activeGameId, setActiveGameId] = useState<string>(resolveInitialGameId)
-  // Games opened via the top nav start behind a 「準備好了嗎？」 cover to avoid spoilers
-  const [coverOnMount, setCoverOnMount] = useState(false)
+  // Games start behind a 「準備好了嗎？」 cover on initial load and nav switch to avoid spoilers
+  const [coverOnMount, setCoverOnMount] = useState(true)
   const syncChannelRef = useRef<SyncChannel | null>(null)
 
   // Remote QR room state (Host side)
@@ -559,46 +559,18 @@ function App({
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="text-xs tracking-widest"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              派對遊戲
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PARTY_GAMES.map((game) => {
-                const isActive = activeGameId === game.id
-                return (
-                  <button
-                    key={game.id}
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    disabled={game.status !== 'active'}
-                    onClick={() => handleSelectGame(game.id)}
-                    className="cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                    style={{
-                      backgroundColor: isActive
-                        ? PAPER_THEME.frameOuter
-                        : PAPER_THEME.pageBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: isActive
-                        ? PAPER_THEME.canvasBackground
-                        : PAPER_THEME.inkDefault,
-                    }}
-                  >
-                    {game.name}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
+          <span
+            className="order-1 shrink-0 text-xs tracking-widest whitespace-nowrap"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            派對遊戲
+          </span>
 
           <button
             type="button"
             onClick={() => setIsRoomModalOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 sm:text-sm"
+            className="order-2 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 sm:order-3 sm:text-sm"
             style={{
               backgroundColor: hostRoomId
                 ? PAPER_THEME.frameOuter
@@ -618,6 +590,33 @@ function App({
               <span>裝置互動</span>
             )}
           </button>
+
+          <div className="order-3 flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-2 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
+            {PARTY_GAMES.map((game) => {
+              const isActive = activeGameId === game.id
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  disabled={game.status !== 'active'}
+                  onClick={() => handleSelectGame(game.id)}
+                  className="shrink-0 cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{
+                    backgroundColor: isActive
+                      ? PAPER_THEME.frameOuter
+                      : PAPER_THEME.pageBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: isActive
+                      ? PAPER_THEME.canvasBackground
+                      : PAPER_THEME.inkDefault,
+                  }}
+                >
+                  {game.name}
+                </button>
+              )
+            })}
+          </div>
         </div>
       </nav>
 

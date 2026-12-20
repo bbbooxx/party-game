@@ -126,7 +126,18 @@ describe('EnglishWordCueApp', () => {
     expect(screen.getByRole('combobox', { name: '主題選擇' })).toHaveValue(
       RANDOM_TOPIC_OPTION,
     )
-    expect(topicEl()).not.toBe(targetTopic)
+    // Custom topic input updates the displayed topic live
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '主題選擇' }),
+      '__custom__',
+    )
+    await user.type(
+      screen.getByRole('textbox', { name: '自訂主題內容' }),
+      '電影名稱',
+    )
+    expect(within(stage).getByTestId('word-cue-topic')).toHaveTextContent(
+      '電影名稱',
+    )
   })
 
   it('shows 允許重複字母 toggle only in bookend mode and hides it in topic mode', async () => {

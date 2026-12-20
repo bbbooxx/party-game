@@ -161,6 +161,16 @@ describe('BopomofoPartyApp', () => {
       topicBeforeSymbolReroll,
     )
     expect(getDisplayedSymbols()[0]).not.toBe(symbolBeforeReroll)
+
+    // Custom topic input updates the displayed topic live
+    await user.selectOptions(select, '__custom__')
+    await user.type(
+      screen.getByRole('textbox', { name: '自訂主題內容' }),
+      '辦公室同事',
+    )
+    expect(within(stage).getByTestId('bopomofo-topic')).toHaveTextContent(
+      '辦公室同事',
+    )
   })
 
   it('opens projector window as a popup matching TextDisassembleApp (no noopener)', async () => {

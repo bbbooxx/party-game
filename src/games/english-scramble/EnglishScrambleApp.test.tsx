@@ -29,7 +29,7 @@ describe('EnglishScrambleApp', () => {
     )
 
     expect(
-      screen.getByRole('button', { name: /單機遊玩（防劇透）/ }),
+      screen.getByRole('button', { name: /單機遊玩/ }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByLabelText('英文題目')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('中文提示（選填）')).not.toBeInTheDocument()

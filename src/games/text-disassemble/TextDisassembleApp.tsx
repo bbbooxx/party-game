@@ -292,6 +292,9 @@ export function TextDisassembleApp({
     setIsSoloCovered(nextMode === 'solo')
     if (nextMode === 'solo') {
       setIsTweakExpanded(false)
+      // Decouple solo play from projector / 裝置互動 pushes
+      isDraftSyncedRef.current = false
+      setIsDraftSynced(false)
     }
   }, [viewMode])
 
@@ -573,7 +576,7 @@ export function TextDisassembleApp({
             type="button"
             aria-pressed={viewMode === 'solo'}
             onClick={() => handleSelectViewMode('solo')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
             style={{
               backgroundColor:
                 viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
@@ -584,13 +587,13 @@ export function TextDisassembleApp({
             }}
           >
             <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            單機遊玩（防劇透）
+            單機遊玩
           </button>
           <button
             type="button"
             aria-pressed={viewMode === 'host'}
             onClick={() => handleSelectViewMode('host')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-[0.99]"
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
             style={{
               backgroundColor:
                 viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
