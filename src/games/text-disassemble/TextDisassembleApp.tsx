@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
+import { GameHeader } from '../../platform/GameHeader'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -550,17 +551,10 @@ export function TextDisassembleApp({
         fontFamily: PAPER_THEME.fontFamily,
       }}
     >
-      <header className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-normal tracking-widest sm:text-3xl">
-          文字解體
-        </h1>
-        <p
-          className="text-sm tracking-wide"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          觀察散落的偏旁部件，拼出原本的詞彙
-        </p>
-      </header>
+      <GameHeader
+        title="文字解體"
+        subtitle="觀察散落的偏旁部件，拼出原本的詞彙"
+      />
 
       <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center justify-start gap-4">
         {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
@@ -626,6 +620,112 @@ export function TextDisassembleApp({
             motionPreference={motionPreference}
           />
         )}
+
+        {/* Primary action bar directly below stage (matches all other games) */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {isCovered ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsSoloCovered(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                翻開題目
+              </button>
+              <button
+                type="button"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                下一題
+              </button>
+            </>
+          ) : phase === 'scrambled' ? (
+            <>
+              <button
+                type="button"
+                onClick={handleReveal}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                公布解答
+              </button>
+              <button
+                type="button"
+                onClick={handleReshuffle}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Shuffle className="h-4 w-4" aria-hidden="true" />
+                重新打亂
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleReveal}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                重播組裝動畫
+              </button>
+              <button
+                type="button"
+                onClick={handleRestoreScrambled}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                一鍵復原打亂
+              </button>
+            </>
+          )}
+          <label
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            <span>組裝動畫</span>
+            <input
+              type="checkbox"
+              checked={enableRevealAnimation}
+              onChange={handleToggleRevealAnimation}
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={enableRevealAnimation} />
+          </label>
+        </div>
 
         {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
         {viewMode === 'host' && (
@@ -1027,114 +1127,6 @@ export function TextDisassembleApp({
           />
         )}
       </main>
-
-      <footer className="flex flex-wrap items-center justify-center gap-3">
-        {isCovered ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setIsSoloCovered(false)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              翻開題目
-            </button>
-            <button
-              type="button"
-              onClick={handleDrawRandomPreset}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <Dices className="h-4 w-4" aria-hidden="true" />
-              下一題
-            </button>
-          </>
-        ) : phase === 'scrambled' ? (
-          <>
-            <button
-              type="button"
-              onClick={handleReveal}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              公布解答
-            </button>
-            <button
-              type="button"
-              onClick={handleReshuffle}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <Shuffle className="h-4 w-4" aria-hidden="true" />
-              重新打亂
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={handleReveal}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-6 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              重播組裝動畫
-            </button>
-            <button
-              type="button"
-              onClick={handleRestoreScrambled}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-5 py-2.5 text-base tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <Undo2 className="h-4 w-4" aria-hidden="true" />
-              一鍵復原打亂
-            </button>
-          </>
-        )}
-        <label
-          className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border px-4 py-2 text-sm whitespace-nowrap shadow-sm transition hover:opacity-90"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        >
-          <span>組裝動畫</span>
-          <input
-            type="checkbox"
-            checked={enableRevealAnimation}
-            onChange={handleToggleRevealAnimation}
-            className="peer sr-only"
-          />
-          <SwitchTrack checked={enableRevealAnimation} />
-        </label>
-      </footer>
     </div>
   )
 }

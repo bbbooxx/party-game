@@ -15,6 +15,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { GameHeader } from '../../platform/GameHeader'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -510,17 +511,10 @@ export function EnglishScrambleApp({
         fontFamily: PAPER_THEME.fontFamily,
       }}
     >
-      <header className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-normal tracking-widest sm:text-3xl">
-          瞎拼英文
-        </h1>
-        <p
-          className="text-sm tracking-wide"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          重組打亂的英文字母，猜出原本的單字或片語
-        </p>
-      </header>
+      <GameHeader
+        title="瞎拼英文"
+        subtitle="重組打亂的英文字母，猜出原本的單字或片語"
+      />
 
       <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center justify-start gap-4">
         {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}

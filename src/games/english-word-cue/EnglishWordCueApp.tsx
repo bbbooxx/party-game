@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
+import { GameHeader } from '../../platform/GameHeader'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -241,19 +242,14 @@ export function EnglishWordCueApp({
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-4 py-6 sm:py-8">
-      <header className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-3xl font-normal tracking-[0.2em] sm:text-4xl">
-          頭尾拼字
-        </h1>
-        <p
-          className="text-sm tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          {mode === 'bookend'
+      <GameHeader
+        title="頭尾拼字"
+        subtitle={
+          mode === 'bookend'
             ? '依開頭與結尾字母搶答英文單字（例如：C … R → CAR、CHAIR）'
-            : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'}
-        </p>
-      </header>
+            : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-center gap-3">
         <div

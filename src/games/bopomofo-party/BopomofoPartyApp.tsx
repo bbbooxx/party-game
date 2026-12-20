@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
+import { GameHeader } from '../../platform/GameHeader'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -236,19 +237,14 @@ export function BopomofoPartyApp({
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-4 py-6 sm:py-8">
-      <header className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-3xl font-normal tracking-[0.2em] sm:text-4xl">
-          詞擅團體
-        </h1>
-        <p
-          className="text-sm tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          {mode === 'pair'
+      <GameHeader
+        title="詞擅團體"
+        subtitle={
+          mode === 'pair'
             ? '依兩個注音符號搶答造詞（例如：ㄇㄆ → 門票）'
-            : '依主題與單一注音符號搶答說出符合的詞彙'}
-        </p>
-      </header>
+            : '依主題與單一注音符號搶答說出符合的詞彙'
+        }
+      />
 
       <div
         role="group"

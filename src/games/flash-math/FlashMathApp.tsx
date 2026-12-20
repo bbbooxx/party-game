@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
+import { GameHeader } from '../../platform/GameHeader'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -331,18 +332,13 @@ export function FlashMathApp({
   const isPlayingOrCountdown = phase === 'countdown' || phase === 'playing'
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto flex w-full max-w-[min(92vw,560px)] flex-col gap-5 px-4 py-6 sm:py-8">
       {/* Header & Mode Switch */}
       <header className="flex flex-col items-center gap-3 text-center">
-        <h1 className="text-3xl font-normal tracking-[0.22em] sm:text-4xl">
-          算什麼東西
-        </h1>
-        <p
-          className="text-sm tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          閃卡心算搶答 · 由左至右依序計算，保證全程整數
-        </p>
+        <GameHeader
+          title="算什麼東西"
+          subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
+        />
 
         <div
           role="group"
