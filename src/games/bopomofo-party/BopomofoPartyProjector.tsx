@@ -66,11 +66,11 @@ export function BopomofoPartyProjector({
         <div
           role="region"
           aria-label="詞擅團體投影待機畫面"
-          className="flex aspect-square w-full max-w-[min(88vw,78dvh,640px)] items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3 landscape:max-w-[min(68dvh,560px)]"
+          className="relative aspect-square w-full max-w-[min(88vw,78dvh,640px)] overflow-hidden rounded-2xl shadow-lg landscape:max-w-[min(68dvh,560px)]"
           style={{ backgroundColor: PAPER_THEME.frameOuter }}
         >
           <div
-            className="h-full w-full rounded-xl border-2"
+            className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,

@@ -183,7 +183,7 @@ export function PuzzleCanvas({
 
   return (
     <div
-      className={`w-full ${frameClassName} aspect-square rounded-2xl p-2.5 shadow-lg`}
+      className={`relative w-full ${frameClassName} aspect-square rounded-2xl shadow-lg`}
       style={{
         backgroundColor: PAPER_THEME.frameOuter,
       }}
@@ -196,7 +196,7 @@ export function PuzzleCanvas({
         data-reveal-run={String(revealRunId)}
         data-skip-color-phase={String(skipColorPhase)}
         data-motion-mode={motionMode}
-        className="relative h-full w-full overflow-hidden rounded-xl border-2 select-none"
+        className="absolute inset-2.5 overflow-hidden rounded-xl border-2 select-none sm:inset-3"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,

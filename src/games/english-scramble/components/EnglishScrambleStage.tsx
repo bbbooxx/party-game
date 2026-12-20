@@ -55,7 +55,7 @@ export function EnglishScrambleStage({
       <section
         aria-label="瞎拼英文投影待機畫面"
         data-phase="standby"
-        className={`mx-auto flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-2xl p-2.5 shadow-lg sm:p-3 ${
+        className={`relative mx-auto aspect-square shrink-0 overflow-hidden rounded-2xl shadow-lg ${
           variant === 'projector'
             ? 'w-full max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
             : 'w-full max-w-[min(92vw,560px)]'
@@ -63,7 +63,7 @@ export function EnglishScrambleStage({
         style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >
         <div
-          className="h-full w-full rounded-xl border-2"
+          className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,

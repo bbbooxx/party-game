@@ -36,11 +36,11 @@ export function StageFrame({
       role={role}
       aria-label={ariaLabel}
       {...dataAttributes}
-      className={`overflow-hidden rounded-2xl p-2.5 shadow-lg sm:p-3 ${sizeClass} ${className}`.trim()}
+      className={`relative overflow-hidden rounded-2xl shadow-lg ${sizeClass} ${className}`.trim()}
       style={{ backgroundColor: PAPER_THEME.frameOuter }}
     >
       <div
-        className={`relative h-full w-full overflow-hidden rounded-xl border-2 ${innerClassName}`.trim()}
+        className={`absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3 ${innerClassName}`.trim()}
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,

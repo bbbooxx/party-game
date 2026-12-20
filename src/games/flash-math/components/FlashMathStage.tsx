@@ -126,11 +126,11 @@ export function FlashMathStage({
         role="region"
         aria-label={isProjector ? '算什麼東西投影待機畫面' : '閃卡心算舞台'}
         data-phase="standby"
-        className={`flex w-full ${cardWidthClass} items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3`}
+        className={`relative w-full ${cardWidthClass} rounded-2xl shadow-lg`}
         style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >
         <div
-          className="h-full w-full rounded-xl border-2"
+          className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
