@@ -50,7 +50,7 @@ export function EnglishScrambleProjector({
 
   return (
     <div
-      className="relative flex min-h-screen w-full items-center justify-center p-4 sm:p-8"
+      className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden p-3 sm:p-6 landscape:p-2"
       style={{
         backgroundColor: PAPER_THEME.pageBackground,
         color: PAPER_THEME.inkDefault,

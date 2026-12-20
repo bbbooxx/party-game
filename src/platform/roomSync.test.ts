@@ -20,7 +20,7 @@ describe('roomSync helpers', () => {
     expect(url).toContain('mode=projector')
   })
 
-  it('deduplicates buzz entries and preserves host arrival order', () => {
+  it('deduplicates buzz entries, rejects blank nicknames, and preserves host arrival order', () => {
     let entries = appendBuzzEntry([], 'c1', '小明')
     entries = appendBuzzEntry(entries, 'c2', '小華')
     entries = appendBuzzEntry(entries, 'c1', '小明重複')
@@ -29,7 +29,6 @@ describe('roomSync helpers', () => {
     expect(entries).toEqual([
       { clientId: 'c1', name: '小明', order: 1 },
       { clientId: 'c2', name: '小華', order: 2 },
-      { clientId: 'c3', name: '匿名玩家', order: 3 },
     ])
   })
 
@@ -40,6 +39,7 @@ describe('roomSync helpers', () => {
       isRoomMessage({ kind: 'buzz_config', hostToken: 'T', enabled: true }),
     ).toBe(true)
     expect(isRoomMessage({ kind: 'reset_buzz', hostToken: 'T' })).toBe(true)
+    expect(isRoomMessage({ kind: 'room_closed', hostToken: 'T' })).toBe(true)
     expect(
       isRoomMessage({
         kind: 'game_sync',

@@ -27,15 +27,13 @@ export function BopomofoStage({
         data-covered={covered}
         className={`w-full rounded-2xl p-2.5 shadow-lg sm:p-3 ${
           isProjector
-            ? 'max-w-[min(92vw,920px)]'
-            : 'max-w-[min(92vw,720px)]'
+            ? 'max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
+            : 'max-w-[min(92vw,520px)]'
         }`}
         style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >
         <div
-          className={`relative flex w-full flex-col items-center justify-center rounded-xl border-2 px-4 py-8 sm:px-8 sm:py-12 ${
-            isProjector ? 'min-h-[min(68vh,560px)]' : 'min-h-[300px] sm:min-h-[360px]'
-          }`}
+          className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 px-4 py-6 sm:px-6 sm:py-8`}
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,

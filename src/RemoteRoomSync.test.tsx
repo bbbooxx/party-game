@@ -145,9 +145,9 @@ describe('Remote QR room projection and buzz ordering', () => {
       viewer.getByRole('region', { name: '舉手搶答控制列' }),
     ).toBeInTheDocument()
 
-    // Starts locked until host explicitly clicks 開放搶答
+    // Starts locked until host explicitly clicks 開放搶答 (and blank nickname is disabled)
     expect(
-      viewer.getByRole('button', { name: '等待主持人開放…' }),
+      viewer.getByRole('button', { name: '請先輸入暱稱' }),
     ).toBeDisabled()
 
     const extraPlayer = hub.connect('viewer')
@@ -156,9 +156,11 @@ describe('Remote QR room projection and buzz ordering', () => {
     })
     expect(buzzBar.textContent).not.toContain('偷跑王')
 
-    // Host opens buzzing -> viewer button unlocks and host records arrival order
+    // Host opens buzzing -> still blocked until nickname is entered
     await user.click(within(buzzBar).getByRole('button', { name: '開放搶答' }))
-    expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
+    expect(
+      viewer.getByRole('button', { name: '請先輸入暱稱' }),
+    ).toBeDisabled()
 
     act(() => {
       extraPlayer.send({ kind: 'buzz', clientId: 'p-first', name: '小美' })
@@ -180,6 +182,17 @@ describe('Remote QR room projection and buzz ordering', () => {
     expect(
       viewer.getByRole('button', { name: '等待主持人開放…' }),
     ).toBeDisabled()
+
+    // Host closes room -> viewer is kicked out to room closed screen
+    await user.click(host.getByRole('button', { name: /·/ }))
+    const closeDialog = screen.getByRole('dialog', { name: '裝置互動房間' })
+    await user.click(within(closeDialog).getByRole('button', { name: '關閉房間' }))
+    expect(
+      viewer.getByRole('region', { name: '房間已關閉' }),
+    ).toBeInTheDocument()
+    expect(
+      viewer.getByRole('button', { name: '回到首頁' }),
+    ).toBeInTheDocument()
 
     extraPlayer.close()
     void viewerTransport

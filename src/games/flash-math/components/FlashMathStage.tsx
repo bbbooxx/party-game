@@ -116,8 +116,8 @@ export function FlashMathStage({
 }: FlashMathStageProps) {
   const isProjector = variant === 'projector'
   const cardWidthClass = isProjector
-    ? 'max-w-[min(92vw,880px)] min-h-[min(66vh,520px)]'
-    : 'max-w-[680px] min-h-[320px] sm:min-h-[360px]'
+    ? 'aspect-square max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
+    : 'aspect-square max-w-[min(92vw,520px)]'
 
   if (state.phase === 'standby') {
     return (

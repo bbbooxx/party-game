@@ -28,6 +28,10 @@ export type RoomMessage =
       kind: 'reset_buzz'
       hostToken: string
     }
+  | {
+      kind: 'room_closed'
+      hostToken: string
+    }
 
 export interface BuzzEntry {
   clientId: string
@@ -145,7 +149,7 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   if (record.kind === 'buzz') {
     return typeof record.clientId === 'string' && typeof record.name === 'string'
   }
-  if (record.kind === 'reset_buzz') {
+  if (record.kind === 'reset_buzz' || record.kind === 'room_closed') {
     return typeof record.hostToken === 'string'
   }
   return false
@@ -153,15 +157,16 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
 
 /**
  * Deduplicate and append a buzz entry strictly by host arrival order
- * so device clock skew cannot affect rankings.
+ * so device clock skew cannot affect rankings. Rejects blank nicknames.
  */
 export function appendBuzzEntry(
   entries: readonly BuzzEntry[],
   clientId: string,
   name: string,
 ): BuzzEntry[] {
+  const cleanName = name.trim()
+  if (!cleanName) return [...entries]
   if (entries.some((e) => e.clientId === clientId)) return [...entries]
-  const cleanName = name.trim() || '匿名玩家'
   return [
     ...entries,
     {

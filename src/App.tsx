@@ -103,6 +103,7 @@ function ProjectorRouter({
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzed, setBuzzed] = useState(false)
+  const [roomClosed, setRoomClosed] = useState(false)
   const transportRef = useRef<RoomTransport | null>(null)
   const clientIdRef = useRef<string>(getOrCreateClientId())
 
@@ -181,6 +182,15 @@ function ProjectorRouter({
         if (!msg.enabled) setBuzzed(false)
       } else if (msg.kind === 'reset_buzz') {
         setBuzzed(false)
+      } else if (msg.kind === 'room_closed') {
+        setRoomClosed(true)
+        setBuzzEnabled(false)
+        setBuzzOpen(false)
+        setBuzzed(false)
+        transport.close()
+        if (transportRef.current === transport) {
+          transportRef.current = null
+        }
       }
     })
 
@@ -268,9 +278,60 @@ function ProjectorRouter({
     return <TextDisassembleProjector channelName={channelName} />
   }
 
+  if (roomClosed) {
+    return (
+      <div
+        role="region"
+        aria-label="房間已關閉"
+        className="flex h-dvh w-full flex-col items-center justify-center overflow-hidden overscroll-none p-6 text-center"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          color: PAPER_THEME.inkDefault,
+          fontFamily: PAPER_THEME.fontFamily,
+        }}
+      >
+        <div
+          className="flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl border-[8px] p-8 shadow-lg"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameOuter,
+            boxShadow: `inset 0 0 0 2px ${PAPER_THEME.frameInnerGold}`,
+          }}
+        >
+          <h1 className="text-2xl tracking-[0.2em]">主持人已關閉房間</h1>
+          <p className="text-sm leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
+            本場互動已結束，謝謝參與！
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                const url = new URL(window.location.href)
+                url.search = ''
+                window.location.assign(url.toString())
+              }
+            }}
+            className="inline-flex cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm tracking-widest transition hover:opacity-90"
+            style={{
+              backgroundColor: PAPER_THEME.frameOuter,
+              color: PAPER_THEME.canvasBackground,
+            }}
+          >
+            回到首頁
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className={buzzEnabled ? 'pb-36' : undefined}>
-      {renderStage()}
+    <div
+      className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
+      style={{ backgroundColor: PAPER_THEME.pageBackground }}
+    >
+      <div className="min-h-0 w-full flex-1 overflow-hidden">
+        {renderStage()}
+      </div>
       <ViewerBuzzPanel
         enabled={buzzEnabled}
         open={buzzOpen}
@@ -408,6 +469,10 @@ function App({
   }, [createRoomTransport, hostRoomId])
 
   const handleCloseRoom = useCallback(() => {
+    roomTransportRef.current?.send({
+      kind: 'room_closed',
+      hostToken: hostTokenRef.current,
+    })
     roomTransportRef.current?.close()
     roomTransportRef.current = null
     hostTokenRef.current = ''

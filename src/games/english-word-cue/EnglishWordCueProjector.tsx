@@ -46,7 +46,7 @@ export function EnglishWordCueProjector({
 
   return (
     <div
-      className="relative flex min-h-screen w-full items-center justify-center p-4 sm:p-8"
+      className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden p-3 sm:p-6 landscape:p-2"
       style={{
         backgroundColor: PAPER_THEME.pageBackground,
         color: PAPER_THEME.inkDefault,
@@ -65,7 +65,7 @@ export function EnglishWordCueProjector({
         <div
           role="region"
           aria-label="頭尾拼字投影待機畫面"
-          className="flex aspect-video w-full max-w-[min(90vw,780px)] items-center justify-center rounded-2xl p-3 shadow-lg"
+          className="flex aspect-square w-full max-w-[min(88vw,78dvh,640px)] items-center justify-center rounded-2xl p-3 shadow-lg landscape:max-w-[min(68dvh,560px)]"
           style={{ backgroundColor: PAPER_THEME.frameOuter }}
         >
           <div
