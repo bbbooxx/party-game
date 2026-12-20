@@ -257,8 +257,7 @@ describe('Dual-window sync and projector mode', () => {
       expect(typeof item.color).toBe('string')
     })
 
-    // Uncover host canvas, then reshuffle -> projector part positions update immediately
-    await user.click(host.getByRole('button', { name: /翻開題目/ }))
+    // 推送題目 already uncovered the host canvas, so reshuffle works immediately without an extra click
     const getProjectorPositions = () =>
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -291,6 +290,13 @@ describe('Dual-window sync and projector mode', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('松江南京')
     expect(getProjectorPositions()).toEqual(afterPositions)
+
+    // Clicking persistent 下一題 in host mode re-covers host (with 預覽題目) and returns projector to standby
+    await user.click(host.getByRole('button', { name: /下一題/ }))
+    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    expect(
+      projector.getByRole('region', { name: '投影待機畫面' }),
+    ).toBeInTheDocument()
   })
 
   it('isolates unsynced draft preview actions (reveal, replay, restore, hints) from projector and pushes revealed draft as scrambled without spoilers', async () => {

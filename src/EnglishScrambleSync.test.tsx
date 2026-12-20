@@ -216,8 +216,9 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
 
-    // Standby returns projector to standby screen
-    fireEvent.click(host.getByRole('button', { name: /回到待機/ }))
+    // Clicking persistent 下一題 while projecting re-covers host (with 預覽題目) and returns projector to standby
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
+    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
     expect(
       projector.getByRole('region', { name: '瞎拼英文投影待機畫面' }),
     ).toBeInTheDocument()

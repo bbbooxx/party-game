@@ -330,6 +330,7 @@ export function EnglishScrambleApp({
       motionPreference,
     }
     setPhase('scrambled')
+    setIsSoloCovered(false)
     isDraftSyncedRef.current = true
     setIsDraftSynced(true)
     broadcastProjected(next)
@@ -518,6 +519,13 @@ export function EnglishScrambleApp({
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
   }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
 
+  const handleNextRound = useCallback(() => {
+    handleDrawRandomPreset()
+    if (viewMode === 'host' && projectedRef.current.mode === 'playing') {
+      handleSetStandby()
+    }
+  }, [handleDrawRandomPreset, handleSetStandby, viewMode])
+
   return (
     <div
       className="flex min-h-screen flex-col items-center justify-start px-4 py-6 sm:py-8"
@@ -601,66 +609,12 @@ export function EnglishScrambleApp({
         )}
 
         {/* Reveal / Replay / Restore / Reshuffle actions (outside stage for consistent placement) */}
-        {isCovered ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsSoloCovered(false)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              翻開題目
-            </button>
-            <button
-              type="button"
-              onClick={handleDrawRandomPreset}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <Dices className="h-4 w-4" aria-hidden="true" />
-              下一題
-            </button>
-          </div>
-        ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {phase === 'scrambled' ? (
-            <button
-              type="button"
-              onClick={handleReveal}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              公布解答
-            </button>
-          ) : (
-            <>
+          {isCovered ? (
+            viewMode === 'host' ? (
               <button
                 type="button"
-                onClick={handleReveal}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                重播動畫
-              </button>
-              <button
-                type="button"
-                onClick={handleRestoreScrambled}
+                onClick={() => setIsSoloCovered(false)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
@@ -668,15 +622,87 @@ export function EnglishScrambleApp({
                   color: PAPER_THEME.inkDefault,
                 }}
               >
-                <Undo2 className="h-4 w-4" aria-hidden="true" />
-                復原打亂
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                預覽題目
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsSoloCovered(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                翻開題目
+              </button>
+            )
+          ) : (
+            <>
+              {phase === 'scrambled' ? (
+                <button
+                  type="button"
+                  onClick={handleReveal}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  公布解答
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleReveal}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                    style={{
+                      backgroundColor: PAPER_THEME.frameOuter,
+                      color: PAPER_THEME.canvasBackground,
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    重播動畫
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestoreScrambled}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                    復原打亂
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={handleReshuffle}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Shuffle className="h-4 w-4" aria-hidden="true" />
+                重新打亂
               </button>
             </>
           )}
 
           <button
             type="button"
-            onClick={handleReshuffle}
+            onClick={handleNextRound}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
@@ -684,11 +710,10 @@ export function EnglishScrambleApp({
               color: PAPER_THEME.inkDefault,
             }}
           >
-            <Shuffle className="h-4 w-4" aria-hidden="true" />
-            重新打亂
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            下一題
           </button>
         </div>
-        )}
 
         {/* Dual-window projector controls placed below stage to prevent layout jump (Host only) */}
         {viewMode === 'host' && (
