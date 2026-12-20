@@ -80,6 +80,17 @@ export function buildRoomProjectorUrl(roomId: string): string {
   return url.toString()
 }
 
+export function buildRoomQrWindowUrl(roomId: string): string {
+  if (typeof window === 'undefined') {
+    return `?room=${encodeURIComponent(roomId)}&mode=qr`
+  }
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('room', roomId)
+  url.searchParams.set('mode', 'qr')
+  return url.toString()
+}
+
 export function getOrCreateClientId(): string {
   if (typeof window === 'undefined') return 'server-client'
   try {

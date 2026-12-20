@@ -29,13 +29,13 @@ describe('Remote QR room projection and buzz ordering', () => {
       const user = userEvent.setup()
       render(<App mode="host" channelName="remote-unconfigured" />)
 
-      await user.click(screen.getByRole('button', { name: '手機投影' }))
-      const dialog = screen.getByRole('dialog', { name: '手機與平板投影房間' })
+      await user.click(screen.getByRole('button', { name: '裝置互動' }))
+      const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
       expect(within(dialog).getByRole('note')).toHaveTextContent(
         'VITE_SUPABASE_URL',
       )
       expect(
-        within(dialog).getByRole('button', { name: '建立投影房間' }),
+        within(dialog).getByRole('button', { name: '建立互動房間' }),
       ).toBeDisabled()
     } finally {
       vi.unstubAllEnvs()
@@ -76,12 +76,25 @@ describe('Remote QR room projection and buzz ordering', () => {
     const viewer = within(screen.getByTestId('viewer-pane'))
 
     // Host opens modal and creates room
-    await user.click(host.getByRole('button', { name: '手機投影' }))
-    const dialog = screen.getByRole('dialog', { name: '手機與平板投影房間' })
+    await user.click(host.getByRole('button', { name: '裝置互動' }))
+    const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
     await user.click(
-      within(dialog).getByRole('button', { name: '建立投影房間' }),
+      within(dialog).getByRole('button', { name: '建立互動房間' }),
     )
     expect(within(dialog).getByText(/房號：/)).toBeInTheDocument()
+
+    // 另開 QR 視窗 opens standalone ?mode=qr&room= popup
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    await user.click(
+      within(dialog).getByRole('button', { name: '另開 QR 視窗' }),
+    )
+    expect(openSpy).toHaveBeenCalledWith(
+      expect.stringContaining('mode=qr'),
+      'party-game-qr',
+      'popup=yes,width=640,height=720',
+    )
+    openSpy.mockRestore()
+
     await user.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
 
     // Viewer joins the room -> default buzzEnabled is false (pure tablet projector)
@@ -118,7 +131,7 @@ describe('Remote QR room projection and buzz ordering', () => {
     // Host enables 開放舉手搶答 -> viewer sees large buzz button, host shows HostBuzzBar
     await user.click(host.getByRole('button', { name: /·/ }))
     const reopenedDialog = screen.getByRole('dialog', {
-      name: '手機與平板投影房間',
+      name: '裝置互動房間',
     })
     await user.click(
       within(reopenedDialog).getByRole('checkbox', { name: '開放舉手搶答' }),

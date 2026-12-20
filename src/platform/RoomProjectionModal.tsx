@@ -1,7 +1,7 @@
-import { Check, Copy, Hand, Power, QrCode, Users, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Hand, Power, QrCode, Users, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
-import { buildRoomProjectorUrl, type RoomStatus } from './roomSync'
+import { buildRoomProjectorUrl, buildRoomQrWindowUrl, type RoomStatus } from './roomSync'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 
@@ -92,6 +92,16 @@ export function RoomProjectionModal({
     }
   }
 
+  const handleOpenQrWindow = () => {
+    if (!roomId) return
+    const popup = window.open(
+      buildRoomQrWindowUrl(roomId),
+      'party-game-qr',
+      'popup=yes,width=640,height=720',
+    )
+    popup?.focus?.()
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -101,7 +111,7 @@ export function RoomProjectionModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="手機與平板投影房間"
+        aria-label="裝置互動房間"
         className="w-full max-w-sm rounded-2xl border-2 p-5 shadow-xl"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
@@ -114,7 +124,7 @@ export function RoomProjectionModal({
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <QrCode className="h-5 w-5" aria-hidden="true" />
-            <h2 className="text-lg tracking-wider">手機 / 平板投影</h2>
+            <h2 className="text-lg tracking-wider">裝置互動</h2>
           </div>
           <button
             type="button"
@@ -162,7 +172,7 @@ export function RoomProjectionModal({
               }}
             >
               <QrCode className="h-4 w-4" aria-hidden="true" />
-              建立投影房間
+              建立互動房間
             </button>
           </div>
         ) : (
@@ -206,7 +216,20 @@ export function RoomProjectionModal({
               )}
             </div>
 
-            <div className="flex w-full items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenQrWindow}
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                另開 QR 視窗
+              </button>
               <button
                 type="button"
                 onClick={() => void handleCopy()}
@@ -219,28 +242,29 @@ export function RoomProjectionModal({
                 {copied ? (
                   <>
                     <Check className="h-4 w-4" aria-hidden="true" />
-                    已複製連結
+                    已複製
                   </>
                 ) : (
                   <>
                     <Copy className="h-4 w-4" aria-hidden="true" />
-                    複製投影連結
+                    複製連結
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={onCloseRoom}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
-                style={{
-                  borderColor: '#C53030',
-                  color: '#C53030',
-                }}
-              >
-                <Power className="h-4 w-4" aria-hidden="true" />
-                關閉房間
-              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onCloseRoom}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
+              style={{
+                borderColor: '#C53030',
+                color: '#C53030',
+              }}
+            >
+              <Power className="h-4 w-4" aria-hidden="true" />
+              關閉房間
+            </button>
 
             <div
               className="flex w-full flex-col gap-2 rounded-xl border p-3"

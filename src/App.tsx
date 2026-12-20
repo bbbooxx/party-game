@@ -23,6 +23,7 @@ import {
   TEXT_DISASSEMBLE_GAME_ID,
 } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
+import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
   appendBuzzEntry,
@@ -62,11 +63,16 @@ function isActiveGameId(gameId: string | null | undefined): gameId is string {
   return PARTY_GAMES.some((game) => game.id === gameId && game.status === 'active')
 }
 
-function resolveViewMode(explicitMode?: 'host' | 'projector'): 'host' | 'projector' {
+function resolveViewMode(
+  explicitMode?: 'host' | 'projector',
+): 'host' | 'projector' | 'qr' {
   if (explicitMode) return explicitMode
   if (typeof window === 'undefined') return 'host'
   const params = new URLSearchParams(window.location.search)
-  return params.get('mode') === 'projector' ? 'projector' : 'host'
+  const modeParam = params.get('mode')
+  if (modeParam === 'projector') return 'projector'
+  if (modeParam === 'qr') return 'qr'
+  return 'host'
 }
 
 function resolveInitialGameId(): string {
@@ -445,6 +451,10 @@ function App({
     })
   }, [])
 
+  if (viewMode === 'qr' && viewerRoomId) {
+    return <QrDisplayWindow roomId={viewerRoomId} />
+  }
+
   if (viewMode === 'projector') {
     return (
       <ProjectorRouter
@@ -540,7 +550,7 @@ function App({
                 {hostRoomId} · {viewerCount}
               </span>
             ) : (
-              <span>手機投影</span>
+              <span>裝置互動</span>
             )}
           </button>
         </div>
