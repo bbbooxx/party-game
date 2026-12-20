@@ -181,7 +181,7 @@ export function EnglishScrambleApp({
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   // Cover shown after leaving Host Console / arriving via nav so solo players are not spoiled
   const [isSoloCovered, setIsSoloCovered] = useState(startCovered)
-  const isCovered = viewMode === 'solo' && isSoloCovered
+  const isCovered = isSoloCovered
   const [caseMode, setCaseMode] = useState<CaseMode>('upper')
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('row')
   const [selectedCategory, setSelectedCategory] =
@@ -476,6 +476,7 @@ export function EnglishScrambleApp({
       const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
       markDraftUnsynced()
+      setIsSoloCovered(false)
       setPuzzleKey(nextKey)
       setActivePresetId(null)
       setActiveHintText(rawHintInput.trim())
@@ -497,13 +498,13 @@ export function EnglishScrambleApp({
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
     markDraftUnsynced()
-    setIsSoloCovered(viewMode === 'solo')
+    setIsSoloCovered(true)
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
     setActiveHintText(picked.hint)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-  }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory, viewMode])
+  }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
 
   return (
     <div
@@ -560,8 +561,8 @@ export function EnglishScrambleApp({
             type="button"
             aria-pressed={viewMode === 'host'}
             onClick={() => {
+              if (viewMode !== 'host') setIsSoloCovered(true)
               setViewMode('host')
-              setIsSoloCovered(false)
             }}
             className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
             style={{

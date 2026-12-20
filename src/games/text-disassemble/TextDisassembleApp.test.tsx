@@ -235,15 +235,16 @@ describe('TextDisassembleApp', () => {
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: /出題/ }))
+    const freshCanvas = screen.getByRole('region', { name: '題目畫布' })
     expect(
-      within(canvas)
+      within(freshCanvas)
         .getAllByTestId('puzzle-part')
         .map((el) => el.textContent),
     ).toEqual(['相', '心'])
 
     await user.click(screen.getByRole('checkbox', { name: '進階細拆' }))
     expect(
-      within(canvas)
+      within(freshCanvas)
         .getAllByTestId('puzzle-part')
         .map((el) => el.textContent),
     ).toEqual(['木', '目', '心'])
@@ -370,8 +371,9 @@ describe('TextDisassembleApp', () => {
     await user.type(input, '好')
     await user.click(screen.getByRole('button', { name: /出題/ }))
 
-    expect(canvas).toHaveAttribute('data-phase', 'scrambled')
-    expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
+    const nextCanvas = screen.getByRole('region', { name: '題目畫布' })
+    expect(nextCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(within(nextCanvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
   })
 
   it('allows toggling 組裝動畫 to override system prefers-reduced-motion or switch to reduced motion mode', async () => {

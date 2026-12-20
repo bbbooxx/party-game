@@ -286,12 +286,12 @@ export function TextDisassembleApp({
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
 
-  const isCovered = viewMode === 'solo' && isSoloCovered
+  const isCovered = isSoloCovered
 
   const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
     if (nextMode === viewMode) return
     setViewMode(nextMode)
-    setIsSoloCovered(nextMode === 'solo')
+    setIsSoloCovered(true)
     if (nextMode === 'solo') {
       setIsTweakExpanded(false)
       // Decouple solo play from projector / 裝置互動 pushes
@@ -403,6 +403,7 @@ export function TextDisassembleApp({
       })
       if (result.parts.length === 0) return
       markDraftUnsynced()
+      setIsSoloCovered(false)
       setPhase('scrambled')
       setActiveWord(result.sanitized)
       setActivePresetId(null)
@@ -523,7 +524,7 @@ export function TextDisassembleApp({
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
     markDraftUnsynced()
-    setIsSoloCovered(viewMode === 'solo')
+    setIsSoloCovered(true)
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -539,7 +540,6 @@ export function TextDisassembleApp({
     selectedCategory,
     settings.enableTransform,
     settings.fineDecompose,
-    viewMode,
   ])
 
   return (

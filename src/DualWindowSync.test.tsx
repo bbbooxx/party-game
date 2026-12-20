@@ -257,7 +257,8 @@ describe('Dual-window sync and projector mode', () => {
       expect(typeof item.color).toBe('string')
     })
 
-    // Reshuffle -> projector part positions update immediately
+    // Uncover host canvas, then reshuffle -> projector part positions update immediately
+    await user.click(host.getByRole('button', { name: /翻開題目/ }))
     const getProjectorPositions = () =>
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
