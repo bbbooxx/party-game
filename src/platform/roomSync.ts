@@ -1,0 +1,351 @@
+import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
+import type { SyncMessage } from './syncChannel'
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const CLIENT_ID_STORAGE_KEY = 'party-game-client-id'
+const NICKNAME_STORAGE_KEY = 'party-game-nickname'
+
+export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error'
+
+export type RoomMessage =
+  | {
+      kind: 'game_sync'
+      hostToken?: string
+      message: SyncMessage
+    }
+  | {
+      kind: 'buzz_config'
+      hostToken: string
+      enabled: boolean
+    }
+  | {
+      kind: 'buzz'
+      clientId: string
+      name: string
+    }
+  | {
+      kind: 'reset_buzz'
+      hostToken: string
+    }
+
+export interface BuzzEntry {
+  clientId: string
+  name: string
+  order: number
+}
+
+export interface RoomTransport {
+  send: (msg: RoomMessage) => void
+  subscribe: (listener: (msg: RoomMessage) => void) => () => void
+  onStatusChange?: (listener: (status: RoomStatus, viewerCount: number) => void) => () => void
+  close: () => void
+}
+
+export function generateRoomId(length = 6): string {
+  const bytes = new Uint8Array(length)
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes)
+  } else {
+    for (let i = 0; i < length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256)
+    }
+  }
+  let code = ''
+  for (let i = 0; i < length; i++) {
+    code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length]
+  }
+  return code
+}
+
+export function generateHostToken(): string {
+  return generateRoomId(10)
+}
+
+export function resolveRoomIdFromUrl(): string | null {
+  if (typeof window === 'undefined') return null
+  const params = new URLSearchParams(window.location.search)
+  const room = params.get('room')?.trim().toUpperCase()
+  return room && room.length >= 4 && room.length <= 12 ? room : null
+}
+
+export function buildRoomProjectorUrl(roomId: string): string {
+  if (typeof window === 'undefined') {
+    return `?room=${encodeURIComponent(roomId)}&mode=projector`
+  }
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('room', roomId)
+  url.searchParams.set('mode', 'projector')
+  return url.toString()
+}
+
+export function getOrCreateClientId(): string {
+  if (typeof window === 'undefined') return 'server-client'
+  try {
+    const existing = window.localStorage.getItem(CLIENT_ID_STORAGE_KEY)
+    if (existing) return existing
+    const next = `c-${generateRoomId(8)}`
+    window.localStorage.setItem(CLIENT_ID_STORAGE_KEY, next)
+    return next
+  } catch {
+    return `c-${generateRoomId(8)}`
+  }
+}
+
+export function loadSavedNickname(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    return window.localStorage.getItem(NICKNAME_STORAGE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveNickname(name: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(NICKNAME_STORAGE_KEY, name)
+  } catch {
+    // Ignore storage quota or private mode restrictions
+  }
+}
+
+export function readSupabaseEnv(): { url: string; anonKey: string } | null {
+  const url = import.meta.env.VITE_SUPABASE_URL?.trim()
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
+  if (!url || !anonKey) return null
+  return { url, anonKey }
+}
+
+export function hasSupabaseConfig(): boolean {
+  return readSupabaseEnv() !== null
+}
+
+export function isRoomMessage(value: unknown): value is RoomMessage {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  if (record.kind === 'game_sync') {
+    return Boolean(record.message && typeof record.message === 'object')
+  }
+  if (record.kind === 'buzz_config') {
+    return typeof record.hostToken === 'string' && typeof record.enabled === 'boolean'
+  }
+  if (record.kind === 'buzz') {
+    return typeof record.clientId === 'string' && typeof record.name === 'string'
+  }
+  if (record.kind === 'reset_buzz') {
+    return typeof record.hostToken === 'string'
+  }
+  return false
+}
+
+/**
+ * Deduplicate and append a buzz entry strictly by host arrival order
+ * so device clock skew cannot affect rankings.
+ */
+export function appendBuzzEntry(
+  entries: readonly BuzzEntry[],
+  clientId: string,
+  name: string,
+): BuzzEntry[] {
+  if (entries.some((e) => e.clientId === clientId)) return [...entries]
+  const cleanName = name.trim() || '匿名玩家'
+  return [
+    ...entries,
+    {
+      clientId,
+      name: cleanName.slice(0, 16),
+      order: entries.length + 1,
+    },
+  ]
+}
+
+export function createSupabaseRoomTransport(
+  roomId: string,
+  role: 'host' | 'viewer',
+  presenceKey: string,
+): RoomTransport | null {
+  const env = readSupabaseEnv()
+  if (!env) return null
+
+  const client = createClient(env.url, env.anonKey, {
+    realtime: {
+      params: {
+        eventsPerSecond: 20,
+      },
+    },
+  })
+
+  const listeners = new Set<(msg: RoomMessage) => void>()
+  const statusListeners = new Set<(status: RoomStatus, viewerCount: number) => void>()
+  let closed = false
+  let currentStatus: RoomStatus = 'connecting'
+  let viewerCount = 0
+
+  const emitStatus = () => {
+    if (closed) return
+    for (const listener of statusListeners) {
+      listener(currentStatus, viewerCount)
+    }
+  }
+
+  const channel: RealtimeChannel = client.channel(`party-room:${roomId}`, {
+    config: {
+      broadcast: { self: false },
+      presence: { key: presenceKey },
+    },
+  })
+
+  channel.on('broadcast', { event: 'room_msg' }, ({ payload }) => {
+    if (closed || !isRoomMessage(payload)) return
+    for (const listener of listeners) {
+      listener(payload)
+    }
+  })
+
+  channel.on('presence', { event: 'sync' }, () => {
+    if (closed) return
+    const state = channel.presenceState<{ role?: string }>()
+    let count = 0
+    for (const entries of Object.values(state)) {
+      for (const item of entries) {
+        if (item.role === 'viewer') count += 1
+      }
+    }
+    viewerCount = count
+    emitStatus()
+  })
+
+  channel.subscribe((status) => {
+    if (closed) return
+    if (status === 'SUBSCRIBED') {
+      currentStatus = 'connected'
+      emitStatus()
+      void channel.track({ role })
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      currentStatus = 'error'
+      emitStatus()
+    } else if (status === 'CLOSED') {
+      currentStatus = 'idle'
+      emitStatus()
+    }
+  })
+
+  return {
+    send(msg) {
+      if (closed) return
+      void channel.send({
+        type: 'broadcast',
+        event: 'room_msg',
+        payload: msg,
+      })
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    onStatusChange(listener) {
+      statusListeners.add(listener)
+      listener(currentStatus, viewerCount)
+      return () => {
+        statusListeners.delete(listener)
+      }
+    },
+    close() {
+      if (closed) return
+      closed = true
+      listeners.clear()
+      statusListeners.clear()
+      void client.removeChannel(channel)
+    },
+  }
+}
+
+/**
+ * In-memory hub factory for unit/integration tests and mock preview without Supabase.
+ */
+export function createMockRoomHub(): {
+  connect: (role: 'host' | 'viewer') => RoomTransport
+} {
+  const peers = new Set<{
+    role: 'host' | 'viewer'
+    deliver: (msg: RoomMessage) => void
+    notifyStatus: () => void
+  }>()
+
+  const broadcastStatus = () => {
+    for (const peer of peers) {
+      peer.notifyStatus()
+    }
+  }
+
+  return {
+    connect(role) {
+      const listeners = new Set<(msg: RoomMessage) => void>()
+      const statusListeners = new Set<(status: RoomStatus, viewerCount: number) => void>()
+      let closed = false
+
+      const getViewerCount = () => {
+        let count = 0
+        for (const p of peers) {
+          if (p.role === 'viewer') count += 1
+        }
+        return count
+      }
+
+      const peer = {
+        role,
+        deliver(msg: RoomMessage) {
+          if (closed) return
+          for (const listener of listeners) {
+            listener(msg)
+          }
+        },
+        notifyStatus() {
+          if (closed) return
+          const vc = getViewerCount()
+          for (const listener of statusListeners) {
+            listener('connected', vc)
+          }
+        },
+      }
+
+      peers.add(peer)
+      queueMicrotask(broadcastStatus)
+
+      return {
+        send(msg) {
+          if (closed) return
+          for (const target of peers) {
+            if (target !== peer) {
+              target.deliver(msg)
+            }
+          }
+        },
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+        onStatusChange(listener) {
+          statusListeners.add(listener)
+          listener('connected', getViewerCount())
+          return () => {
+            statusListeners.delete(listener)
+          }
+        },
+        close() {
+          if (closed) return
+          closed = true
+          peers.delete(peer)
+          listeners.clear()
+          statusListeners.clear()
+          broadcastStatus()
+        },
+      }
+    },
+  }
+}

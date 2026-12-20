@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { QrCode } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BopomofoPartyApp } from './games/bopomofo-party/BopomofoPartyApp'
 import { BopomofoPartyProjector } from './games/bopomofo-party/BopomofoPartyProjector'
 import type { BopomofoProjectorState } from './games/bopomofo-party/types'
@@ -21,16 +22,39 @@ import {
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './platform/games'
+import { HostBuzzBar } from './platform/HostBuzzBar'
+import { RoomProjectionModal } from './platform/RoomProjectionModal'
+import {
+  appendBuzzEntry,
+  type BuzzEntry,
+  createSupabaseRoomTransport,
+  generateHostToken,
+  generateRoomId,
+  getOrCreateClientId,
+  hasSupabaseConfig,
+  resolveRoomIdFromUrl,
+  type RoomStatus,
+  type RoomTransport,
+} from './platform/roomSync'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
   type SyncChannel,
 } from './platform/syncChannel'
 import { PAPER_THEME } from './platform/theme'
+import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
 
 export interface AppProps {
   mode?: 'host' | 'projector'
   channelName?: string
+  /** Optional room id override for remote room viewer testing */
+  roomId?: string | null
+  /** Optional transport factory for tests or mock preview without Supabase */
+  createRoomTransport?: (
+    roomId: string,
+    role: 'host' | 'viewer',
+    presenceKey: string,
+  ) => RoomTransport | null
 }
 
 function isActiveGameId(gameId: string | null | undefined): gameId is string {
@@ -57,11 +81,23 @@ interface ProjectorRouterState {
   lastStateByGame: Partial<Record<string, unknown>>
 }
 
-function ProjectorRouter({ channelName }: { channelName: string }) {
+function ProjectorRouter({
+  channelName,
+  roomId,
+  createRoomTransport,
+}: {
+  channelName: string
+  roomId: string | null
+  createRoomTransport?: AppProps['createRoomTransport']
+}) {
   const [routerState, setRouterState] = useState<ProjectorRouterState>(() => ({
     activeGameId: resolveInitialGameId(),
     lastStateByGame: {},
   }))
+  const [buzzEnabled, setBuzzEnabled] = useState(false)
+  const [buzzed, setBuzzed] = useState(false)
+  const transportRef = useRef<RoomTransport | null>(null)
+  const clientIdRef = useRef<string>(getOrCreateClientId())
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
@@ -96,75 +132,204 @@ function ProjectorRouter({ channelName }: { channelName: string }) {
     }
   }, [channelName])
 
+  // Optional remote room bridge when opened via ?room=XXXXXX&mode=projector
+  useEffect(() => {
+    if (!roomId) return
+    const factory = createRoomTransport ?? createSupabaseRoomTransport
+    const transport = factory(roomId, 'viewer', clientIdRef.current)
+    if (!transport) return
+    transportRef.current = transport
+
+    const localBridge = createSyncChannel(channelName)
+    const unsubLocal = localBridge.subscribe((message) => {
+      if (message.type === 'PROJECTOR_READY') {
+        transport.send({ kind: 'game_sync', message })
+      }
+    })
+
+    const unsubRemote = transport.subscribe((msg) => {
+      if (msg.kind === 'game_sync') {
+        const inner = msg.message
+        if (inner.type === 'SWITCH_GAME' && isActiveGameId(inner.gameId)) {
+          setRouterState((prev) => {
+            if (prev.activeGameId === inner.gameId) return prev
+            const nextCache = { ...prev.lastStateByGame }
+            delete nextCache[prev.activeGameId]
+            return { activeGameId: inner.gameId, lastStateByGame: nextCache }
+          })
+        } else if (inner.type === 'SYNC_STATE' && isActiveGameId(inner.gameId)) {
+          setRouterState((prev) => {
+            const nextCache = { ...prev.lastStateByGame }
+            if (prev.activeGameId !== inner.gameId) {
+              delete nextCache[prev.activeGameId]
+            }
+            nextCache[inner.gameId] = inner.state
+            return { activeGameId: inner.gameId, lastStateByGame: nextCache }
+          })
+        }
+        localBridge.postMessage(inner)
+      } else if (msg.kind === 'buzz_config') {
+        setBuzzEnabled(msg.enabled)
+        if (!msg.enabled) setBuzzed(false)
+      } else if (msg.kind === 'reset_buzz') {
+        setBuzzed(false)
+      }
+    })
+
+    // Announce viewer readiness immediately for the initial game
+    transport.send({
+      kind: 'game_sync',
+      message: { type: 'PROJECTOR_READY', gameId: resolveInitialGameId() },
+    })
+
+    return () => {
+      unsubRemote()
+      unsubLocal()
+      localBridge.close()
+      transport.close()
+      if (transportRef.current === transport) {
+        transportRef.current = null
+      }
+    }
+  }, [channelName, createRoomTransport, roomId])
+
+  const handleBuzz = useCallback((name: string) => {
+    setBuzzed(true)
+    transportRef.current?.send({
+      kind: 'buzz',
+      clientId: clientIdRef.current,
+      name,
+    })
+  }, [])
+
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
 
-  if (projectedGameId === BOPOMOFO_PARTY_GAME_ID) {
-    return (
-      <BopomofoPartyProjector
-        channelName={channelName}
-        initialState={
-          (lastStateByGame[BOPOMOFO_PARTY_GAME_ID] as
-            | BopomofoProjectorState
-            | undefined) ?? null
-        }
-      />
-    )
+  const renderStage = () => {
+    if (projectedGameId === BOPOMOFO_PARTY_GAME_ID) {
+      return (
+        <BopomofoPartyProjector
+          channelName={channelName}
+          initialState={
+            (lastStateByGame[BOPOMOFO_PARTY_GAME_ID] as
+              | BopomofoProjectorState
+              | undefined) ?? null
+          }
+        />
+      )
+    }
+
+    if (projectedGameId === FLASH_MATH_GAME_ID) {
+      return (
+        <FlashMathProjector
+          channelName={channelName}
+          initialState={
+            (lastStateByGame[FLASH_MATH_GAME_ID] as
+              | FlashMathProjectorState
+              | undefined) ?? null
+          }
+        />
+      )
+    }
+
+    if (projectedGameId === ENGLISH_SCRAMBLE_GAME_ID) {
+      return (
+        <EnglishScrambleProjector
+          channelName={channelName}
+          initialState={
+            (lastStateByGame[ENGLISH_SCRAMBLE_GAME_ID] as
+              | EnglishScrambleProjectorState
+              | undefined) ?? null
+          }
+        />
+      )
+    }
+
+    if (projectedGameId === ENGLISH_WORD_CUE_GAME_ID) {
+      return (
+        <EnglishWordCueProjector
+          channelName={channelName}
+          initialState={
+            (lastStateByGame[ENGLISH_WORD_CUE_GAME_ID] as
+              | WordCueProjectorState
+              | undefined) ?? null
+          }
+        />
+      )
+    }
+
+    return <TextDisassembleProjector channelName={channelName} />
   }
 
-  if (projectedGameId === FLASH_MATH_GAME_ID) {
-    return (
-      <FlashMathProjector
-        channelName={channelName}
-        initialState={
-          (lastStateByGame[FLASH_MATH_GAME_ID] as
-            | FlashMathProjectorState
-            | undefined) ?? null
-        }
+  return (
+    <div className={buzzEnabled ? 'pb-36' : undefined}>
+      {renderStage()}
+      <ViewerBuzzPanel
+        enabled={buzzEnabled}
+        buzzed={buzzed}
+        onBuzz={handleBuzz}
       />
-    )
-  }
-
-  if (projectedGameId === ENGLISH_SCRAMBLE_GAME_ID) {
-    return (
-      <EnglishScrambleProjector
-        channelName={channelName}
-        initialState={
-          (lastStateByGame[ENGLISH_SCRAMBLE_GAME_ID] as
-            | EnglishScrambleProjectorState
-            | undefined) ?? null
-        }
-      />
-    )
-  }
-
-  if (projectedGameId === ENGLISH_WORD_CUE_GAME_ID) {
-    return (
-      <EnglishWordCueProjector
-        channelName={channelName}
-        initialState={
-          (lastStateByGame[ENGLISH_WORD_CUE_GAME_ID] as
-            | WordCueProjectorState
-            | undefined) ?? null
-        }
-      />
-    )
-  }
-
-  return <TextDisassembleProjector channelName={channelName} />
+    </div>
+  )
 }
 
-function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
+function App({
+  mode,
+  channelName = DEFAULT_SYNC_CHANNEL_NAME,
+  roomId: explicitRoomId,
+  createRoomTransport,
+}: AppProps) {
   const viewMode = resolveViewMode(mode)
+  const viewerRoomId =
+    explicitRoomId !== undefined ? explicitRoomId : resolveRoomIdFromUrl()
   const [activeGameId, setActiveGameId] = useState<string>(resolveInitialGameId)
   // Games opened via the top nav start behind a 「準備好了嗎？」 cover to avoid spoilers
   const [coverOnMount, setCoverOnMount] = useState(false)
   const syncChannelRef = useRef<SyncChannel | null>(null)
 
+  // Remote QR room state (Host side)
+  const [isRoomModalOpen, setIsRoomModalOpen] = useState(false)
+  const [hostRoomId, setHostRoomId] = useState<string | null>(null)
+  const [roomStatus, setRoomStatus] = useState<RoomStatus>('idle')
+  const [viewerCount, setViewerCount] = useState(0)
+  const [buzzEnabled, setBuzzEnabled] = useState(false)
+  const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
+
+  const roomTransportRef = useRef<RoomTransport | null>(null)
+  const hostTokenRef = useRef<string>('')
+  const activeGameIdRef = useRef<string>(activeGameId)
+  const buzzEnabledRef = useRef<boolean>(buzzEnabled)
+
+  const isRemoteConfigured =
+    Boolean(createRoomTransport) || hasSupabaseConfig()
+
+  useEffect(() => {
+    activeGameIdRef.current = activeGameId
+  }, [activeGameId])
+
+  useEffect(() => {
+    buzzEnabledRef.current = buzzEnabled
+  }, [buzzEnabled])
+
   useEffect(() => {
     if (viewMode === 'projector') return
     const channel = createSyncChannel(channelName)
     syncChannelRef.current = channel
+    const unsubscribe = channel.subscribe((message) => {
+      if (
+        roomTransportRef.current &&
+        (message.type === 'SYNC_STATE' ||
+          message.type === 'SWITCH_GAME' ||
+          message.type === 'SET_STANDBY')
+      ) {
+        roomTransportRef.current.send({
+          kind: 'game_sync',
+          hostToken: hostTokenRef.current,
+          message,
+        })
+      }
+    })
     return () => {
+      unsubscribe()
       channel.close()
       if (syncChannelRef.current === channel) {
         syncChannelRef.current = null
@@ -172,16 +337,104 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
     }
   }, [channelName, viewMode])
 
+  useEffect(() => {
+    return () => {
+      roomTransportRef.current?.close()
+      roomTransportRef.current = null
+    }
+  }, [])
+
+  const handleOpenRoom = useCallback(() => {
+    if (hostRoomId) return
+    const nextRoomId = generateRoomId(6)
+    const token = generateHostToken()
+    const factory = createRoomTransport ?? createSupabaseRoomTransport
+    const transport = factory(nextRoomId, 'host', `host-${token}`)
+    if (!transport) return
+
+    hostTokenRef.current = token
+    roomTransportRef.current = transport
+    setHostRoomId(nextRoomId)
+    setBuzzEntries([])
+    setRoomStatus('connecting')
+    setViewerCount(0)
+
+    transport.onStatusChange?.((status, count) => {
+      setRoomStatus(status)
+      setViewerCount(count)
+    })
+
+    transport.subscribe((msg) => {
+      if (msg.kind === 'game_sync' && msg.message.type === 'PROJECTOR_READY') {
+        const currentGame = activeGameIdRef.current
+        transport.send({
+          kind: 'game_sync',
+          hostToken: hostTokenRef.current,
+          message: { type: 'SWITCH_GAME', gameId: currentGame },
+        })
+        transport.send({
+          kind: 'buzz_config',
+          hostToken: hostTokenRef.current,
+          enabled: buzzEnabledRef.current,
+        })
+        syncChannelRef.current?.postMessage({
+          type: 'PROJECTOR_READY',
+          gameId: currentGame,
+        })
+      } else if (msg.kind === 'buzz' && buzzEnabledRef.current) {
+        setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
+      }
+    })
+  }, [createRoomTransport, hostRoomId])
+
+  const handleCloseRoom = useCallback(() => {
+    roomTransportRef.current?.close()
+    roomTransportRef.current = null
+    hostTokenRef.current = ''
+    setHostRoomId(null)
+    setRoomStatus('idle')
+    setViewerCount(0)
+    setBuzzEnabled(false)
+    setBuzzEntries([])
+  }, [])
+
+  const handleToggleBuzz = useCallback((enabled: boolean) => {
+    setBuzzEnabled(enabled)
+    if (!enabled) setBuzzEntries([])
+    roomTransportRef.current?.send({
+      kind: 'buzz_config',
+      hostToken: hostTokenRef.current,
+      enabled,
+    })
+  }, [])
+
+  const handleClearBuzz = useCallback(() => {
+    setBuzzEntries([])
+    roomTransportRef.current?.send({
+      kind: 'reset_buzz',
+      hostToken: hostTokenRef.current,
+    })
+  }, [])
+
   if (viewMode === 'projector') {
-    return <ProjectorRouter channelName={channelName} />
+    return (
+      <ProjectorRouter
+        channelName={channelName}
+        roomId={viewerRoomId}
+        createRoomTransport={createRoomTransport}
+      />
+    )
   }
 
   const handleSelectGame = (gameId: string) => {
     if (gameId !== activeGameId) setCoverOnMount(true)
     setActiveGameId(gameId)
-    syncChannelRef.current?.postMessage({
-      type: 'SWITCH_GAME',
-      gameId,
+    const msg = { type: 'SWITCH_GAME' as const, gameId }
+    syncChannelRef.current?.postMessage(msg)
+    roomTransportRef.current?.send({
+      kind: 'game_sync',
+      hostToken: hostTokenRef.current,
+      message: msg,
     })
   }
 
@@ -202,15 +455,15 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className="text-xs tracking-widest"
               style={{ color: PAPER_THEME.inkMuted }}
             >
               派對遊戲
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {PARTY_GAMES.map((game) => {
                 const isActive = activeGameId === game.id
                 return (
@@ -237,8 +490,51 @@ function App({ mode, channelName = DEFAULT_SYNC_CHANNEL_NAME }: AppProps) {
               })}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsRoomModalOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 sm:text-sm"
+            style={{
+              backgroundColor: hostRoomId
+                ? PAPER_THEME.frameOuter
+                : PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: hostRoomId
+                ? PAPER_THEME.canvasBackground
+                : PAPER_THEME.inkDefault,
+            }}
+          >
+            <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {hostRoomId ? (
+              <span className="tabular-nums">
+                {hostRoomId} · {viewerCount}
+              </span>
+            ) : (
+              <span>手機投影</span>
+            )}
+          </button>
         </div>
       </nav>
+
+      {hostRoomId && buzzEnabled && (
+        <HostBuzzBar entries={buzzEntries} onClear={handleClearBuzz} />
+      )}
+
+      <RoomProjectionModal
+        open={isRoomModalOpen}
+        onClose={() => setIsRoomModalOpen(false)}
+        roomId={hostRoomId}
+        status={roomStatus}
+        viewerCount={viewerCount}
+        isConfigured={isRemoteConfigured}
+        buzzEnabled={buzzEnabled}
+        buzzCount={buzzEntries.length}
+        onOpenRoom={handleOpenRoom}
+        onCloseRoom={handleCloseRoom}
+        onToggleBuzz={handleToggleBuzz}
+        onClearBuzz={handleClearBuzz}
+      />
 
       {activeGameId === TEXT_DISASSEMBLE_GAME_ID && (
         <TextDisassembleApp

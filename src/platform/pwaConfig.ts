@@ -38,7 +38,7 @@ export const PWA_OPTIONS: Partial<VitePWAOptions> = {
   workbox: {
     globPatterns: ['**/*.{js,css,html,svg,woff2,ico,png,txt}'],
     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-    ignoreURLParametersMatching: [/^mode$/, /^game$/, /^utm_/, /^fbclid$/],
+    ignoreURLParametersMatching: [/^mode$/, /^game$/, /^room$/, /^utm_/, /^fbclid$/],
     cleanupOutdatedCaches: true,
     clientsClaim: true,
     skipWaiting: true,
