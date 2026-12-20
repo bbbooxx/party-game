@@ -13,8 +13,8 @@ export interface EnglishScrambleStageProps {
 }
 
 const MAX_DISPLAY_WIDTH_CLASS = {
-  host: 'w-full max-w-[min(92vw,520px)]',
-  projector: 'w-full max-w-[min(86vw,72vh,680px)]',
+  host: 'w-full max-w-[min(92vw,560px)]',
+  projector: 'w-full max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]',
 } as const
 
 function buildRenderItems(
@@ -55,10 +55,10 @@ export function EnglishScrambleStage({
       <section
         aria-label="瞎拼英文投影待機畫面"
         data-phase="standby"
-        className={`mx-auto flex aspect-square items-center justify-center rounded-2xl p-2.5 shadow-lg sm:p-3 ${
+        className={`mx-auto flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-2xl p-2.5 shadow-lg sm:p-3 ${
           variant === 'projector'
             ? 'w-full max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
-            : 'w-full max-w-[min(92vw,520px)]'
+            : 'w-full max-w-[min(92vw,560px)]'
         }`}
         style={{ backgroundColor: PAPER_THEME.frameOuter }}
       >

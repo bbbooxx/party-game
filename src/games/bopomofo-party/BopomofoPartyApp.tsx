@@ -290,7 +290,7 @@ export function BopomofoPartyApp({
 
       <BopomofoStage round={round} variant="host" covered={covered} />
 
-      <div className="flex w-full max-w-[min(92vw,720px)] flex-col items-center gap-4">
+      <div className="flex w-full max-w-[min(92vw,560px)] flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
@@ -427,7 +427,13 @@ export function BopomofoPartyApp({
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm tracking-wider select-none">
+          <label
+            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <input
               type="checkbox"
               checked={allowDuplicate}
@@ -438,7 +444,13 @@ export function BopomofoPartyApp({
             <span>允許重複注音</span>
           </label>
 
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm tracking-wider select-none">
+          <label
+            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
             <input
               type="checkbox"
               checked={includeAllZhuyin}

@@ -1,5 +1,6 @@
 import { motion, MotionConfig } from 'framer-motion'
 import { ReadyCover } from '../../../platform/ReadyCover'
+import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
 import type { BopomofoRound } from '../types'
 
@@ -19,27 +20,17 @@ export function BopomofoStage({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div
+      <StageFrame
+        variant={variant}
         role="region"
-        aria-label="注音搶答舞台"
-        data-mode={round.mode}
-        data-round-id={round.roundId}
-        data-covered={covered}
-        className={`w-full rounded-2xl p-2.5 shadow-lg sm:p-3 ${
-          isProjector
-            ? 'max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
-            : 'max-w-[min(92vw,520px)]'
-        }`}
-        style={{ backgroundColor: PAPER_THEME.frameOuter }}
+        ariaLabel="注音搶答舞台"
+        dataAttributes={{
+          'data-mode': round.mode,
+          'data-round-id': round.roundId,
+          'data-covered': covered,
+        }}
+        innerClassName="flex flex-col items-center justify-center px-4 py-6 sm:px-6 sm:py-8"
       >
-        <div
-          className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 px-4 py-6 sm:px-6 sm:py-8`}
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            fontFamily: PAPER_THEME.fontFamily,
-          }}
-        >
           {covered ? (
             <ReadyCover
               title="詞擅團體"
@@ -127,8 +118,7 @@ export function BopomofoStage({
           </div>
           </>
           )}
-        </div>
-      </div>
+      </StageFrame>
     </MotionConfig>
   )
 }

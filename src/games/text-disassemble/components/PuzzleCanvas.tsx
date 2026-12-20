@@ -128,7 +128,7 @@ export function PuzzleCanvas({
   revealRunId = 0,
   skipColorPhase = false,
   motionPreference = 'auto',
-  frameClassName = 'max-w-[min(86vw,560px)]',
+  frameClassName = 'max-w-[min(92vw,560px)] shrink-0 overflow-hidden',
 }: PuzzleCanvasProps) {
   const { items, canvasSize } = layout
   const canvasRef = useRef<HTMLDivElement | null>(null)

@@ -347,7 +347,7 @@ export function FlashMathApp({
         <div
           role="group"
           aria-label="顯示模式"
-          className="inline-flex w-full max-w-[min(92vw,520px)] items-center rounded-2xl border p-1 shadow-sm"
+          className="inline-flex w-full max-w-[min(92vw,560px)] items-center rounded-2xl border p-1 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,

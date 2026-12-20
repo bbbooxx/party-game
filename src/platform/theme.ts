@@ -8,6 +8,13 @@ export const PAPER_THEME = {
   fontFamily: "'Iansui', 'LXGW WenKai TC', 'Noto Sans TC', system-ui, sans-serif",
 } as const
 
+/** Shared width tokens so every game's stage and bottom panels align identically */
+export const HOST_CONTENT_WIDTH_CLASS = 'w-full max-w-[min(92vw,560px)]'
+export const STAGE_HOST_SIZE_CLASS =
+  'w-full max-w-[min(92vw,560px)] aspect-square shrink-0'
+export const STAGE_PROJECTOR_SIZE_CLASS =
+  'w-full max-w-[min(88vw,78dvh,640px)] aspect-square shrink-0 landscape:max-w-[min(68dvh,560px)]'
+
 /** High-contrast, colorblind-friendly 6-color palette for up to 6 Chinese characters */
 export const CHAR_COLOR_PALETTE = [
   '#2B6CB0', // 霧霾藍

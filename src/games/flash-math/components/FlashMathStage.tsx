@@ -117,8 +117,8 @@ export function FlashMathStage({
 }: FlashMathStageProps) {
   const isProjector = variant === 'projector'
   const cardWidthClass = isProjector
-    ? 'aspect-square max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
-    : 'aspect-square max-w-[min(92vw,520px)]'
+    ? 'aspect-square shrink-0 overflow-hidden max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
+    : 'aspect-square shrink-0 overflow-hidden max-w-[min(92vw,560px)]'
 
   if (state.phase === 'standby') {
     return (

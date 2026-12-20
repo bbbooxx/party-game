@@ -297,7 +297,7 @@ export function EnglishWordCueApp({
 
       <WordCueStage round={round} variant="host" covered={covered} />
 
-      <div className="flex w-full max-w-[min(92vw,720px)] flex-col items-center gap-4">
+      <div className="flex w-full max-w-[min(92vw,560px)] flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"

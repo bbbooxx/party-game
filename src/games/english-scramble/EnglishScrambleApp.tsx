@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
+import { StageFrame } from '../../platform/StageFrame'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -582,16 +583,9 @@ export function EnglishScrambleApp({
 
         {/* Central puzzle stage */}
         {isCovered ? (
-          <div
-            className="mx-auto aspect-square w-full max-w-[min(92vw,520px)] rounded-3xl border-[10px] p-6 shadow-md"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameOuter,
-              boxShadow: `inset 0 0 0 3px ${PAPER_THEME.frameInnerGold}`,
-            }}
-          >
+          <StageFrame variant="host">
             <ReadyCover title="瞎拼英文" subtitle="準備好重組字母了嗎？" />
-          </div>
+          </StageFrame>
         ) : (
           <EnglishScrambleStage state={stageState} variant="host" />
         )}

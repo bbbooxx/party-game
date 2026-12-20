@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
+import { StageFrame } from '../../platform/StageFrame'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -609,20 +610,9 @@ export function TextDisassembleApp({
         </div>
 
         {isCovered ? (
-          <div
-            className="w-full max-w-[min(86vw,560px)] aspect-square rounded-2xl p-2.5 shadow-lg"
-            style={{ backgroundColor: PAPER_THEME.frameOuter }}
-          >
-            <div
-              className="h-full w-full rounded-xl border-2"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？" />
-            </div>
-          </div>
+          <StageFrame variant="host">
+            <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？" />
+          </StageFrame>
         ) : (
           <PuzzleCanvas
             layout={layout}
