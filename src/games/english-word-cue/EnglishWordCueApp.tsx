@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
-import { GameHeader } from '../../platform/GameHeader'
+import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -241,64 +241,60 @@ export function EnglishWordCueApp({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-4 py-6 sm:py-8">
-      <GameHeader
-        title="頭尾拼字"
-        subtitle={
-          mode === 'bookend'
-            ? '依開頭與結尾字母搶答英文單字（例如：C … R → CAR、CHAIR）'
-            : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'
-        }
-      />
-
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <div
-          role="group"
-          aria-label="玩法模式切換"
-          className="inline-flex rounded-xl border p-1 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          {(
-            [
-              { id: 'bookend', label: '開頭＋結尾' },
-              { id: 'topic', label: '主題＋單字母' },
-            ] as const
-          ).map((item) => {
-            const isActive = mode === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => handleModeChange(item.id)}
-                className="cursor-pointer rounded-lg px-4 py-1.5 text-sm tracking-wider transition"
-                style={{
-                  backgroundColor: isActive
-                    ? PAPER_THEME.frameOuter
-                    : 'transparent',
-                  color: isActive
-                    ? PAPER_THEME.canvasBackground
-                    : PAPER_THEME.inkDefault,
-                }}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </div>
+    <GamePageLayout
+      title="頭尾拼字"
+      subtitle={
+        mode === 'bookend'
+          ? '依開頭與結尾字母搶答英文單字（例如：C … R → CAR、CHAIR）'
+          : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'
+      }
+    >
+      <div
+        role="group"
+        aria-label="玩法模式切換"
+        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        {(
+          [
+            { id: 'bookend', label: '開頭＋結尾' },
+            { id: 'topic', label: '主題＋單字母' },
+          ] as const
+        ).map((item) => {
+          const isActive = mode === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => handleModeChange(item.id)}
+              className="inline-flex flex-1 cursor-pointer items-center justify-center rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
+              style={{
+                backgroundColor: isActive
+                  ? PAPER_THEME.frameOuter
+                  : 'transparent',
+                color: isActive
+                  ? PAPER_THEME.canvasBackground
+                  : PAPER_THEME.inkDefault,
+              }}
+            >
+              {item.label}
+            </button>
+          )
+        })}
       </div>
 
       <WordCueStage round={round} variant="host" covered={covered} />
 
-      <div className="flex w-full max-w-[min(92vw,560px)] flex-col items-center gap-4">
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+      <div className="flex w-full flex-col items-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             onClick={covered ? handleFlipOpen : handleNextRound}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-6 py-2.5 text-base tracking-widest shadow-sm transition hover:opacity-90"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
               color: PAPER_THEME.canvasBackground,
@@ -318,7 +314,7 @@ export function EnglishWordCueApp({
                 type="button"
                 onClick={() => handleRerollSlot(0)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -332,7 +328,7 @@ export function EnglishWordCueApp({
                 type="button"
                 onClick={() => handleRerollSlot(1)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -378,7 +374,7 @@ export function EnglishWordCueApp({
                 type="button"
                 onClick={handleRerollTopic}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -392,7 +388,7 @@ export function EnglishWordCueApp({
                 type="button"
                 onClick={handleRerollTopicLetter}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -505,6 +501,6 @@ export function EnglishWordCueApp({
           </p>
         )}
       </div>
-    </main>
+    </GamePageLayout>
   )
 }

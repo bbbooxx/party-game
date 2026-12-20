@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
-import { GameHeader } from '../../platform/GameHeader'
+import { GamePageLayout } from '../../platform/GamePageLayout'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -332,75 +332,67 @@ export function FlashMathApp({
   const isPlayingOrCountdown = phase === 'countdown' || phase === 'playing'
 
   return (
-    <main className="mx-auto flex w-full max-w-[min(92vw,560px)] flex-col gap-5 px-4 py-6 sm:py-8">
-      {/* Header & Mode Switch */}
-      <header className="flex flex-col items-center gap-3 text-center">
-        <GameHeader
-          title="算什麼東西"
-          subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
-        />
-
-        <div
-          role="group"
-          aria-label="顯示模式"
-          className="inline-flex w-full max-w-[min(92vw,560px)] items-center rounded-2xl border p-1 shadow-sm"
+    <GamePageLayout
+      title="算什麼東西"
+      subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
+    >
+      <div
+        role="group"
+        aria-label="顯示模式"
+        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <button
+          type="button"
+          aria-pressed={viewMode === 'solo'}
+          onClick={() => setViewMode('solo')}
+          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
           style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
+            backgroundColor:
+              viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
+            color:
+              viewMode === 'solo'
+                ? PAPER_THEME.canvasBackground
+                : PAPER_THEME.inkDefault,
           }}
         >
-          <button
-            type="button"
-            aria-pressed={viewMode === 'solo'}
-            onClick={() => setViewMode('solo')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-            style={{
-              backgroundColor:
-                viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
-              color:
-                viewMode === 'solo'
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-            }}
-          >
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>單機遊玩</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={viewMode === 'host'}
-            onClick={() => setViewMode('host')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-            style={{
-              backgroundColor:
-                viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
-              color:
-                viewMode === 'host'
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-            }}
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>主持人控制台</span>
-          </button>
-        </div>
-      </header>
+          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>單機遊玩</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={viewMode === 'host'}
+          onClick={() => setViewMode('host')}
+          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
+          style={{
+            backgroundColor:
+              viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
+            color:
+              viewMode === 'host'
+                ? PAPER_THEME.canvasBackground
+                : PAPER_THEME.inkDefault,
+          }}
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>主持人控制台</span>
+        </button>
+      </div>
 
       {/* Stage Area */}
-      <section className="flex w-full justify-center">
-        <FlashMathStage state={currentStageState} variant="host" />
-      </section>
+      <FlashMathStage state={currentStageState} variant="host" />
 
       {/* Primary Action Bar */}
-      <section className="flex flex-wrap items-center justify-center gap-2.5">
+      <section className="flex flex-wrap items-center justify-center gap-2">
         {phase === 'standby' && (
           <button
             type="button"
             onClick={handleStart}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-medium tracking-widest shadow-sm transition hover:opacity-90 sm:text-base"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
-              borderColor: PAPER_THEME.frameOuter,
               color: PAPER_THEME.canvasBackground,
             }}
           >
@@ -413,10 +405,9 @@ export function FlashMathApp({
           <button
             type="button"
             onClick={handleReveal}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-medium tracking-widest shadow-sm transition hover:opacity-90 sm:text-base"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: '#2F855A',
-              borderColor: '#2F855A',
               color: '#FFFFFF',
             }}
           >
@@ -429,7 +420,7 @@ export function FlashMathApp({
           <button
             type="button"
             onClick={handleReplay}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-90"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -444,7 +435,7 @@ export function FlashMathApp({
         <button
           type="button"
           onClick={() => handleNextRound(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-90"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -506,7 +497,7 @@ export function FlashMathApp({
       {viewMode === 'host' && (
         <section
           aria-label="主持人題目預覽"
-          className="rounded-2xl border p-4 shadow-xs sm:p-5"
+          className="w-full rounded-2xl border p-4 shadow-sm sm:p-5"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -565,7 +556,7 @@ export function FlashMathApp({
       {/* Game Configuration Panel */}
       <section
         aria-label="題目設定"
-        className="flex flex-col gap-5 rounded-2xl border p-4 shadow-xs sm:p-5"
+        className="flex w-full flex-col gap-5 rounded-2xl border p-4 shadow-sm sm:p-5"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,
@@ -733,6 +724,6 @@ export function FlashMathApp({
           </div>
         </div>
       </section>
-    </main>
+    </GamePageLayout>
   )
 }

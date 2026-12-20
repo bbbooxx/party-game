@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
-import { GameHeader } from '../../platform/GameHeader'
+import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -236,20 +236,18 @@ export function BopomofoPartyApp({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-4 py-6 sm:py-8">
-      <GameHeader
-        title="詞擅團體"
-        subtitle={
-          mode === 'pair'
-            ? '依兩個注音符號搶答造詞（例如：ㄇㄆ → 門票）'
-            : '依主題與單一注音符號搶答說出符合的詞彙'
-        }
-      />
-
+    <GamePageLayout
+      title="詞擅團體"
+      subtitle={
+        mode === 'pair'
+          ? '依兩個注音符號搶答造詞（例如：ㄇㄆ → 門票）'
+          : '依主題與單一注音符號搶答說出符合的詞彙'
+      }
+    >
       <div
         role="group"
         aria-label="玩法模式切換"
-        className="inline-flex rounded-xl border p-1 shadow-sm"
+        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,
@@ -268,7 +266,7 @@ export function BopomofoPartyApp({
               type="button"
               aria-pressed={isActive}
               onClick={() => handleModeChange(item.id)}
-              className="cursor-pointer rounded-lg px-4 py-1.5 text-sm tracking-wider transition"
+              className="inline-flex flex-1 cursor-pointer items-center justify-center rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
               style={{
                 backgroundColor: isActive
                   ? PAPER_THEME.frameOuter
@@ -286,12 +284,12 @@ export function BopomofoPartyApp({
 
       <BopomofoStage round={round} variant="host" covered={covered} />
 
-      <div className="flex w-full max-w-[min(92vw,560px)] flex-col items-center gap-4">
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+      <div className="flex w-full flex-col items-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             onClick={covered ? handleFlipOpen : handleNextRound}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-6 py-2.5 text-base tracking-widest shadow-sm transition hover:opacity-90"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
               color: PAPER_THEME.canvasBackground,
@@ -311,7 +309,7 @@ export function BopomofoPartyApp({
                 type="button"
                 onClick={() => handleRerollSlot(0)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -325,7 +323,7 @@ export function BopomofoPartyApp({
                 type="button"
                 onClick={() => handleRerollSlot(1)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -371,7 +369,7 @@ export function BopomofoPartyApp({
                 type="button"
                 onClick={handleRerollTopic}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -385,7 +383,7 @@ export function BopomofoPartyApp({
                 type="button"
                 onClick={handleRerollTopicSymbol}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -496,6 +494,6 @@ export function BopomofoPartyApp({
           </p>
         )}
       </div>
-    </main>
+    </GamePageLayout>
   )
 }
