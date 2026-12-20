@@ -78,6 +78,8 @@ export interface ScramblePreset {
   answer: string
   category: string
   hint: string
+  /** Direct Chinese meaning shown only after the answer is revealed */
+  meaning?: string
 }
 
 /**
@@ -104,6 +106,8 @@ export type EnglishScrambleProjectorState =
       motionPreference: MotionPreference
       /** Only present when phase === 'revealed' */
       answer?: string
+      /** Only present when phase === 'revealed' */
+      meaning?: string
       /** Only present when phase === 'revealed' */
       answerLayout?: ProjectedScrambleLayout
     }

@@ -311,6 +311,20 @@ export function EnglishScrambleStage({
             </div>
           )}
 
+          {isRevealed && state.meaning && (
+            <p
+              data-testid="revealed-meaning"
+              className="rounded-full border px-4 py-1 text-base tracking-widest sm:text-lg"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.frameOuter,
+              }}
+            >
+              {state.meaning}
+            </p>
+          )}
+
           {hasTextHint && state.hintText && (
             <p
               data-testid="hint-text"

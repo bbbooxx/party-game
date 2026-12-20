@@ -76,6 +76,7 @@ type ProjectedRecord =
       showFirstLetter: boolean
       showHintText: boolean
       hintText: string
+      meaning?: string
       phase: ScramblePhase
       revealRunId: number
       motionPreference: MotionPreference
@@ -138,6 +139,9 @@ function toSafeProjectorState(
   }
   if (record.phase === 'revealed') {
     base.answer = applyCaseMode(record.answer, record.caseMode)
+    if (record.meaning?.trim()) {
+      base.meaning = record.meaning.trim()
+    }
     const rawAnswerLayout = computeAnswerRowLayout(
       record.answer,
       record.caseMode,
@@ -195,6 +199,9 @@ export function EnglishScrambleApp({
   )
   const [activeHintText, setActiveHintText] = useState<string>(
     initialPreset.hint,
+  )
+  const [activeMeaning, setActiveMeaning] = useState<string>(
+    initialPreset.meaning ?? '',
   )
   const [puzzleKey, setPuzzleKey] = useState<string>(initialPreset.id)
   const [{ puzzle, layout }, setBoard] = useState<{
@@ -298,6 +305,7 @@ export function EnglishScrambleApp({
     showFirstLetter,
     showHintText,
     hintText: activeHintText,
+    meaning: activeMeaning,
     phase,
     revealRunId,
     motionPreference,
@@ -316,6 +324,7 @@ export function EnglishScrambleApp({
       showFirstLetter,
       showHintText,
       hintText: activeHintText,
+      meaning: activeMeaning,
       phase: 'scrambled',
       revealRunId,
       motionPreference,
@@ -326,6 +335,7 @@ export function EnglishScrambleApp({
     broadcastProjected(next)
   }, [
     activeHintText,
+    activeMeaning,
     broadcastProjected,
     caseMode,
     layout,
@@ -480,6 +490,7 @@ export function EnglishScrambleApp({
       setPuzzleKey(nextKey)
       setActivePresetId(null)
       setActiveHintText(rawHintInput.trim())
+      setActiveMeaning('')
       setPhase('scrambled')
       setBoard({ puzzle: nextPuzzle, layout: nextLayout })
     },
@@ -502,6 +513,7 @@ export function EnglishScrambleApp({
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
     setActiveHintText(picked.hint)
+    setActiveMeaning(picked.meaning ?? '')
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
   }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
