@@ -648,7 +648,7 @@ export function FlashMathApp({
         </div>
 
         {/* Operator Switches */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5">
           <label
             className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap"
             style={{
