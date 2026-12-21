@@ -281,11 +281,7 @@ export function BullsAndCowsApp({
         1,
         Math.round((Date.now() - startedAt) / 1000),
       )
-      const solvedCountSoFar = raceProgressRef.current.filter(
-        (p) => p.solved,
-      ).length
-
-      const nextProgress = raceProgressRef.current.map((p) => {
+      const updatedRaw = raceProgressRef.current.map((p) => {
         if (p.teamId !== teamId) return p
         return {
           ...p,
@@ -293,16 +289,45 @@ export function BullsAndCowsApp({
           bestHint,
           solved,
           elapsedSeconds: solved ? elapsedSeconds : null,
-          rank: solved ? solvedCountSoFar + 1 : null,
+          rank: null as number | null,
         }
       })
+
+      // Rank solved teams by fewest attempts first, then shortest elapsed time
+      const solvedSorted = updatedRaw
+        .filter((p) => p.solved)
+        .sort((a, b) => {
+          if (a.attempts !== b.attempts) return a.attempts - b.attempts
+          return (a.elapsedSeconds ?? Infinity) - (b.elapsedSeconds ?? Infinity)
+        })
+      const rankByTeam = new Map<string, number>()
+      let currentRank = 0
+      solvedSorted.forEach((item, idx) => {
+        const prev = solvedSorted[idx - 1]
+        if (
+          !prev ||
+          item.attempts !== prev.attempts ||
+          item.elapsedSeconds !== prev.elapsedSeconds
+        ) {
+          currentRank = idx + 1
+        }
+        rankByTeam.set(item.teamId, currentRank)
+      })
+
+      const nextProgress = updatedRaw.map((p) => ({
+        ...p,
+        rank: rankByTeam.get(p.teamId) ?? null,
+      }))
       raceProgressRef.current = nextProgress
       setRaceProgress(nextProgress)
 
       bridge.sendTeamSync({ teamId, guesses: nextGuesses })
 
-      if (solved && solvedCountSoFar === 0) {
-        setWinnerLabel(`${TEAM_META[teamId].label}（${elapsedSeconds}s）`)
+      if (solvedSorted.length > 0) {
+        const leader = solvedSorted[0]
+        setWinnerLabel(
+          `${leader.teamLabel}（${leader.attempts} 次 · ${leader.elapsedSeconds ?? 0}s）`,
+        )
       }
       // Auto-reveal only when all active teams have solved
       if (nextProgress.length > 0 && nextProgress.every((p) => p.solved)) {
@@ -718,7 +743,7 @@ export function BullsAndCowsApp({
             className="text-xs tracking-wider"
             style={{ color: PAPER_THEME.inkMuted }}
           >
-            單回合倒數
+            單回合倒數（輪流接力用）
           </span>
           <div className="inline-flex flex-wrap items-center gap-1">
             {TURN_SECONDS_OPTIONS.map((opt) => {

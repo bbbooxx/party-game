@@ -90,7 +90,7 @@ export function RaceViewerPanel({
       </div>
 
       {guesses.length > 0 && (
-        <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+        <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
           {guesses.map((entry, idx) => (
             <span
               key={entry.id}

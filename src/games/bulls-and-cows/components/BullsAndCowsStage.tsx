@@ -251,8 +251,8 @@ export function BullsAndCowsStage({
               )}
             </>
           ) : (
-            /* Mode B: Race live progress bars */
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+            /* Mode B: Race live progress bars (fills stage cleanly for 2-5 teams) */
+            <div className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 overflow-y-auto py-1">
               {state.raceProgress.length === 0 ? (
                 <p
                   className="my-auto text-center text-xs leading-relaxed tracking-wider"
@@ -263,42 +263,106 @@ export function BullsAndCowsStage({
                   由各組隊長在手機代表送出猜測，這裡會即時顯示各組進度！
                 </p>
               ) : (
-                state.raceProgress.map((team) => (
-                  <div
-                    key={team.teamId}
-                    className="flex items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-sm"
-                    style={{
-                      backgroundColor: PAPER_THEME.pageBackground,
-                      borderColor: team.teamColor,
-                    }}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-xs font-medium text-white"
-                        style={{ backgroundColor: team.teamColor }}
+                [...state.raceProgress]
+                  .sort((a, b) => {
+                    if (a.solved !== b.solved) return a.solved ? -1 : 1
+                    if (a.solved && b.solved) {
+                      return (a.rank ?? 99) - (b.rank ?? 99)
+                    }
+                    const aScore = (a.bestHint?.a ?? 0) * 10 + (a.bestHint?.b ?? 0)
+                    const bScore = (b.bestHint?.a ?? 0) * 10 + (b.bestHint?.b ?? 0)
+                    return bScore - aScore
+                  })
+                  .map((team) => {
+                    const aCount = team.solved
+                      ? state.digitLength
+                      : (team.bestHint?.a ?? 0)
+                    const bCount = team.solved ? 0 : (team.bestHint?.b ?? 0)
+                    const slots = Array.from({ length: state.digitLength })
+                    const isCompact = state.raceProgress.length >= 4
+                    return (
+                      <div
+                        key={team.teamId}
+                        className={`flex flex-col justify-center gap-2 rounded-2xl border-2 shadow-sm ${
+                          isCompact ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
+                        }`}
+                        style={{
+                          backgroundColor: PAPER_THEME.pageBackground,
+                          borderColor: team.teamColor,
+                        }}
                       >
-                        {team.teamLabel}
-                      </span>
-                      <span
-                        className="text-xs tabular-nums"
-                        style={{ color: PAPER_THEME.inkMuted }}
-                      >
-                        已猜 {team.attempts}
-                        {state.maxAttempts > 0 ? ` / ${state.maxAttempts}` : ''} 次
-                      </span>
-                    </div>
-                    <span
-                      className="shrink-0 text-xs font-bold tabular-nums"
-                      style={{ color: team.solved ? '#166534' : team.teamColor }}
-                    >
-                      {team.solved
-                        ? `第 ${team.rank ?? 1} 名（${team.elapsedSeconds ?? 0}s）`
-                        : team.bestHint
-                          ? `最佳 ${team.bestHint.label}`
-                          : '推理中…'}
-                    </span>
-                  </div>
-                ))
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`rounded-full font-medium text-white ${
+                                isCompact
+                                  ? 'px-2.5 py-0.5 text-xs'
+                                  : 'px-3 py-0.5 text-sm'
+                              }`}
+                              style={{ backgroundColor: team.teamColor }}
+                            >
+                              {team.teamLabel}
+                            </span>
+                            <span
+                              className={`tabular-nums ${
+                                isCompact ? 'text-xs' : 'text-sm'
+                              }`}
+                              style={{ color: PAPER_THEME.inkMuted }}
+                            >
+                              已猜 {team.attempts}
+                              {state.maxAttempts > 0
+                                ? ` / ${state.maxAttempts}`
+                                : ''}{' '}
+                              次
+                            </span>
+                          </div>
+
+                          <span
+                            className={`shrink-0 font-bold tabular-nums ${
+                              isCompact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+                            }`}
+                            style={{
+                              color: team.solved ? '#166534' : team.teamColor,
+                            }}
+                          >
+                            {team.solved
+                              ? `第 ${team.rank ?? 1} 名（${team.attempts} 次 · ${team.elapsedSeconds ?? 0}s）`
+                              : team.bestHint
+                                ? `最佳 ${team.bestHint.label}`
+                                : '推理中…'}
+                          </span>
+                        </div>
+
+                        {/* Visual A/B hit progress bar */}
+                        <div className="flex items-center gap-1.5" aria-hidden="true">
+                          {slots.map((_, idx) => {
+                            const kind =
+                              idx < aCount
+                                ? 'a'
+                                : idx < aCount + bCount
+                                  ? 'b'
+                                  : 'none'
+                            return (
+                              <div
+                                key={idx}
+                                className={`flex-1 rounded-full transition-all duration-300 ${
+                                  isCompact ? 'h-2.5' : 'h-3.5'
+                                }`}
+                                style={{
+                                  backgroundColor:
+                                    kind === 'a'
+                                      ? '#2F855A'
+                                      : kind === 'b'
+                                        ? '#B7791F'
+                                        : 'rgba(47, 59, 82, 0.12)',
+                                }}
+                              />
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })
               )}
             </div>
           )}

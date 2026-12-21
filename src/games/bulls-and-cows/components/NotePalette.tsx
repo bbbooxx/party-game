@@ -10,7 +10,7 @@ export interface NotePaletteProps {
 
 /**
  * Interactive 0-9 scratchpad toggled by the host's `開放推理筆記` switch.
- * Cycles each digit: none -> excluded (strikethrough) -> confirmed (green highlight).
+ * Always renders in a single 10-column row even on narrow mobile screens.
  */
 export function NotePalette({
   notes,
@@ -21,7 +21,7 @@ export function NotePalette({
     <div
       role="group"
       aria-label="推理筆記"
-      className="flex flex-wrap items-center justify-center gap-1.5"
+      className="grid w-full grid-cols-10 gap-1"
     >
       {ALL_DIGITS.map((digit) => {
         const state = notes[digit] ?? 'none'
@@ -35,8 +35,8 @@ export function NotePalette({
               isExcluded ? '已排除' : isConfirmed ? '已確定' : '未標記'
             }）`}
             onClick={() => onToggleDigit(digit)}
-            className={`inline-flex cursor-pointer items-center justify-center rounded-lg border font-semibold tabular-nums transition active:scale-95 ${
-              compact ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-sm'
+            className={`inline-flex aspect-square w-full max-w-9 cursor-pointer items-center justify-center justify-self-center rounded-lg border font-semibold tabular-nums transition active:scale-95 ${
+              compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'
             } ${isExcluded ? 'line-through opacity-45' : ''}`}
             style={{
               backgroundColor: isConfirmed
