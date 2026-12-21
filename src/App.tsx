@@ -2,11 +2,7 @@ import { QrCode } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { getRegisteredGame } from './platform/gameRegistry'
-import {
-  LIVE_VOTE_GAME_ID,
-  PARTY_GAMES,
-  TEXT_DISASSEMBLE_GAME_ID,
-} from './platform/games'
+import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
@@ -108,6 +104,8 @@ function applyRosterCommand(
       return { ...state, showScores: command.showScores, updatedAt: Date.now() }
     case 'set_show_podium':
       return { ...state, showPodium: command.showPodium, updatedAt: Date.now() }
+    default:
+      return state
   }
 }
 
@@ -119,6 +117,8 @@ function RosterWindowRouter({
   createRoomTransport?: AppProps['createRoomTransport']
 }) {
   const [roster, setRoster] = useState<RosterState | null>(null)
+  const [buzzEnabled, setBuzzEnabled] = useState(false)
+  const [buzzOpen, setBuzzOpen] = useState(false)
   const [roomClosed, setRoomClosed] = useState(false)
   const transportRef = useRef<RoomTransport | null>(null)
 
@@ -131,6 +131,9 @@ function RosterWindowRouter({
     const unsubRemote = transport.subscribe((msg) => {
       if (msg.kind === 'roster_sync') {
         setRoster(msg.roster)
+      } else if (msg.kind === 'buzz_config') {
+        setBuzzEnabled(msg.enabled)
+        setBuzzOpen(msg.open ?? false)
       } else if (msg.kind === 'room_closed') {
         setRoomClosed(true)
       }
@@ -192,6 +195,15 @@ function RosterWindowRouter({
     <RosterManagerView
       roomId={roomId}
       roster={roster}
+      buzzEnabled={buzzEnabled}
+      buzzOpen={buzzOpen}
+      onToggleBuzz={(enabled) =>
+        handleCommand({ action: 'set_buzz_enabled', enabled })
+      }
+      onToggleBuzzOpen={() =>
+        handleCommand({ action: 'set_buzz_open', open: !buzzOpen })
+      }
+      onClearBuzz={() => handleCommand({ action: 'clear_buzz' })}
       onCommand={handleCommand}
     />
   )
@@ -532,12 +544,9 @@ function ProjectorRouter({
         {!roster?.showPodium && (
           <ViewerBuzzPanel
             enabled={buzzEnabled}
-            showNicknameOnly={projectedGameId === LIVE_VOTE_GAME_ID}
-            identityMode={Boolean(claimedMember)}
             open={buzzOpen}
             buzzed={buzzed}
             nickname={effectiveNickname}
-            onNicknameChange={handleViewerNicknameChange}
             onBuzz={handleBuzz}
           />
         )}
@@ -690,6 +699,12 @@ function App({
               roster: rosterRef.current,
             })
           }
+          transport.send({
+            kind: 'buzz_config',
+            hostToken: hostTokenRef.current,
+            enabled: buzzEnabledRef.current,
+            open: buzzOpenRef.current,
+          })
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
           if (!current) return
@@ -719,8 +734,35 @@ function App({
           if (!rosterRef.current) return
           broadcastRoster(releaseClientMember(rosterRef.current, msg.clientId))
         } else if (msg.kind === 'roster_command') {
-          if (!rosterRef.current) return
-          broadcastRoster(applyRosterCommand(rosterRef.current, msg.command))
+          const cmd = msg.command
+          if (cmd.action === 'set_buzz_enabled') {
+            setBuzzEnabled(cmd.enabled)
+            setBuzzOpen(false)
+            if (!cmd.enabled) setBuzzEntries([])
+            transport.send({
+              kind: 'buzz_config',
+              hostToken: hostTokenRef.current,
+              enabled: cmd.enabled,
+              open: false,
+            })
+          } else if (cmd.action === 'set_buzz_open') {
+            buzzOpenRef.current = cmd.open
+            setBuzzOpen(cmd.open)
+            transport.send({
+              kind: 'buzz_config',
+              hostToken: hostTokenRef.current,
+              enabled: buzzEnabledRef.current,
+              open: cmd.open,
+            })
+          } else if (cmd.action === 'clear_buzz') {
+            setBuzzEntries([])
+            transport.send({
+              kind: 'reset_buzz',
+              hostToken: hostTokenRef.current,
+            })
+          } else if (rosterRef.current) {
+            broadcastRoster(applyRosterCommand(rosterRef.current, cmd))
+          }
         } else if (
           msg.kind === 'buzz' &&
           buzzEnabledRef.current &&
@@ -771,18 +813,6 @@ function App({
         transport.close()
       }
     }
-  }, [])
-
-  const handleToggleBuzz = useCallback((enabled: boolean) => {
-    setBuzzEnabled(enabled)
-    setBuzzOpen(false)
-    if (!enabled) setBuzzEntries([])
-    roomTransportRef.current?.send({
-      kind: 'buzz_config',
-      hostToken: hostTokenRef.current,
-      enabled,
-      open: false,
-    })
   }, [])
 
   const handleToggleBuzzOpen = useCallback(() => {
@@ -943,12 +973,8 @@ function App({
         status={roomStatus}
         viewerCount={viewerCount}
         isConfigured={isRemoteConfigured}
-        buzzEnabled={buzzEnabled}
-        buzzCount={buzzEntries.length}
         onOpenRoom={handleOpenRoom}
         onCloseRoom={handleCloseRoom}
-        onToggleBuzz={handleToggleBuzz}
-        onClearBuzz={handleClearBuzz}
       />
 
       {getRegisteredGame(activeGameId).renderHost(channelName)}

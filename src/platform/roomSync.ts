@@ -18,6 +18,9 @@ export type RosterCommand =
   | { action: 'add_member'; name: string; teamId: TeamId | null }
   | { action: 'set_show_scores'; showScores: boolean }
   | { action: 'set_show_podium'; showPodium: boolean }
+  | { action: 'set_buzz_enabled'; enabled: boolean }
+  | { action: 'set_buzz_open'; open: boolean }
+  | { action: 'clear_buzz' }
 
 export type RoomMessage =
   | {

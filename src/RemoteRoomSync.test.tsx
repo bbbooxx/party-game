@@ -141,17 +141,14 @@ describe('Remote QR room projection and buzz ordering', () => {
       viewer.getByRole('region', { name: '注音搶答舞台' }),
     ).toBeInTheDocument()
 
-    // Host enables 開放舉手搶答 -> viewer sees large buzz button (no duplicate nickname field), host shows HostBuzzBar
-    await user.click(host.getByRole('button', { name: /·/ }))
-    const reopenedDialog = screen.getByRole('dialog', {
-      name: '裝置互動房間',
+    // Host enables 開放舉手搶答 via roster manager command -> viewer sees large buzz button (no duplicate nickname field), host shows HostBuzzBar
+    const rosterManager = hub.connect('viewer')
+    act(() => {
+      rosterManager.send({
+        kind: 'roster_command',
+        command: { action: 'set_buzz_enabled', enabled: true },
+      })
     })
-    await user.click(
-      within(reopenedDialog).getByRole('checkbox', { name: '開放舉手搶答' }),
-    )
-    await user.click(
-      within(reopenedDialog).getByRole('button', { name: '關閉視窗' }),
-    )
 
     const buzzBar = host.getByRole('region', { name: '舉手順序' })
     expect(

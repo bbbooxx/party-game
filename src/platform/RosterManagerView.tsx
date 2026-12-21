@@ -1,4 +1,4 @@
-import { Crown, Plus, Trophy, UserMinus } from 'lucide-react'
+import { Crown, Hand, Plus, Trophy, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { GamePageLayout } from './GamePageLayout'
 import {
@@ -16,6 +16,12 @@ import { PAPER_THEME } from './theme'
 export interface RosterManagerViewProps {
   roomId: string
   roster: RosterState
+  buzzEnabled?: boolean
+  buzzOpen?: boolean
+  buzzCount?: number
+  onToggleBuzz?: (enabled: boolean) => void
+  onToggleBuzzOpen?: () => void
+  onClearBuzz?: () => void
   onCommand: (command: RosterCommand) => void
 }
 
@@ -26,6 +32,12 @@ export interface RosterManagerViewProps {
 export function RosterManagerView({
   roomId,
   roster,
+  buzzEnabled = false,
+  buzzOpen = false,
+  buzzCount = 0,
+  onToggleBuzz,
+  onToggleBuzzOpen,
+  onClearBuzz,
   onCommand,
 }: RosterManagerViewProps) {
   const [newName, setNewName] = useState('')
@@ -195,61 +207,122 @@ export function RosterManagerView({
   return (
     <GamePageLayout
       title="組別與分數管理"
-      subtitle={`房間 ${roomId} · 單一權威即時同步至投影與觀眾裝置`}
+      subtitle={`房間 ${roomId} · 分數與名單即時同步至投影與觀眾手機`}
     >
       {/* Top global display controls */}
       <section
         aria-label="分數與頒獎控制"
-        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm"
+        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
-        <label
-          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
-          style={{
-            backgroundColor: PAPER_THEME.pageBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <span>觀眾端顯示分數</span>
-          <input
-            type="checkbox"
-            aria-label="觀眾端顯示分數"
-            checked={roster.showScores}
-            onChange={() =>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>觀眾端顯示分數</span>
+            <input
+              type="checkbox"
+              aria-label="觀眾端顯示分數"
+              checked={roster.showScores}
+              onChange={() =>
+                onCommand({
+                  action: 'set_show_scores',
+                  showScores: !roster.showScores,
+                })
+              }
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={roster.showScores} />
+          </label>
+
+          <button
+            type="button"
+            aria-pressed={roster.showPodium}
+            onClick={() =>
               onCommand({
-                action: 'set_show_scores',
-                showScores: !roster.showScores,
+                action: 'set_show_podium',
+                showPodium: !roster.showPodium,
               })
             }
-            className="peer sr-only"
-          />
-          <SwitchTrack checked={roster.showScores} />
-        </label>
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
+            style={{
+              backgroundColor: roster.showPodium
+                ? '#B7791F'
+                : PAPER_THEME.frameOuter,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: '#FFFFFF',
+            }}
+          >
+            <Trophy className="h-4 w-4" aria-hidden="true" />
+            {roster.showPodium ? '結束頒獎台' : '投影頒獎台'}
+          </button>
+        </div>
 
-        <button
-          type="button"
-          aria-pressed={roster.showPodium}
-          onClick={() =>
-            onCommand({
-              action: 'set_show_podium',
-              showPodium: !roster.showPodium,
-            })
-          }
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
-          style={{
-            backgroundColor: roster.showPodium
-              ? '#B7791F'
-              : PAPER_THEME.frameOuter,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: '#FFFFFF',
-          }}
-        >
-          <Trophy className="h-4 w-4" aria-hidden="true" />
-          {roster.showPodium ? '結束頒獎台' : '投影頒獎台'}
-        </button>
+        {onToggleBuzz && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm tracking-wider">
+              <Hand className="h-4 w-4" aria-hidden="true" />
+              <span>開放舉手搶答</span>
+              <input
+                type="checkbox"
+                aria-label="開放舉手搶答"
+                checked={buzzEnabled}
+                onChange={(e) => onToggleBuzz(e.target.checked)}
+                className="peer sr-only"
+              />
+              <SwitchTrack checked={buzzEnabled} />
+            </label>
+            {buzzEnabled && (
+              <div className="flex items-center gap-2">
+                {onToggleBuzzOpen && (
+                  <button
+                    type="button"
+                    onClick={onToggleBuzzOpen}
+                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tracking-wider transition hover:opacity-90"
+                    style={{
+                      backgroundColor: buzzOpen
+                        ? PAPER_THEME.frameOuter
+                        : PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: buzzOpen
+                        ? PAPER_THEME.canvasBackground
+                        : PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    {buzzOpen ? '鎖定搶答' : '開放搶答'}
+                  </button>
+                )}
+                {onClearBuzz && (
+                  <button
+                    type="button"
+                    disabled={buzzCount === 0}
+                    onClick={onClearBuzz}
+                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                    }}
+                  >
+                    清空順序（{buzzCount}）
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Add new preset member */}

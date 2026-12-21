@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, Hand, Power, QrCode, Users, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Power, QrCode, Users, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import type { RosterConfig, TeamCount } from './roomRoster'
@@ -20,12 +20,8 @@ export interface RoomProjectionModalProps {
   status: RoomStatus
   viewerCount: number
   isConfigured: boolean
-  buzzEnabled: boolean
-  buzzCount: number
   onOpenRoom: (config: RosterConfig) => void
   onCloseRoom: () => void
-  onToggleBuzz: (enabled: boolean) => void
-  onClearBuzz: () => void
 }
 
 const STATUS_LABELS: Record<RoomStatus, string> = {
@@ -42,12 +38,8 @@ export function RoomProjectionModal({
   status,
   viewerCount,
   isConfigured,
-  buzzEnabled,
-  buzzCount,
   onOpenRoom,
   onCloseRoom,
-  onToggleBuzz,
-  onClearBuzz,
 }: RoomProjectionModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
@@ -190,13 +182,6 @@ export function RoomProjectionModal({
 
         {!roomId ? (
           <div className="flex flex-col items-center gap-3 py-2 text-center">
-            <p
-              className="text-xs leading-relaxed tracking-wide"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              開房後產生 6 碼房號與 QR Code，讓現場平板或大家的手機掃碼加入。
-            </p>
-
             {/* Optional team & preset roster setup */}
             <div
               className="flex w-full flex-col gap-2.5 rounded-xl border p-3 text-left"
@@ -446,45 +431,6 @@ export function RoomProjectionModal({
               <Power className="h-4 w-4" aria-hidden="true" />
               關閉房間
             </button>
-
-            <div
-              className="flex w-full flex-col gap-2 rounded-xl border p-3"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <label className="flex cursor-pointer items-center justify-between gap-2 text-sm tracking-wider">
-                <span className="inline-flex items-center gap-1.5">
-                  <Hand className="h-4 w-4" aria-hidden="true" />
-                  開放舉手搶答
-                </span>
-                <input
-                  type="checkbox"
-                  checked={buzzEnabled}
-                  onChange={(e) => onToggleBuzz(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <SwitchTrack checked={buzzEnabled} />
-              </label>
-              <p className="text-xs leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
-                關閉時（平板純投影）完全隱藏觀眾端按鈕；開啟時手機底部會出現大顆舉手鍵，並依主持人收到順序排序。
-              </p>
-              {buzzEnabled && (
-                <button
-                  type="button"
-                  disabled={buzzCount === 0}
-                  onClick={onClearBuzz}
-                  className="mt-1 inline-flex w-full cursor-pointer items-center justify-center rounded-lg border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                  }}
-                >
-                  清空舉手順序（目前 {buzzCount} 人）
-                </button>
-              )}
-            </div>
           </div>
         )}
       </div>
