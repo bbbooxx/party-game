@@ -32,6 +32,13 @@ export type RoomMessage =
       kind: 'room_closed'
       hostToken: string
     }
+  | {
+      kind: 'vote_cast'
+      gameId: string
+      clientId: string
+      roundId: number
+      optionIndex: number
+    }
 
 export interface BuzzEntry {
   clientId: string
@@ -151,6 +158,14 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   }
   if (record.kind === 'reset_buzz' || record.kind === 'room_closed') {
     return typeof record.hostToken === 'string'
+  }
+  if (record.kind === 'vote_cast') {
+    return (
+      typeof record.gameId === 'string' &&
+      typeof record.clientId === 'string' &&
+      typeof record.roundId === 'number' &&
+      typeof record.optionIndex === 'number'
+    )
   }
   return false
 }

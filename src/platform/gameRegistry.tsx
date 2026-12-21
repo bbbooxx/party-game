@@ -11,6 +11,9 @@ import type { WordCueProjectorState } from '../games/english-word-cue/types'
 import { FlashMathApp } from '../games/flash-math/FlashMathApp'
 import { FlashMathProjector } from '../games/flash-math/FlashMathProjector'
 import type { FlashMathProjectorState } from '../games/flash-math/types'
+import { LiveVoteApp } from '../games/live-vote/LiveVoteApp'
+import { LiveVoteProjector } from '../games/live-vote/LiveVoteProjector'
+import type { LiveVoteProjectorState } from '../games/live-vote/types'
 import { StroopColorApp } from '../games/stroop-color/StroopColorApp'
 import { StroopColorProjector } from '../games/stroop-color/StroopColorProjector'
 import type { StroopProjectorState } from '../games/stroop-color/types'
@@ -22,6 +25,7 @@ import {
   ENGLISH_SCRAMBLE_GAME_ID,
   ENGLISH_WORD_CUE_GAME_ID,
   FLASH_MATH_GAME_ID,
+  LIVE_VOTE_GAME_ID,
   type PartyGameId,
   STROOP_COLOR_GAME_ID,
   TEXT_DISASSEMBLE_GAME_ID,
@@ -103,6 +107,17 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         channelName={channelName}
         initialState={
           (initialState as WordCueProjectorState | undefined) ?? null
+        }
+      />
+    ),
+  },
+  [LIVE_VOTE_GAME_ID]: {
+    renderHost: (channelName) => <LiveVoteApp channelName={channelName} />,
+    renderProjector: (channelName, initialState) => (
+      <LiveVoteProjector
+        channelName={channelName}
+        initialState={
+          (initialState as LiveVoteProjectorState | undefined) ?? null
         }
       />
     ),

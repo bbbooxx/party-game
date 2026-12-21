@@ -4,6 +4,7 @@ export const FLASH_MATH_GAME_ID = 'flash-math' as const
 export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble' as const
 export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue' as const
 export const STROOP_COLOR_GAME_ID = 'stroop-color' as const
+export const LIVE_VOTE_GAME_ID = 'live-vote' as const
 
 export type PartyGameId =
   | typeof TEXT_DISASSEMBLE_GAME_ID
@@ -12,6 +13,7 @@ export type PartyGameId =
   | typeof STROOP_COLOR_GAME_ID
   | typeof BOPOMOFO_PARTY_GAME_ID
   | typeof ENGLISH_WORD_CUE_GAME_ID
+  | typeof LIVE_VOTE_GAME_ID
 
 /**
  * - `puzzle`: games with a canonical answer and 單機遊玩 / 主持人控制台 dual modes
@@ -65,6 +67,12 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   {
     id: ENGLISH_WORD_CUE_GAME_ID,
     name: '頭尾拼字',
+    category: 'prompt',
+    status: 'active',
+  },
+  {
+    id: LIVE_VOTE_GAME_ID,
+    name: '現場投票',
     category: 'prompt',
     status: 'active',
   },

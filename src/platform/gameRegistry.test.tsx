@@ -16,6 +16,7 @@ describe('Platform game registry & grouped navigation', () => {
       '不可以色色',
       '詞擅團體',
       '頭尾拼字',
+      '現場投票',
     ])
 
     const categories = PARTY_GAMES.map((g) => g.category)
@@ -24,6 +25,7 @@ describe('Platform game registry & grouped navigation', () => {
       'puzzle',
       'puzzle',
       'puzzle',
+      'prompt',
       'prompt',
       'prompt',
     ])
@@ -57,6 +59,7 @@ describe('Platform game registry & grouped navigation', () => {
       '不可以色色',
       '詞擅團體',
       '頭尾拼字',
+      '現場投票',
     ])
 
     const dividers = nav.querySelectorAll('span[aria-hidden="true"]')

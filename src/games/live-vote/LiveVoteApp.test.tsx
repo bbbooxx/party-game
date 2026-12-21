@@ -1,0 +1,198 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import App from '../../App'
+import { LIVE_VOTE_GAME_ID } from '../../platform/games'
+import { createMockRoomHub } from '../../platform/roomSync'
+import { LiveVoteApp } from './LiveVoteApp'
+
+class MockBroadcastChannel {
+  static channels = new Map<string, Set<MockBroadcastChannel>>()
+  readonly name: string
+  onmessage: ((event: MessageEvent) => void) | null = null
+  private listeners = new Set<(event: MessageEvent) => void>()
+
+  constructor(name: string) {
+    this.name = name
+    let peers = MockBroadcastChannel.channels.get(name)
+    if (!peers) {
+      peers = new Set()
+      MockBroadcastChannel.channels.set(name, peers)
+    }
+    peers.add(this)
+  }
+
+  postMessage(data: unknown): void {
+    const peers = MockBroadcastChannel.channels.get(this.name)
+    if (!peers) return
+    for (const peer of peers) {
+      if (peer === this) continue
+      const event = { data } as MessageEvent
+      peer.onmessage?.(event)
+      for (const listener of peer.listeners) listener(event)
+    }
+  }
+
+  addEventListener(type: string, listener: (event: MessageEvent) => void): void {
+    if (type === 'message') this.listeners.add(listener)
+  }
+
+  removeEventListener(
+    type: string,
+    listener: (event: MessageEvent) => void,
+  ): void {
+    if (type === 'message') this.listeners.delete(listener)
+  }
+
+  close(): void {
+    MockBroadcastChannel.channels.get(this.name)?.delete(this)
+    this.listeners.clear()
+  }
+}
+
+describe('LiveVoteApp & remote room voting', () => {
+  const originalBC = globalThis.BroadcastChannel
+
+  beforeEach(() => {
+    MockBroadcastChannel.channels.clear()
+    ;(
+      globalThis as unknown as { BroadcastChannel: typeof MockBroadcastChannel }
+    ).BroadcastChannel = MockBroadcastChannel
+  })
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/')
+    ;(
+      globalThis as unknown as { BroadcastChannel: typeof BroadcastChannel }
+    ).BroadcastChannel = originalBC
+    MockBroadcastChannel.channels.clear()
+  })
+
+  it('defaults to 2 custom options, allows adding up to 4 and removing back to 2, and guards empty options', () => {
+    render(<LiveVoteApp channelName="live-vote-options-test" />)
+
+    expect(screen.getByRole('button', { name: /開放投票/ })).toBeDisabled()
+    expect(screen.getByLabelText('選項 A')).toBeInTheDocument()
+    expect(screen.getByLabelText('選項 B')).toBeInTheDocument()
+    expect(screen.queryByLabelText('選項 C')).not.toBeInTheDocument()
+
+    // Add options C and D -> button disappears at 4
+    fireEvent.click(screen.getByRole('button', { name: /新增選項/ }))
+    fireEvent.click(screen.getByRole('button', { name: /新增選項/ }))
+    expect(screen.getByLabelText('選項 C')).toBeInTheDocument()
+    expect(screen.getByLabelText('選項 D')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /新增選項/ }),
+    ).not.toBeInTheDocument()
+
+    // Remove D -> back to 3, 新增選項 reappears
+    fireEvent.click(screen.getByRole('button', { name: '移除選項 D' }))
+    expect(screen.queryByLabelText('選項 D')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /新增選項/ })).toBeInTheDocument()
+
+    // Fill 2 options -> 開放投票 becomes enabled
+    fireEvent.change(screen.getByLabelText('選項 A'), {
+      target: { value: '拉麵' },
+    })
+    fireEvent.change(screen.getByLabelText('選項 B'), {
+      target: { value: '壽司' },
+    })
+    expect(screen.getByRole('button', { name: /開放投票/ })).toBeEnabled()
+  })
+
+  it('collects deduplicated votes over the remote room bridge and reveals minority winner accurately', () => {
+    window.history.replaceState({}, '', '/?game=live-vote')
+    const hub = createMockRoomHub()
+
+    render(
+      <div>
+        <div data-testid="host-pane">
+          <App
+            mode="host"
+            channelName="live-vote-host-ch"
+            createRoomTransport={(_roomId, role) => hub.connect(role)}
+          />
+        </div>
+        <div data-testid="viewer-pane">
+          <App
+            mode="projector"
+            roomId="ROOM01"
+            channelName="live-vote-viewer-ch"
+            createRoomTransport={(_roomId, role) => hub.connect(role)}
+          />
+        </div>
+      </div>,
+    )
+
+    const host = within(screen.getByTestId('host-pane'))
+    const viewer = within(screen.getByTestId('viewer-pane'))
+
+    // Open remote room on host
+    fireEvent.click(host.getByRole('button', { name: /裝置互動/ }))
+    const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /建立互動房間/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
+
+    // Switch to 少數派勝出 and configure 2 options
+    fireEvent.click(host.getByRole('button', { name: '少數派勝出' }))
+    fireEvent.change(host.getByLabelText('投票題目'), {
+      target: { value: '宵夜吃什麼？' },
+    })
+    fireEvent.change(host.getByLabelText('選項 A'), {
+      target: { value: '鹽酥雞' },
+    })
+    fireEvent.change(host.getByLabelText('選項 B'), {
+      target: { value: '豆花' },
+    })
+    fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
+
+    // Viewer sees question and clickable option buttons (no per-option counts yet)
+    expect(viewer.getByTestId('live-vote-question')).toHaveTextContent(
+      '宵夜吃什麼？',
+    )
+    expect(viewer.queryByTestId('vote-result-0')).not.toBeInTheDocument()
+
+    // Viewer casts vote for option B (index 1)
+    fireEvent.click(viewer.getByTestId('vote-option-btn-1'))
+    expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 1 票')
+
+    // Two extra remote voters vote for option A (index 0)
+    const extraVoter1 = hub.connect('viewer')
+    const extraVoter2 = hub.connect('viewer')
+    act(() => {
+      extraVoter1.send({
+        kind: 'vote_cast',
+        gameId: LIVE_VOTE_GAME_ID,
+        clientId: 'voter-1',
+        roundId: 1,
+        optionIndex: 0,
+      })
+      extraVoter2.send({
+        kind: 'vote_cast',
+        gameId: LIVE_VOTE_GAME_ID,
+        clientId: 'voter-2',
+        roundId: 1,
+        optionIndex: 0,
+      })
+    })
+    expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 3 票')
+
+    // Host reveals -> option B (1 vote, 33%) wins under 少數派勝出
+    fireEvent.click(host.getByRole('button', { name: /截止並揭曉/ }))
+    expect(viewer.getByTestId('vote-result-0')).toHaveTextContent('2 票 (67%)')
+    expect(viewer.getByTestId('vote-result-0')).toHaveAttribute(
+      'data-winner',
+      'false',
+    )
+    expect(viewer.getByTestId('vote-result-1')).toHaveTextContent('1 票 (33%)')
+    expect(viewer.getByTestId('vote-result-1')).toHaveAttribute(
+      'data-winner',
+      'true',
+    )
+
+    // Clicking 下一題 returns both host and viewer to standby
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
+    expect(
+      viewer.getByRole('region', { name: '現場投票投影待機畫面' }),
+    ).toBeInTheDocument()
+  })
+})

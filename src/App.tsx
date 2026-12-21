@@ -132,6 +132,14 @@ function ProjectorRouter({
     const unsubLocal = localBridge.subscribe((message) => {
       if (message.type === 'PROJECTOR_READY') {
         transport.send({ kind: 'game_sync', message })
+      } else if (message.type === 'VOTE_CAST') {
+        transport.send({
+          kind: 'vote_cast',
+          gameId: message.gameId,
+          clientId: message.clientId,
+          roundId: message.roundId,
+          optionIndex: message.optionIndex,
+        })
       }
     })
 
@@ -391,6 +399,14 @@ function App({
         buzzOpenRef.current
       ) {
         setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
+      } else if (msg.kind === 'vote_cast') {
+        syncChannelRef.current?.postMessage({
+          type: 'VOTE_CAST',
+          gameId: msg.gameId,
+          clientId: msg.clientId,
+          roundId: msg.roundId,
+          optionIndex: msg.optionIndex,
+        })
       }
     })
   }, [createRoomTransport, hostRoomId])
