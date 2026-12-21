@@ -21,7 +21,7 @@ export interface EquationChipsProps {
   steps: readonly FlashMathStep[]
   finalResult: number
   showRunningTotals?: boolean
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   testId?: string
 }
 
@@ -35,22 +35,34 @@ export function EquationChips({
   const chipTextClass =
     size === 'lg'
       ? 'px-3 py-1 text-lg sm:px-3.5 sm:py-1.5 sm:text-xl'
-      : size === 'sm'
-        ? 'px-2.5 py-0.5 text-sm sm:text-base'
-        : 'px-2.5 py-1 text-base sm:px-3 sm:text-lg'
+      : size === 'xs'
+        ? 'px-1.5 py-0.5 text-xs sm:px-2 sm:text-sm'
+        : size === 'sm'
+          ? 'px-2 py-0.5 text-sm'
+          : 'px-2.5 py-0.5 text-sm sm:px-3 sm:py-1 sm:text-base'
   const arrowClass =
-    size === 'lg' ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+    size === 'lg'
+      ? 'text-xl sm:text-2xl'
+      : size === 'xs'
+        ? 'text-xs sm:text-sm'
+        : 'text-sm sm:text-base'
+  const gapClass =
+    size === 'xs'
+      ? 'gap-x-1 gap-y-1.5'
+      : size === 'sm'
+        ? 'gap-x-1.5 gap-y-1.5'
+        : 'gap-x-1.5 gap-y-2'
 
   return (
     <div
       data-testid={testId}
-      className="flex flex-wrap items-start justify-center gap-x-1.5 gap-y-2"
+      className={`flex flex-wrap items-start justify-center ${gapClass}`}
     >
       {steps.map((step, idx) => {
         const color = OPERATOR_COLORS[step.operator]
         return (
-          <div key={step.index} className="inline-flex items-start gap-1.5">
-            <div className="flex flex-col items-center gap-1">
+          <div key={step.index} className="inline-flex items-start gap-1">
+            <div className="flex flex-col items-center gap-0.5">
               <span
                 className={`inline-flex items-center justify-center rounded-lg border font-normal tracking-wide tabular-nums ${chipTextClass}`}
                 style={{
@@ -64,7 +76,7 @@ export function EquationChips({
               {showRunningTotals && idx > 0 && (
                 <span
                   data-testid="running-total"
-                  className="text-xs leading-none tabular-nums"
+                  className={`${size === 'xs' ? 'text-[10px]' : 'text-xs'} leading-none tabular-nums`}
                   style={{ color: PAPER_THEME.inkMuted }}
                 >
                   = {step.resultAfter}
@@ -91,10 +103,12 @@ export function EquationChips({
         =
       </span>
       <span
-        className={`inline-flex items-center justify-center rounded-lg px-3 font-normal tracking-wide tabular-nums ${
+        className={`inline-flex items-center justify-center rounded-lg font-normal tracking-wide tabular-nums ${
           size === 'lg'
-            ? 'py-1 text-lg sm:px-4 sm:py-1.5 sm:text-xl'
-            : 'py-0.5 text-sm sm:py-1 sm:text-base'
+            ? 'px-3 py-1 text-lg sm:px-4 sm:py-1.5 sm:text-xl'
+            : size === 'xs'
+              ? 'px-2 py-0.5 text-xs sm:text-sm'
+              : 'px-2.5 py-0.5 text-sm sm:px-3 sm:py-1 sm:text-base'
         }`}
         style={{
           backgroundColor: PAPER_THEME.frameOuter,
@@ -296,16 +310,25 @@ export function FlashMathStage({
   }
 
   // phase === 'revealed'
-  const isCompactReveal = state.steps.length >= 8
+  const stepCount = state.steps.length
+  const chipSize: 'xs' | 'sm' | 'md' =
+    stepCount >= 10 ? 'xs' : stepCount >= 6 ? 'sm' : 'md'
+  const answerSizeClass =
+    stepCount >= 10
+      ? 'text-[clamp(2rem,7dvh,3.5rem)]'
+      : stepCount >= 6
+        ? 'text-[clamp(2.5rem,8.5dvh,4.25rem)]'
+        : 'text-[clamp(3rem,10dvh,5rem)]'
+
   return (
     <div
       role="region"
       aria-label="閃卡心算舞台"
       data-phase="revealed"
       className={`flex w-full ${cardWidthClass} flex-col items-center justify-center rounded-2xl border-2 text-center shadow-md select-none ${
-        isCompactReveal
-          ? 'gap-2.5 px-4 py-4 sm:gap-3 sm:px-6 sm:py-5'
-          : 'gap-4 px-5 py-6 sm:gap-5 sm:px-8 sm:py-10'
+        stepCount >= 10
+          ? 'gap-2 px-3.5 py-3.5 sm:gap-2.5 sm:px-5 sm:py-4'
+          : 'gap-3 px-4 py-4 sm:gap-3.5 sm:px-6 sm:py-5'
       }`}
       style={{
         backgroundColor: PAPER_THEME.canvasBackground,
@@ -321,15 +344,7 @@ export function FlashMathStage({
       </span>
       <div
         data-testid="flash-math-answer"
-        className={`flash-math-card-enter shrink-0 leading-none font-normal ${
-          isCompactReveal
-            ? isProjector
-              ? 'text-[clamp(2.75rem,9vw,5.5rem)]'
-              : 'text-[clamp(2.25rem,8vw,4rem)]'
-            : isProjector
-              ? 'text-[clamp(4rem,13vw,8.5rem)]'
-              : 'text-[clamp(3rem,9vw,5.5rem)]'
-        }`}
+        className={`flash-math-card-enter shrink-0 leading-none font-normal ${answerSizeClass}`}
         style={{ color: PAPER_THEME.frameOuter }}
       >
         {state.answerText}
@@ -339,17 +354,12 @@ export function FlashMathStage({
         style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
         aria-hidden="true"
       />
-      <div
-        aria-label={state.fullEquation}
-        className={`min-h-0 w-full overflow-y-auto px-1 ${
-          isProjector ? 'max-w-4xl' : 'max-w-2xl'
-        }`}
-      >
+      <div aria-label={state.fullEquation} className="w-full px-0.5">
         <EquationChips
           steps={state.steps}
           finalResult={state.finalResult}
           showRunningTotals
-          size={isCompactReveal ? 'sm' : isProjector ? 'lg' : 'md'}
+          size={chipSize}
           testId="flash-math-equation"
         />
       </div>
