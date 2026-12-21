@@ -30,6 +30,7 @@ export function ProjectorControlCard({
   popupBlocked,
 }: ProjectorControlCardProps) {
   const pillLabel = statusLabel ?? (isProjecting ? '投影中' : '待機中')
+  const isBadgeActive = isProjecting && pillLabel !== '待機中'
 
   return (
     <section
@@ -50,23 +51,23 @@ export function ProjectorControlCard({
           </span>
           <span
             data-testid="projector-status-badge"
-            data-status={isProjecting ? 'projecting' : 'standby'}
+            data-status={isBadgeActive ? 'projecting' : 'standby'}
             className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tracking-wider whitespace-nowrap"
             style={{
-              backgroundColor: isProjecting
+              backgroundColor: isBadgeActive
                 ? '#F0FDF4'
                 : PAPER_THEME.pageBackground,
-              borderColor: isProjecting
+              borderColor: isBadgeActive
                 ? '#BBF7D0'
                 : PAPER_THEME.frameInnerGold,
-              color: isProjecting ? '#166534' : PAPER_THEME.inkMuted,
+              color: isBadgeActive ? '#166534' : PAPER_THEME.inkMuted,
             }}
           >
             <span
               aria-hidden="true"
-              className={`h-2 w-2 rounded-full ${isProjecting ? 'animate-pulse' : ''}`}
+              className={`h-2 w-2 rounded-full ${isBadgeActive ? 'animate-pulse' : ''}`}
               style={{
-                backgroundColor: isProjecting ? '#16A34A' : '#9CA3AF',
+                backgroundColor: isBadgeActive ? '#16A34A' : '#9CA3AF',
               }}
             />
             {pillLabel}

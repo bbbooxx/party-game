@@ -322,10 +322,6 @@ export function EnglishScrambleApp({
     showHintText,
   ])
 
-  const markDraftUnsynced = useCallback(() => {
-    // No-op: ADR 0003 keeps audience projector mirrored when 同步投影 is ON
-  }, [])
-
   const sanitizedPreview = sanitizeEnglishInput(rawInput, MAX_ENGLISH_LETTERS)
   const inputLetterCount = sanitizedPreview.replaceAll(' ', '').length
 
@@ -352,41 +348,12 @@ export function EnglishScrambleApp({
       broadcastProjected({ mode: 'standby' })
       return
     }
-    const next: ProjectedRecord = {
-      mode: 'playing',
-      answer: puzzle.answer,
-      puzzleKey,
-      layoutMode,
-      caseMode,
-      layout,
-      wordLengths: puzzle.wordLengths,
-      showWordLengths: true,
-      showFirstLetter,
-      showHintText,
-      hintText: activeHintText,
-      meaning: activeMeaning,
-      phase: 'scrambled',
-      revealRunId,
-      motionPreference,
-    }
+    // Mirroring useEffect immediately broadcasts the sanitized scrambled state once isProjecting flips true
     setPhase('scrambled')
     setIsCovered(false)
-    broadcastProjected(next)
-  }, [
-    activeHintText,
-    activeMeaning,
-    broadcastProjected,
-    caseMode,
-    layout,
-    layoutMode,
-    motionPreference,
-    puzzle.answer,
-    puzzle.wordLengths,
-    puzzleKey,
-    revealRunId,
-    showFirstLetter,
-    showHintText,
-  ])
+    isProjectingRef.current = true
+    setIsProjecting(true)
+  }, [broadcastProjected])
 
   const handleReveal = useCallback(() => {
     const nextRunId = revealRunId + 1
@@ -518,7 +485,6 @@ export function EnglishScrambleApp({
       })
       const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
-      markDraftUnsynced()
       setIsCovered(false)
       setPuzzleKey(nextKey)
       setActivePresetId(null)
@@ -529,7 +495,7 @@ export function EnglishScrambleApp({
       setRawInput('')
       setRawHintInput('')
     },
-    [caseMode, layoutMode, markDraftUnsynced, rawHintInput, rawInput],
+    [caseMode, layoutMode, rawHintInput, rawInput],
   )
 
   const handleDrawRandomPreset = useCallback(() => {
@@ -543,7 +509,6 @@ export function EnglishScrambleApp({
     })
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
-    markDraftUnsynced()
     setIsCovered(false)
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
@@ -551,9 +516,9 @@ export function EnglishScrambleApp({
     setActiveMeaning(picked.meaning ?? '')
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-  }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
+  }, [activePresetId, caseMode, layoutMode, selectedCategory])
 
-  const handleNextAndPush = useCallback(() => {
+  const handleNextRound = useCallback(() => {
     const customSanitized = sanitizeEnglishInput(rawInput, MAX_ENGLISH_LETTERS)
     const nextKey = `p-${nextPuzzleSeqRef.current++}`
 
@@ -635,7 +600,7 @@ export function EnglishScrambleApp({
     if (phase === 'scrambled') {
       handleReveal()
     } else {
-      handleNextAndPush()
+      handleNextRound()
     }
   })
 
@@ -702,7 +667,7 @@ export function EnglishScrambleApp({
                 <>
                   <button
                     type="button"
-                    onClick={handleNextAndPush}
+                    onClick={handleNextRound}
                     className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                     style={{
                       backgroundColor: PAPER_THEME.frameOuter,
@@ -758,7 +723,7 @@ export function EnglishScrambleApp({
               {phase === 'scrambled' && (
                 <button
                   type="button"
-                  onClick={handleNextAndPush}
+                  onClick={handleNextRound}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.canvasBackground,
@@ -783,70 +748,6 @@ export function EnglishScrambleApp({
           onOpenProjector={handleOpenProjector}
           popupBlocked={popupBlocked}
         />
-
-        {/* Collapsible answer preview (collapsed by default to avoid spoiling solo players) */}
-        <section
-          aria-label="答案預覽"
-          className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              答案預覽
-            </span>
-            <button
-              type="button"
-              aria-expanded={showAnswerPreview}
-              onClick={() => setShowAnswerPreview((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              {showAnswerPreview ? (
-                <>
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>隱藏答案預覽</span>
-                </>
-              ) : (
-                <>
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>顯示答案預覽</span>
-                </>
-              )}
-            </button>
-          </div>
-          {showAnswerPreview && (
-            <div
-              data-testid="host-answer-preview"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <span>
-                <span style={{ color: PAPER_THEME.inkMuted }}>答案：</span>
-                <strong className="tracking-wider font-normal">
-                  {applyCaseMode(puzzle.answer, caseMode)}
-                </strong>
-              </span>
-              {activeHintText && (
-                <span style={{ color: PAPER_THEME.inkMuted }}>
-                  提示：{activeHintText}
-                </span>
-              )}
-            </div>
-          )}
-        </section>
 
         {/* Layout mode & Case mode controls */}
         <section
@@ -1169,6 +1070,70 @@ export function EnglishScrambleApp({
               </form>
             )}
           </section>
+        </section>
+
+        {/* Collapsible answer preview (layer 6 per ADR 0004) */}
+        <section
+          aria-label="答案預覽"
+          className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
+            >
+              答案預覽
+            </span>
+            <button
+              type="button"
+              aria-expanded={showAnswerPreview}
+              onClick={() => setShowAnswerPreview((prev) => !prev)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              {showAnswerPreview ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>隱藏答案預覽</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>顯示答案預覽</span>
+                </>
+              )}
+            </button>
+          </div>
+          {showAnswerPreview && (
+            <div
+              data-testid="host-answer-preview"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <span>
+                <span style={{ color: PAPER_THEME.inkMuted }}>答案：</span>
+                <strong className="tracking-wider font-normal">
+                  {applyCaseMode(puzzle.answer, caseMode)}
+                </strong>
+              </span>
+              {activeHintText && (
+                <span style={{ color: PAPER_THEME.inkMuted }}>
+                  提示：{activeHintText}
+                </span>
+              )}
+            </div>
+          )}
         </section>
     </GamePageLayout>
   )

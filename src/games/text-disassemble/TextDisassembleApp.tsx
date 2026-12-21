@@ -299,10 +299,6 @@ export function TextDisassembleApp({
     skipColorPhase,
   ])
 
-  const markDraftUnsynced = useCallback(() => {
-    // No-op: ADR 0003 keeps audience projector mirrored when 同步投影 is ON
-  }, [])
-
   const activeParts = getPartsFromTrees(charTrees, initialPreset.parts)
   const answerChars = Array.from(activeWord)
   const activeCharCount =
@@ -316,32 +312,12 @@ export function TextDisassembleApp({
       broadcastProjected({ mode: 'standby' })
       return
     }
-    const next: ProjectedRecord = {
-      mode: 'playing',
-      answerChars: Array.from(activeWord),
-      layout,
-      colorByChar: settings.colorByChar,
-      showCharCount: settings.showCharCount,
-      charCount: activeCharCount,
-      phase: 'scrambled',
-      revealRunId,
-      skipColorPhase,
-      motionPreference,
-    }
+    // Mirroring useEffect immediately broadcasts the sanitized scrambled state once isProjecting flips true
     setPhase('scrambled')
     setIsCovered(false)
-    broadcastProjected(next)
-  }, [
-    activeCharCount,
-    activeWord,
-    broadcastProjected,
-    layout,
-    motionPreference,
-    revealRunId,
-    settings.colorByChar,
-    settings.showCharCount,
-    skipColorPhase,
-  ])
+    isProjectingRef.current = true
+    setIsProjecting(true)
+  }, [broadcastProjected])
 
   const handleToggleRevealAnimation = useCallback(() => {
     setEnableRevealAnimation((prev) => {
@@ -410,7 +386,6 @@ export function TextDisassembleApp({
         depth: settings.fineDecompose ? 'fine' : 'standard',
       })
       if (result.parts.length === 0) return
-      markDraftUnsynced()
       setIsCovered(false)
       setPhase('scrambled')
       setActiveWord(result.sanitized)
@@ -423,18 +398,12 @@ export function TextDisassembleApp({
       })
       setRawInput('')
     },
-    [
-      markDraftUnsynced,
-      rawInput,
-      settings.enableTransform,
-      settings.fineDecompose,
-    ],
+    [rawInput, settings.enableTransform, settings.fineDecompose],
   )
 
   const handleSelectDifficulty = useCallback(
     (level: DifficultyLevel) => {
       const nextSettings = createSettingsForDifficulty(level)
-      markDraftUnsynced()
       setSettings(nextSettings)
       setPhase('scrambled')
 
@@ -450,7 +419,7 @@ export function TextDisassembleApp({
         }),
       })
     },
-    [activeWord, initialPreset.parts, markDraftUnsynced],
+    [activeWord, initialPreset.parts],
   )
 
   const handleToggleSetting = useCallback(
@@ -462,7 +431,6 @@ export function TextDisassembleApp({
       setSettings(nextSettings)
 
       if (key === 'fineDecompose') {
-        markDraftUnsynced()
         setPhase('scrambled')
         const result = decomposeWord(activeWord, {
           depth: nextValue ? 'fine' : 'standard',
@@ -476,7 +444,6 @@ export function TextDisassembleApp({
           }),
         })
       } else if (key === 'enableTransform') {
-        markDraftUnsynced()
         setPhase('scrambled')
         const nextLayout = layoutParts(activeParts, {
           enableTransform: nextValue,
@@ -492,19 +459,11 @@ export function TextDisassembleApp({
         }
       }
     },
-    [
-      activeParts,
-      activeWord,
-      broadcastProjected,
-      initialPreset.parts,
-      markDraftUnsynced,
-      settings,
-    ],
+    [activeParts, activeWord, broadcastProjected, initialPreset.parts, settings],
   )
 
   const handleTweakChar = useCallback(
     (charIndex: number, action: 'expand' | 'collapse') => {
-      markDraftUnsynced()
       setPhase('scrambled')
       const nextTrees = charTrees.map((tree) => {
         if (tree.charIndex !== charIndex) return tree
@@ -521,7 +480,7 @@ export function TextDisassembleApp({
         layout: nextLayout,
       })
     },
-    [charTrees, markDraftUnsynced, settings.enableTransform],
+    [charTrees, settings.enableTransform],
   )
 
   const handleDrawRandomPreset = useCallback(() => {
@@ -532,7 +491,6 @@ export function TextDisassembleApp({
     const result = decomposeWord(picked.answer, {
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
-    markDraftUnsynced()
     setIsCovered(false)
     setPhase('scrambled')
     setActiveWord(picked.answer)
@@ -545,13 +503,12 @@ export function TextDisassembleApp({
     })
   }, [
     activePresetId,
-    markDraftUnsynced,
     selectedCategory,
     settings.enableTransform,
     settings.fineDecompose,
   ])
 
-  const handleNextAndPush = useCallback(() => {
+  const handleNextRound = useCallback(() => {
     const customResult = rawInput.trim()
       ? decomposeWord(rawInput, {
           depth: settings.fineDecompose ? 'fine' : 'standard',
@@ -629,7 +586,7 @@ export function TextDisassembleApp({
     if (phase === 'scrambled') {
       handleReveal()
     } else {
-      handleNextAndPush()
+      handleNextRound()
     }
   })
 
@@ -715,7 +672,7 @@ export function TextDisassembleApp({
                 </button>
                 <button
                   type="button"
-                  onClick={handleNextAndPush}
+                  onClick={handleNextRound}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.canvasBackground,
@@ -731,7 +688,7 @@ export function TextDisassembleApp({
               <>
                 <button
                   type="button"
-                  onClick={handleNextAndPush}
+                  onClick={handleNextRound}
                   className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.frameOuter,

@@ -372,71 +372,6 @@ export function StroopColorApp({
         popupBlocked={popupBlocked}
       />
 
-      {/* Collapsible answer check card (collapsed by default to avoid spoiling solo players) */}
-      <section
-        aria-label="當下正解核對"
-        className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            答案核對
-          </span>
-          <button
-            type="button"
-            aria-expanded={showAnswer}
-            onClick={() => setShowAnswer((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            {showAnswer ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>隱藏正解</span>
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>顯示正解</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {showAnswer && (
-          <div
-            data-testid="stroop-host-answer"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <span>
-              <span style={{ color: PAPER_THEME.inkMuted }}>
-                當下正解（{STROOP_PROMPT_LABELS[card.prompt]}）：
-              </span>
-              <strong className="tracking-wider font-normal">
-                {card.answerZh}（{card.answerEn}）
-              </strong>
-            </span>
-            <span style={{ color: PAPER_THEME.inkMuted }}>
-              字面：{card.displayText}
-            </span>
-          </div>
-        )}
-      </section>
-
       {/* Game settings card */}
       <section
         aria-label="遊戲設定"
@@ -582,6 +517,71 @@ export function StroopColorApp({
             <SwitchTrack checked={config.forceMismatch} />
           </label>
         </div>
+      </section>
+
+      {/* Collapsible answer check card (layer 6 per ADR 0004) */}
+      <section
+        aria-label="當下正解核對"
+        className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-xs tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            答案核對
+          </span>
+          <button
+            type="button"
+            aria-expanded={showAnswer}
+            onClick={() => setShowAnswer((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            {showAnswer ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>隱藏正解</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>顯示正解</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {showAnswer && (
+          <div
+            data-testid="stroop-host-answer"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>
+              <span style={{ color: PAPER_THEME.inkMuted }}>
+                當下正解（{STROOP_PROMPT_LABELS[card.prompt]}）：
+              </span>
+              <strong className="tracking-wider font-normal">
+                {card.answerZh}（{card.answerEn}）
+              </strong>
+            </span>
+            <span style={{ color: PAPER_THEME.inkMuted }}>
+              字面：{card.displayText}
+            </span>
+          </div>
+        )}
       </section>
     </GamePageLayout>
   )

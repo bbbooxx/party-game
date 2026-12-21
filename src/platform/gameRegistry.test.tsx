@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { getRegisteredGame, isRegisteredGameId } from './gameRegistry'
 import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './games'
-import { ModeToggleBar, SoloHostModeToggle } from './ModeToggleBar'
+import { ModeToggleBar } from './ModeToggleBar'
 import { ProjectorControlCard } from './ProjectorControlCard'
 
 describe('Platform game registry & grouped navigation', () => {
@@ -67,7 +67,7 @@ describe('Platform game registry & grouped navigation', () => {
   })
 })
 
-describe('ModeToggleBar & SoloHostModeToggle', () => {
+describe('ModeToggleBar', () => {
   it('toggles active option and exposes aria-pressed accurately', () => {
     const onChange = vi.fn()
     render(
@@ -94,18 +94,6 @@ describe('ModeToggleBar & SoloHostModeToggle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '選項乙' }))
     expect(onChange).toHaveBeenCalledWith('b')
-  })
-
-  it('renders standard 單機遊玩 and 主持人控制台 options via SoloHostModeToggle', () => {
-    const onChange = vi.fn()
-    render(<SoloHostModeToggle value="solo" onChange={onChange} />)
-
-    expect(screen.getByRole('button', { name: '單機遊玩' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    fireEvent.click(screen.getByRole('button', { name: '主持人控制台' }))
-    expect(onChange).toHaveBeenCalledWith('host')
   })
 })
 

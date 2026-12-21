@@ -56,7 +56,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /公布解答|推送目前草稿|出題|重新打亂/ }),
+      screen.queryByRole('button', { name: /公布解答|出題|重新打亂/ }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('region', { name: '投影待機畫面' }),
@@ -107,7 +107,7 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /展開拆解微調/ }))
     await user.click(host.getByRole('button', { name: /再拆一層.*想/ }))
 
-    // Before clicking 推送目前草稿, projector must stay in standby and leak nothing
+    // While 同步投影 is OFF, projector must stay in standby and leak nothing
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('Dual-window sync and projector mode', () => {
       expect(typeof item.color).toBe('string')
     })
 
-    // 推送目前草稿 already uncovered the host canvas, so reshuffle works immediately without an extra click
+    // 同步投影 already uncovered the host canvas, so reshuffle works immediately without an extra click
     const getProjectorPositions = () =>
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')

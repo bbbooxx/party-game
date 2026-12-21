@@ -423,92 +423,6 @@ export function FlashMathApp({
         popupBlocked={popupBlocked}
       />
 
-      {/* Collapsible Answer & Sequence Preview */}
-      <section
-        aria-label="答案預覽"
-        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              答案預覽
-            </h2>
-            <span
-              className="rounded-full border px-2 py-0.5 text-xs tracking-wider"
-              style={{
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkMuted,
-              }}
-            >
-              {QUESTION_TYPE_LABELS[round.question.type]}
-            </span>
-          </div>
-          <button
-            type="button"
-            aria-expanded={showAnswerPreview}
-            onClick={() => setShowAnswerPreview((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            {showAnswerPreview ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>隱藏答案預覽</span>
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>顯示答案預覽</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {showAnswerPreview && (
-          <div className="flex flex-col gap-3 text-sm sm:text-base">
-            <div
-              data-testid="host-equation-preview"
-              aria-label={round.fullEquation}
-              className="flex flex-col items-start gap-2"
-            >
-              <span
-                className="text-xs tracking-wider"
-                style={{ color: PAPER_THEME.inkMuted }}
-              >
-                完整算式（下方淡字為累積結果）：
-              </span>
-              <EquationChips
-                steps={round.steps}
-                finalResult={round.finalResult}
-                showRunningTotals
-                size="sm"
-              />
-            </div>
-            <p data-testid="host-question-preview" className="tracking-wider">
-              <span style={{ color: PAPER_THEME.inkMuted }}>本次提問：</span>
-              <span>{round.question.promptText}</span>
-            </p>
-            <p data-testid="host-answer-preview" className="tracking-wider">
-              <span style={{ color: PAPER_THEME.inkMuted }}>正解：</span>
-              <span className="font-semibold" style={{ color: '#2F855A' }}>
-                {round.question.answerText}
-              </span>
-            </p>
-          </div>
-        )}
-      </section>
-
       {/* Game Configuration Panel */}
       <section
         aria-label="題目設定"
@@ -703,6 +617,92 @@ export function FlashMathApp({
             })}
           </div>
         </div>
+      </section>
+
+      {/* Collapsible Answer & Sequence Preview (layer 6 per ADR 0004) */}
+      <section
+        aria-label="答案預覽"
+        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
+            >
+              答案預覽
+            </h2>
+            <span
+              className="rounded-full border px-2 py-0.5 text-xs tracking-wider"
+              style={{
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkMuted,
+              }}
+            >
+              {QUESTION_TYPE_LABELS[round.question.type]}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-expanded={showAnswerPreview}
+            onClick={() => setShowAnswerPreview((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            {showAnswerPreview ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>隱藏答案預覽</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>顯示答案預覽</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {showAnswerPreview && (
+          <div className="flex flex-col gap-3 text-sm sm:text-base">
+            <div
+              data-testid="host-equation-preview"
+              aria-label={round.fullEquation}
+              className="flex flex-col items-start gap-2"
+            >
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                完整算式（下方淡字為累積結果）：
+              </span>
+              <EquationChips
+                steps={round.steps}
+                finalResult={round.finalResult}
+                showRunningTotals
+                size="sm"
+              />
+            </div>
+            <p data-testid="host-question-preview" className="tracking-wider">
+              <span style={{ color: PAPER_THEME.inkMuted }}>本次提問：</span>
+              <span>{round.question.promptText}</span>
+            </p>
+            <p data-testid="host-answer-preview" className="tracking-wider">
+              <span style={{ color: PAPER_THEME.inkMuted }}>正解：</span>
+              <span className="font-semibold" style={{ color: '#2F855A' }}>
+                {round.question.answerText}
+              </span>
+            </p>
+          </div>
+        )}
       </section>
     </GamePageLayout>
   )
