@@ -2,7 +2,11 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { createMockRoomHub, type RoomTransport } from './platform/roomSync'
+import {
+  createMockRoomHub,
+  type RoomPeerRole,
+  type RoomTransport,
+} from './platform/roomSync'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
 
 let restoreBroadcastChannel: (() => void) | null = null
@@ -46,7 +50,7 @@ describe('Remote QR room projection and buzz ordering', () => {
     const user = userEvent.setup()
     const hub = createMockRoomHub()
     let viewerTransport: RoomTransport | null = null
-    const factory = (_roomId: string, role: 'host' | 'viewer') => {
+    const factory = (_roomId: string, role: RoomPeerRole) => {
       const t = hub.connect(role)
       if (role === 'viewer') viewerTransport = t
       return t
@@ -138,11 +142,11 @@ describe('Remote QR room projection and buzz ordering', () => {
     // Host switches game on top nav -> remote viewer follows
     await user.click(host.getByRole('button', { name: /詞擅團體/ }))
     expect(
-      viewer.getByRole('region', { name: '注音搶答舞台' }),
+      await viewer.findByRole('region', { name: '注音搶答舞台' }),
     ).toBeInTheDocument()
 
     // Host enables 開放舉手搶答 via roster manager command -> viewer sees large buzz button (no duplicate nickname field), host shows HostBuzzBar
-    const rosterManager = hub.connect('viewer')
+    const rosterManager = hub.connect('roster')
     act(() => {
       rosterManager.send({
         kind: 'roster_command',

@@ -3,6 +3,40 @@ export type TeamCount = 2 | 3 | 4 | 5
 
 export const ALL_TEAM_IDS: readonly TeamId[] = ['A', 'B', 'C', 'D', 'E']
 export const SCORE_DELTAS: readonly number[] = [-1, 1]
+/** Visual width cap: 12 units (full-width/CJK chars count as 2, ASCII as 1) -> up to 6 Chinese or 12 English chars. */
+export const MAX_MEMBER_NAME_WIDTH = 12
+
+function getCharVisualWidth(ch: string): number {
+  const cp = ch.codePointAt(0) ?? 0
+  if (
+    (cp >= 0x1100 && cp <= 0x115f) ||
+    (cp >= 0x2e80 && cp <= 0xa4cf) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe10 && cp <= 0xfe6f) ||
+    (cp >= 0xff00 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    cp >= 0x20000
+  ) {
+    return 2
+  }
+  return 1
+}
+
+export function sanitizeMemberName(raw: string, trimEnd = true): string {
+  // Strip ASCII control characters and collapse newlines/tabs into single spaces
+  const cleaned = raw.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ')
+  const startTrimmed = cleaned.trimStart()
+  let width = 0
+  let out = ''
+  for (const ch of startTrimmed) {
+    const w = getCharVisualWidth(ch)
+    if (width + w > MAX_MEMBER_NAME_WIDTH) break
+    out += ch
+    width += w
+  }
+  return trimEnd ? out.trimEnd() : out
+}
 
 export interface TeamMeta {
   id: TeamId
@@ -97,6 +131,14 @@ export function getActiveTeamIds(teamCount: TeamCount): TeamId[] {
   return ALL_TEAM_IDS.slice(0, teamCount)
 }
 
+export function getTeamColumnGridClass(teamCount: number): string {
+  if (teamCount <= 1) return 'mx-auto max-w-xs grid-cols-1'
+  if (teamCount === 2) return 'mx-auto max-w-lg grid-cols-2'
+  if (teamCount === 3) return 'grid-cols-1 sm:grid-cols-3'
+  if (teamCount === 4) return 'grid-cols-2 lg:grid-cols-4'
+  return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+}
+
 export function createEmptyTeamScores(): Record<TeamId, number> {
   return { A: 0, B: 0, C: 0, D: 0, E: 0 }
 }
@@ -142,7 +184,7 @@ export function parsePresetMemberLines(
     const trimmed = line.trim()
     if (!trimmed) continue
     const [rawName, rawTeam] = trimmed.split(/[,，]/, 2)
-    const name = rawName.trim().slice(0, 16)
+    const name = sanitizeMemberName(rawName)
     if (!name || seen.has(name)) continue
     seen.add(name)
     parsed.push({
@@ -238,7 +280,7 @@ export function claimRosterMember(
     }
   }
 
-  const trimmedName = (req.manualName ?? '').trim().slice(0, 16)
+  const trimmedName = sanitizeMemberName(req.manualName ?? '')
   if (!trimmedName) {
     return { ok: false, reason: '請輸入名稱或認領名單' }
   }
@@ -345,7 +387,7 @@ export function addHostPresetMember(
   rawName: string,
   teamId: TeamId | null,
 ): RosterState {
-  const name = rawName.trim().slice(0, 16)
+  const name = sanitizeMemberName(rawName)
   if (!name) return state
   if (state.members.some((m) => m.name === name)) return state
   const allowedTeams = state.teamsEnabled ? getActiveTeamIds(state.teamCount) : []

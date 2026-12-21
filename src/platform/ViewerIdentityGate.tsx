@@ -1,10 +1,12 @@
 import { Crown, LogOut, Maximize2, Minimize2, UserCheck } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   getActiveTeamIds,
   getMemberDisplayScore,
+  MAX_MEMBER_NAME_WIDTH,
   type RosterMember,
   type RosterState,
+  sanitizeMemberName,
   TEAM_META,
   type TeamId,
 } from './roomRoster'
@@ -36,6 +38,7 @@ export function ViewerIdentityGate({
 }: ViewerIdentityGateProps) {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [manualName, setManualName] = useState('')
+  const isComposingRef = useRef(false)
   const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(null)
 
   const activeTeams = roster.teamsEnabled ? getActiveTeamIds(roster.teamCount) : []
@@ -62,8 +65,11 @@ export function ViewerIdentityGate({
   }
 
   const handleManualChange = (value: string) => {
-    setManualName(value)
-    if (value.trim()) {
+    const next = isComposingRef.current
+      ? value
+      : sanitizeMemberName(value, false)
+    setManualName(next)
+    if (next.trim()) {
       setSelectedMemberId(null)
     }
   }
@@ -181,10 +187,17 @@ export function ViewerIdentityGate({
           <input
             id="viewer-manual-name"
             type="text"
-            maxLength={16}
+            maxLength={MAX_MEMBER_NAME_WIDTH}
             value={manualName}
+            onCompositionStart={() => {
+              isComposingRef.current = true
+            }}
+            onCompositionEnd={(e) => {
+              isComposingRef.current = false
+              handleManualChange(e.currentTarget.value)
+            }}
             onChange={(e) => handleManualChange(e.target.value)}
-            placeholder="輸入顯示名稱"
+            placeholder="最多 6 個中文字或 12 個英文字元"
             className="w-full rounded-xl border px-3 py-2 text-sm outline-none"
             style={{
               backgroundColor: PAPER_THEME.pageBackground,

@@ -10,9 +10,11 @@ import {
   parsePresetMemberLines,
   releaseClientMember,
   runRosterDraw,
+  sanitizeMemberName,
   toggleMemberCaptain,
   updateMemberTeam,
 } from './roomRoster'
+import { createMockRoomHub } from './roomSync'
 
 describe('roomRoster', () => {
   it('parses preset member lines with letter or numeric team codes (a/A/1/１) and deduplicates names', () => {
@@ -188,5 +190,33 @@ describe('roomRoster', () => {
     })
     expect(allDraw.winners).toHaveLength(3)
     expect(new Set(allDraw.winners.map((w) => w.memberId)).size).toBe(3)
+  })
+
+  it('caps member names to visual width 12 and strips control characters', () => {
+    expect(sanitizeMemberName('王小明陳大文李小華')).toBe('王小明陳大文')
+    expect(sanitizeMemberName('ABCDEFGHIJKLMNO')).toBe('ABCDEFGHIJKL')
+    expect(sanitizeMemberName('王A\t\n小\u0000明   ')).toBe('王A 小 明')
+    expect(sanitizeMemberName('王小明的ABCD')).toBe('王小明的ABCD')
+    expect(sanitizeMemberName('王小明的ABCDE')).toBe('王小明的ABCD')
+  })
+
+  it('excludes roster and screen roles from viewerCount in mock hub', async () => {
+    const hub = createMockRoomHub()
+    let latestCount = -1
+    const host = hub.connect('host')
+    host.onStatusChange?.((_status, count) => {
+      latestCount = count
+    })
+    const roster = hub.connect('roster')
+    const screen = hub.connect('screen')
+    await Promise.resolve()
+    expect(latestCount).toBe(0)
+    const viewer = hub.connect('viewer')
+    await Promise.resolve()
+    expect(latestCount).toBe(1)
+    viewer.close()
+    screen.close()
+    roster.close()
+    host.close()
   })
 })

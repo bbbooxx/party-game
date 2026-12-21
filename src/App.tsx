@@ -35,6 +35,8 @@ import {
   loadSavedNickname,
   loadSavedViewerSession,
   resolveRoomIdFromUrl,
+  resolveIsScreenView,
+  type RoomPeerRole,
   type RoomStatus,
   type RoomTransport,
   type RosterCommand,
@@ -48,6 +50,7 @@ import {
   type SyncChannel,
 } from './platform/syncChannel'
 import { PAPER_THEME } from './platform/theme'
+import { setActiveHostRoomId } from './platform/useProjectorWindow'
 import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
 import { ViewerContext } from './platform/ViewerContext'
 import {
@@ -63,7 +66,7 @@ export interface AppProps {
   /** Optional transport factory for tests or mock preview without Supabase */
   createRoomTransport?: (
     roomId: string,
-    role: 'host' | 'viewer',
+    role: RoomPeerRole,
     presenceKey: string,
   ) => RoomTransport | null
 }
@@ -175,16 +178,49 @@ function RosterWindowRouter({
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzCount, setBuzzCount] = useState(0)
   const [roomClosed, setRoomClosed] = useState(false)
+  const [roomStatus, setRoomStatus] = useState<RoomStatus>('connecting')
+  const [syncTimedOut, setSyncTimedOut] = useState(false)
+  const [retryToken, setRetryToken] = useState(0)
   const transportRef = useRef<RoomTransport | null>(null)
+  const hasRosterRef = useRef(false)
+
+  useEffect(() => {
+    hasRosterRef.current = Boolean(roster)
+  }, [roster])
 
   useEffect(() => {
     const factory = createRoomTransport ?? createSupabaseRoomTransport
-    const transport = factory(roomId, 'viewer', `roster-${getOrCreateClientId()}`)
+    const transport = factory(roomId, 'roster', `roster-${getOrCreateClientId()}`)
     if (!transport) return
     transportRef.current = transport
 
+    let retryInterval: number | null = null
+    let timeoutTimer: number | null = null
+
+    const clearTimers = () => {
+      if (retryInterval !== null) {
+        window.clearInterval(retryInterval)
+        retryInterval = null
+      }
+      if (timeoutTimer !== null) {
+        window.clearTimeout(timeoutTimer)
+        timeoutTimer = null
+      }
+    }
+
+    const requestSync = () => {
+      if (hasRosterRef.current) {
+        clearTimers()
+        return
+      }
+      transport.send({ kind: 'roster_request' })
+    }
+
     const unsubRemote = transport.subscribe((msg) => {
       if (msg.kind === 'roster_sync') {
+        hasRosterRef.current = true
+        clearTimers()
+        setSyncTimedOut(false)
         setRoster(msg.roster)
       } else if (msg.kind === 'buzz_config') {
         setBuzzEnabled(msg.enabled)
@@ -197,19 +233,32 @@ function RosterWindowRouter({
       } else if (msg.kind === 'reset_buzz') {
         setBuzzCount(0)
       } else if (msg.kind === 'room_closed') {
+        clearTimers()
         setRoomClosed(true)
       }
     })
 
-    const requestSync = () => {
-      transport.send({ kind: 'roster_request' })
+    const startSyncLoop = () => {
+      if (hasRosterRef.current) return
+      requestSync()
+      if (retryInterval === null) {
+        retryInterval = window.setInterval(requestSync, 1500)
+      }
+      if (timeoutTimer === null) {
+        timeoutTimer = window.setTimeout(() => {
+          if (!hasRosterRef.current) setSyncTimedOut(true)
+        }, 6000)
+      }
     }
+
     const unsubStatus = transport.onStatusChange?.((status) => {
-      if (status === 'connected') requestSync()
+      setRoomStatus(status)
+      if (status === 'connected') startSyncLoop()
     })
-    requestSync()
+    if (!transport.onStatusChange) startSyncLoop()
 
     return () => {
+      clearTimers()
       unsubStatus?.()
       unsubRemote()
       transport.close()
@@ -217,7 +266,7 @@ function RosterWindowRouter({
         transportRef.current = null
       }
     }
-  }, [createRoomTransport, roomId])
+  }, [createRoomTransport, retryToken, roomId])
 
   const handleCommand = useCallback((command: RosterCommand) => {
     transportRef.current?.send({ kind: 'roster_command', command })
@@ -241,14 +290,52 @@ function RosterWindowRouter({
   if (!roster) {
     return (
       <div
-        className="flex h-dvh w-full items-center justify-center p-6 text-center"
+        className="flex h-dvh w-full flex-col items-center justify-center gap-4 p-6 text-center"
         style={{
           backgroundColor: PAPER_THEME.pageBackground,
           color: PAPER_THEME.inkMuted,
           fontFamily: PAPER_THEME.fontFamily,
         }}
       >
-        <p className="text-sm tracking-wider">正在同步房間 {roomId} 名單與分數…</p>
+        <p className="text-sm tracking-wider">
+          {syncTimedOut
+            ? `目前找不到房間 ${roomId} 的主持人回應。若你已關閉或重新整理主視窗，請回到首頁重新開房。`
+            : `正在同步房間 ${roomId} 名單與分數…`}
+        </p>
+        {syncTimedOut && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSyncTimedOut(false)
+                setRetryToken((t) => t + 1)
+              }}
+              className="cursor-pointer rounded-xl border px-4 py-2 text-xs tracking-wider transition hover:opacity-90"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              重新同步
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = new URL(window.location.href)
+                url.search = ''
+                window.location.assign(url.toString())
+              }}
+              className="cursor-pointer rounded-xl px-4 py-2 text-xs tracking-wider transition hover:opacity-90"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              回到首頁
+            </button>
+          </div>
+        )}
       </div>
     )
   }
@@ -257,6 +344,7 @@ function RosterWindowRouter({
     <RosterManagerView
       roomId={roomId}
       roster={roster}
+      roomStatus={roomStatus}
       buzzEnabled={buzzEnabled}
       buzzOpen={buzzOpen}
       buzzCount={buzzCount}
@@ -309,6 +397,10 @@ function ProjectorRouter({
   const [claimError, setClaimError] = useState<string | null>(null)
   const [claimSubmitting, setClaimSubmitting] = useState(false)
   const [clientId] = useState<string>(getOrCreateClientId)
+  const isScreenView = resolveIsScreenView()
+  // Isolate room viewer/screen BroadcastChannel from the Host's default channel
+  // so remote SYNC_STATE / PROJECTOR_READY messages never echo back into Host -> Supabase.
+  const stageChannelName = roomId ? `${channelName}:room:${roomId}` : channelName
   const transportRef = useRef<RoomTransport | null>(null)
   const activeGameIdRef = useRef<string>(routerState.activeGameId)
 
@@ -341,7 +433,7 @@ function ProjectorRouter({
   )
 
   useEffect(() => {
-    const channel = createSyncChannel(channelName)
+    const channel = createSyncChannel(stageChannelName)
     const unsubscribe = channel.subscribe((message) => {
       if (message.type === 'SWITCH_GAME' && isActiveGameId(message.gameId)) {
         setRouterState((prev) => {
@@ -371,18 +463,24 @@ function ProjectorRouter({
       unsubscribe()
       channel.close()
     }
-  }, [channelName])
+  }, [stageChannelName])
 
   // Optional remote room bridge when opened via ?room=XXXXXX&mode=projector
   useEffect(() => {
     if (!roomId) return
     const factory = createRoomTransport ?? createSupabaseRoomTransport
-    const transport = factory(roomId, 'viewer', clientId)
+    const transport = factory(
+      roomId,
+      isScreenView ? 'screen' : 'viewer',
+      isScreenView ? `screen-${clientId}` : clientId,
+    )
     if (!transport) return
     transportRef.current = transport
 
-    const localBridge = createSyncChannel(channelName)
+    const localBridge = createSyncChannel(stageChannelName)
     const unsubLocal = localBridge.subscribe((message) => {
+      // stageChannelName is isolated from the Host's default channel, so forwarding
+      // a child projector's PROJECTOR_READY once over Supabase cannot echo back.
       if (message.type === 'PROJECTOR_READY') {
         transport.send({ kind: 'game_sync', message })
       } else if (message.type === 'VOTE_CAST') {
@@ -465,7 +563,7 @@ function ProjectorRouter({
         announceReady()
       }
     })
-    announceReady()
+    if (!transport.onStatusChange) announceReady()
 
     return () => {
       unsubStatus?.()
@@ -477,7 +575,7 @@ function ProjectorRouter({
         transportRef.current = null
       }
     }
-  }, [channelName, clientId, createRoomTransport, roomId])
+  }, [clientId, createRoomTransport, isScreenView, roomId, stageChannelName])
 
   const handleClaim = useCallback(
     (payload: {
@@ -522,7 +620,7 @@ function ProjectorRouter({
 
   const renderStage = () => {
     const entry = getRegisteredGame(projectedGameId)
-    return entry.renderProjector(channelName, lastStateByGame[projectedGameId])
+    return entry.renderProjector(stageChannelName, lastStateByGame[projectedGameId])
   }
 
   if (roomClosed) {
@@ -571,8 +669,18 @@ function ProjectorRouter({
     )
   }
 
-  // Require identity gate when connected to a room whose host sent a roster snapshot
-  if (roomId && roster && !claimedMember && !roster.showPodium) {
+  const isDrawActive = Boolean(roster?.draw && roster.draw.phase !== 'idle')
+
+  // Require identity gate when connected to a room whose host sent a roster snapshot,
+  // except on pure screen projector view or while host is actively projecting podium/draw.
+  if (
+    roomId &&
+    !isScreenView &&
+    roster &&
+    !claimedMember &&
+    !roster.showPodium &&
+    !isDrawActive
+  ) {
     return (
       <ViewerIdentityGate
         roomId={roomId}
@@ -592,7 +700,7 @@ function ProjectorRouter({
         }`}
         style={{ backgroundColor: PAPER_THEME.pageBackground }}
       >
-        {roster && claimedMember && (
+        {!isScreenView && roster && claimedMember && (
           <ViewerIdentityBar
             roster={roster}
             member={claimedMember}
@@ -608,15 +716,17 @@ function ProjectorRouter({
             renderStage()
           )}
         </div>
-        {!roster?.showPodium && (!roster?.draw || roster.draw.phase === 'idle') && (
-          <ViewerBuzzPanel
-            enabled={buzzEnabled}
-            open={buzzOpen}
-            buzzed={buzzed}
-            nickname={effectiveNickname}
-            onBuzz={handleBuzz}
-          />
-        )}
+        {!isScreenView &&
+          !roster?.showPodium &&
+          (!roster?.draw || roster.draw.phase === 'idle') && (
+            <ViewerBuzzPanel
+              enabled={buzzEnabled}
+              open={buzzOpen}
+              buzzed={buzzed}
+              nickname={effectiveNickname}
+              onBuzz={handleBuzz}
+            />
+          )}
       </div>
     </ViewerContext.Provider>
   )
@@ -709,6 +819,13 @@ function App({
       }
     }
   }, [channelName, viewMode])
+
+  useEffect(() => {
+    setActiveHostRoomId(hostRoomId)
+    return () => {
+      setActiveHostRoomId(null)
+    }
+  }, [hostRoomId])
 
   useEffect(() => {
     return () => {

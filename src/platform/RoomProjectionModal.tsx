@@ -10,6 +10,7 @@ import {
 } from './roomSync'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
+import { openRoomProjectorWindow } from './useProjectorWindow'
 
 const TEAM_COUNT_OPTIONS: readonly TeamCount[] = [2, 3, 4, 5]
 
@@ -115,9 +116,14 @@ export function RoomProjectionModal({
     const popup = window.open(
       buildRoomRosterUrl(roomId),
       'party-game-roster',
-      'popup=yes,width=1280,height=840',
+      'popup=yes,width=1400,height=860',
     )
     popup?.focus?.()
+  }
+
+  const handleOpenProjectorWindow = () => {
+    if (!roomId) return
+    openRoomProjectorWindow(roomId)
   }
 
   const normalizedJoinCode = joinCode
@@ -248,14 +254,18 @@ export function RoomProjectionModal({
                   className="text-xs tracking-wider"
                   style={{ color: PAPER_THEME.inkMuted }}
                 >
-                  預建名單（選填，一行一個，可寫「王小明,a」或「王小明,1」）
+                  {teamsEnabled
+                    ? '預建名單（選填，一行一個，可寫「王小明,a」或「王小明,1」）'
+                    : '預建名單（選填，一行一個，不分組只需填姓名）'}
                 </label>
                 <textarea
                   id="room-preset-names"
                   rows={3}
                   value={rawNamesText}
                   onChange={(e) => setRawNamesText(e.target.value)}
-                  placeholder={'王小明,A\n李小華,2\n陳大文'}
+                  placeholder={
+                    teamsEnabled ? '王小明,A\n李小華,2\n陳大文' : '王小明\n李小華\n陳大文'
+                  }
                   className="w-full resize-none rounded-lg border bg-white px-2.5 py-1.5 text-xs outline-none"
                   style={{
                     borderColor: PAPER_THEME.frameInnerGold,
@@ -409,19 +419,34 @@ export function RoomProjectionModal({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenRosterWindow}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium tracking-wider transition hover:opacity-90"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <Users className="h-4 w-4" aria-hidden="true" />
-              開啟組別與分數管理
-            </button>
+            <div className="flex w-full items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenRosterWindow}
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium tracking-wider whitespace-nowrap transition hover:opacity-90"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Users className="h-4 w-4" aria-hidden="true" />
+                開啟組別與分數管理
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenProjectorWindow}
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium tracking-wider whitespace-nowrap transition hover:opacity-90"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                開啟投影視窗
+              </button>
+            </div>
 
             {confirmingClose ? (
               <div

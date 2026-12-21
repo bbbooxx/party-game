@@ -126,6 +126,8 @@ export interface RoomTransport {
   close: () => void
 }
 
+export type RoomPeerRole = 'host' | 'viewer' | 'roster' | 'screen'
+
 export function generateRoomId(length = 6): string {
   const bytes = new Uint8Array(length)
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
@@ -162,6 +164,27 @@ export function buildRoomProjectorUrl(roomId: string): string {
   url.searchParams.set('room', roomId)
   url.searchParams.set('mode', 'projector')
   return url.toString()
+}
+
+/**
+ * Pure room display screen URL (no identity gate, no buzz panel, not counted as a viewer).
+ */
+export function buildRoomScreenUrl(roomId: string): string {
+  if (typeof window === 'undefined') {
+    return `?room=${encodeURIComponent(roomId)}&mode=projector&view=screen`
+  }
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('room', roomId)
+  url.searchParams.set('mode', 'projector')
+  url.searchParams.set('view', 'screen')
+  return url.toString()
+}
+
+export function resolveIsScreenView(): boolean {
+  if (typeof window === 'undefined') return false
+  const params = new URLSearchParams(window.location.search)
+  return params.get('view') === 'screen'
 }
 
 export function buildRoomQrWindowUrl(roomId: string): string {
@@ -354,13 +377,20 @@ export function appendBuzzEntry(
 
 export function createSupabaseRoomTransport(
   roomId: string,
-  role: 'host' | 'viewer',
+  role: RoomPeerRole,
   presenceKey: string,
 ): RoomTransport | null {
   const env = readSupabaseEnv()
   if (!env) return null
 
+  // Disable auth session persistence/locks so multiple same-origin tabs (host, roster, screen)
+  // never contend on the same auth storage lock or prematurely tear down each other's socket.
   const client = createClient(env.url, env.anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
     realtime: {
       params: {
         eventsPerSecond: 20,
@@ -373,11 +403,20 @@ export function createSupabaseRoomTransport(
   let closed = false
   let currentStatus: RoomStatus = 'connecting'
   let viewerCount = 0
+  let reconnectTimer: number | null = null
+  let reconnectAttempts = 0
 
   const emitStatus = () => {
     if (closed) return
     for (const listener of statusListeners) {
       listener(currentStatus, viewerCount)
+    }
+  }
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(reconnectTimer)
+      reconnectTimer = null
     }
   }
 
@@ -408,20 +447,46 @@ export function createSupabaseRoomTransport(
     emitStatus()
   })
 
-  channel.subscribe((status) => {
+  const handleSubscribeStatus = (status: string) => {
     if (closed) return
     if (status === 'SUBSCRIBED') {
+      clearReconnectTimer()
+      reconnectAttempts = 0
       currentStatus = 'connected'
       emitStatus()
       void channel.track({ role })
-    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      currentStatus = 'error'
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      currentStatus = status === 'CLOSED' ? 'idle' : 'error'
       emitStatus()
-    } else if (status === 'CLOSED') {
-      currentStatus = 'idle'
-      emitStatus()
+      // Auto-reconnect with capped exponential backoff on unexpected drop
+      if (reconnectTimer === null && typeof window !== 'undefined') {
+        const delayMs = Math.min(10000, 1500 * 2 ** reconnectAttempts)
+        reconnectAttempts = Math.min(reconnectAttempts + 1, 4)
+        reconnectTimer = window.setTimeout(() => {
+          reconnectTimer = null
+          if (closed) return
+          currentStatus = 'connecting'
+          emitStatus()
+          channel.subscribe(handleSubscribeStatus)
+        }, delayMs)
+      }
     }
-  })
+  }
+
+  channel.subscribe(handleSubscribeStatus)
+
+  const handleVisibilityChange = () => {
+    if (closed || typeof document === 'undefined') return
+    if (document.visibilityState === 'visible' && currentStatus !== 'connected') {
+      clearReconnectTimer()
+      currentStatus = 'connecting'
+      emitStatus()
+      channel.subscribe(handleSubscribeStatus)
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
 
   return {
     send(msg) {
@@ -433,8 +498,14 @@ export function createSupabaseRoomTransport(
           payload: msg,
         })
         .then(
-          () => undefined,
-          () => undefined,
+          (status) => {
+            if (status !== 'ok') {
+              console.warn('[roomSync] broadcast status:', status, msg.kind)
+            }
+          },
+          (err) => {
+            console.warn('[roomSync] broadcast error:', err, msg.kind)
+          },
         )
     },
     subscribe(listener) {
@@ -453,6 +524,10 @@ export function createSupabaseRoomTransport(
     close() {
       if (closed) return
       closed = true
+      clearReconnectTimer()
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      }
       listeners.clear()
       statusListeners.clear()
       void client.removeChannel(channel)
@@ -464,10 +539,10 @@ export function createSupabaseRoomTransport(
  * In-memory hub factory for unit/integration tests and mock preview without Supabase.
  */
 export function createMockRoomHub(): {
-  connect: (role: 'host' | 'viewer') => RoomTransport
+  connect: (role: RoomPeerRole) => RoomTransport
 } {
   const peers = new Set<{
-    role: 'host' | 'viewer'
+    role: RoomPeerRole
     deliver: (msg: RoomMessage) => void
     notifyStatus: () => void
   }>()
