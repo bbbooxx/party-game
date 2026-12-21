@@ -29,7 +29,10 @@ afterEach(() => {
 })
 
 async function switchToHostMode(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+  const expandCustomBtn = screen.queryByRole('button', { name: /展開自訂出題/ })
+  if (expandCustomBtn) {
+    await user.click(expandCustomBtn)
+  }
 }
 
 async function expandTweakPanel(user: ReturnType<typeof userEvent.setup>) {
@@ -82,7 +85,7 @@ describe('TextDisassembleApp', () => {
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const renderedTexts = within(canvas)
@@ -100,7 +103,7 @@ describe('TextDisassembleApp', () => {
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     // 7 Chinese chars mixed with spaces & punctuation -> sanitized to "好明松江南京" (6 chars)
     await user.type(input, ' 「好，　明！松江南京台」 ')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const renderedTexts = within(canvas)
@@ -121,7 +124,7 @@ describe('TextDisassembleApp', () => {
     await switchToHostMode(user)
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
-    const submitBtn = screen.getByRole('button', { name: /出題/ })
+    const submitBtn = screen.getByRole('button', { name: '出題' })
 
     expect(submitBtn).toBeDisabled()
 
@@ -137,7 +140,7 @@ describe('TextDisassembleApp', () => {
     // Enter 「想」 so standard (相, 心) vs fine (木, 目, 心) is clearly observable
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
     const colorSwitch = screen.getByRole('checkbox', { name: '同字同色' })
@@ -234,7 +237,7 @@ describe('TextDisassembleApp', () => {
     await switchToHostMode(user)
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     const freshCanvas = screen.getByRole('region', { name: '題目畫布' })
     expect(
       within(freshCanvas)
@@ -257,7 +260,7 @@ describe('TextDisassembleApp', () => {
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
@@ -365,7 +368,7 @@ describe('TextDisassembleApp', () => {
     await switchToHostMode(user)
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
 
     const nextCanvas = screen.getByRole('region', { name: '題目畫布' })
     expect(nextCanvas).toHaveAttribute('data-phase', 'scrambled')
@@ -404,7 +407,7 @@ describe('TextDisassembleApp', () => {
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
@@ -429,7 +432,7 @@ describe('TextDisassembleApp', () => {
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '蔡劉')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
     // Expand 「蔡」 one level so 祭 unfolds to JI_TOP_LEFT_RADICAL + 又 + 示
@@ -456,7 +459,7 @@ describe('TextDisassembleApp', () => {
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '瑋')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
@@ -482,38 +485,35 @@ describe('TextDisassembleApp', () => {
     expect(within(tweakPanel).getByText('韋字底')).toBeInTheDocument()
   })
 
-  it('defaults to 單機遊玩 mode with zero answer spoilers in the DOM while keeping solo play controls', () => {
+  it('defaults to unified single-mode layout with zero answer spoilers and collapsed host tools', () => {
     const { container } = render(<TextDisassembleApp />)
 
-    const modeGroup = screen.getByRole('group', { name: '遊玩模式' })
-    const soloBtn = within(modeGroup).getByRole('button', {
-      name: /單機遊玩/,
-    })
-    const hostBtn = within(modeGroup).getByRole('button', {
-      name: /主持人控制台/,
-    })
-    expect(soloBtn).toHaveAttribute('aria-pressed', 'true')
-    expect(hostBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.queryByRole('group', { name: '遊玩模式' }),
+    ).not.toBeInTheDocument()
 
     // Zero spoiler guarantee: default preset 「松江南京」 and every single answer char must be absent from DOM
     const fullText = container.textContent ?? ''
     expect(fullText).not.toContain('松江南京')
     for (const ch of ['松', '江', '南', '京']) {
-      expect(fullText, `solo mode leaked answer char ${ch}`).not.toContain(ch)
+      expect(fullText, `default view leaked answer char ${ch}`).not.toContain(ch)
     }
 
-    // Host-only controls must not be rendered in solo mode
+    // Device projection card is visible; custom input and tweak panels start collapsed
     expect(
-      screen.queryByRole('region', { name: '裝置投影控制' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('region', { name: '裝置投影控制' }),
+    ).toBeInTheDocument()
     expect(
       screen.queryByRole('textbox', { name: /題目詞彙/ }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('region', { name: '單字拆解微調' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: /展開自訂出題/ }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.getByRole('button', { name: /展開拆解微調/ }),
+    ).toHaveAttribute('aria-expanded', 'false')
 
-    // Solo play controls remain available
+    // Core play controls remain available
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '難度與提示設定' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: '題庫分類' })).toBeInTheDocument()
@@ -524,105 +524,43 @@ describe('TextDisassembleApp', () => {
     expect(screen.getByRole('checkbox', { name: '組裝動畫' })).toBeInTheDocument()
   })
 
-  it('switches to 主持人控制台 with 單字拆解微調 expanded by default and auto-collapses when returning to 單機遊玩', async () => {
+  it('expands and collapses 單字拆解微調 and 自訂出題 panels cleanly', async () => {
     const user = userEvent.setup()
     const { container } = render(<TextDisassembleApp />)
-
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
 
     expect(
       screen.getByRole('region', { name: '裝置投影控制' }),
     ).toBeInTheDocument()
+
+    // Custom input starts collapsed -> expand
+    const expandCustomBtn = screen.getByRole('button', {
+      name: /展開自訂出題/,
+    })
+    expect(expandCustomBtn).toHaveAttribute('aria-expanded', 'false')
+    await user.click(expandCustomBtn)
     expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
 
-    // Tweak panel is expanded by default
-    const collapseTweakBtn = screen.getByRole('button', {
-      name: /收起拆解微調/,
-    })
-    expect(collapseTweakBtn).toHaveAttribute('aria-expanded', 'true')
-    expect(
-      screen.getByRole('button', { name: /再拆一層：松/ }),
-    ).toBeInTheDocument()
-
-    // Collapse tweak panel -> hides per-character controls
-    await user.click(collapseTweakBtn)
+    // Tweak panel starts collapsed -> expand
     const expandTweakBtn = screen.getByRole('button', {
       name: /展開拆解微調/,
     })
     expect(expandTweakBtn).toHaveAttribute('aria-expanded', 'false')
-    expect(
-      screen.queryByRole('button', { name: /再拆一層：松/ }),
-    ).not.toBeInTheDocument()
-    for (const ch of ['松', '江', '南', '京']) {
-      expect(container.textContent).not.toContain(ch)
-    }
-
-    // Expand again before switching back to solo
     await user.click(expandTweakBtn)
     expect(
       screen.getByRole('button', { name: /再拆一層：松/ }),
     ).toBeInTheDocument()
 
-    // Switching back to solo hides host panel & auto-collapses tweak panel
-    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
+    // Collapse tweak panel -> hides per-character controls and removes answer chars from DOM
+    const collapseTweakBtn = screen.getByRole('button', {
+      name: /收起拆解微調/,
+    })
+    await user.click(collapseTweakBtn)
     expect(
-      screen.queryByRole('region', { name: '單字拆解微調' }),
+      screen.queryByRole('button', { name: /再拆一層：松/ }),
     ).not.toBeInTheDocument()
     for (const ch of ['松', '江', '南', '京']) {
       expect(container.textContent).not.toContain(ch)
     }
-
-    // Returning to host after solo auto-collapse starts collapsed
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    expect(
-      screen.getByRole('button', { name: /展開拆解微調/ }),
-    ).toHaveAttribute('aria-expanded', 'false')
-    expect(
-      screen.queryByRole('button', { name: /再拆一層：松/ }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('covers the canvas after returning from 主持人控制台 to 單機遊玩, with pure ReadyCover and external 翻開題目 / 下一題', async () => {
-    const user = userEvent.setup()
-    render(<TextDisassembleApp />)
-
-    // Fresh solo load is not covered
-    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
-    const cover = screen.getByRole('region', { name: '準備畫面' })
-    expect(cover).toBeInTheDocument()
-    expect(within(cover).queryAllByRole('button')).toHaveLength(0)
-    expect(screen.queryByRole('region', { name: '題目畫布' })).not.toBeInTheDocument()
-
-    // External 翻開題目 keeps the host-prepared puzzle
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
-    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
-
-    // Cover again, then external 下一題 draws a new puzzle immediately (1-click flow)
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
-  })
-
-  it('defaults to 主持人控制台 when URL contains ?mode=host', () => {
-    window.history.replaceState({}, '', '/?mode=host')
-    render(<TextDisassembleApp />)
-
-    expect(
-      screen.getByRole('button', { name: /主持人控制台/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      screen.getByRole('region', { name: '裝置投影控制' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /收起拆解微調/ }),
-    ).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('shows popup blocked alert when window.open returns null and clears it when popup opens', async () => {

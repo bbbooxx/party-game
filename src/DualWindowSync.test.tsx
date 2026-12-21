@@ -70,7 +70,6 @@ describe('Dual-window sync and projector mode', () => {
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
 
     render(<App mode="host" />)
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
 
     expect(openSpy).toHaveBeenCalledTimes(1)
@@ -101,10 +100,11 @@ describe('Dual-window sync and projector mode', () => {
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()
 
-    // Host switches to Host Console, types custom word 「想」 and tweaks it (再拆一層 -> 木, 目, 心)
-    await user.click(host.getByRole('button', { name: /主持人控制台/ }))
+    // Host opens custom input, types custom word 「想」 and tweaks it (再拆一層 -> 木, 目, 心)
+    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '想')
-    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: '出題' }))
+    await user.click(host.getByRole('button', { name: /展開拆解微調/ }))
     await user.click(host.getByRole('button', { name: /再拆一層.*想/ }))
 
     // Before clicking 推送目前草稿, projector must stay in standby and leak nothing
@@ -154,7 +154,7 @@ describe('Dual-window sync and projector mode', () => {
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
     await user.clear(input)
     await user.type(input, '好')
-    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: '出題' }))
 
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),
@@ -176,9 +176,9 @@ describe('Dual-window sync and projector mode', () => {
     const host = within(screen.getByTestId('host-pane'))
 
     // Host prepares and pushes 「明」 BEFORE any projector window exists
-    await user.click(host.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '明')
-    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: '出題' }))
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     // Late-joining projector mounts now and sends PROJECTOR_READY
@@ -221,7 +221,6 @@ describe('Dual-window sync and projector mode', () => {
     const projector = within(screen.getByTestId('projector-pane'))
 
     // Push default preset 「松江南京」
-    await user.click(host.getByRole('button', { name: /主持人控制台/ }))
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
@@ -320,10 +319,10 @@ describe('Dual-window sync and projector mode', () => {
     const projector = within(screen.getByTestId('projector-pane'))
 
     // 1. Push 「明」 to projector (now projector is playing 「明」 with 字數提示 ON, 同字同色 OFF)
-    await user.click(host.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '明')
-    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: '出題' }))
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
@@ -343,7 +342,7 @@ describe('Dual-window sync and projector mode', () => {
 
     await user.clear(input)
     await user.type(input, '好')
-    await user.click(host.getByRole('button', { name: /出題/ }))
+    await user.click(host.getByRole('button', { name: '出題' }))
 
     // 3. Host toggles hints & previews reveal/replay/restore while 同步投影 is OFF -> projector stays standby with zero spoilers
     await user.click(host.getByRole('checkbox', { name: '字數提示' }))
@@ -413,7 +412,7 @@ describe('Dual-window sync and projector mode', () => {
 
     // On host console, typing 'f' inside the word input must NOT trigger fullscreen
     render(<App mode="host" channelName="fs-test-host" />)
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(screen.getByRole('button', { name: /展開自訂出題/ }))
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, 'f')
     expect(requestFullscreen).toHaveBeenCalledTimes(2)

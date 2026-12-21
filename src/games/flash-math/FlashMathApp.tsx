@@ -1,8 +1,7 @@
-import { Eye, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { Eye, EyeOff, Play, RotateCcw, SkipForward } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
-import { SoloHostModeToggle } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -14,10 +13,6 @@ import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
-import {
-  type AppViewMode,
-  resolveInitialViewMode,
-} from '../../platform/viewMode'
 import { EquationChips, FlashMathStage } from './components/FlashMathStage'
 import {
   ALL_QUESTION_TYPES,
@@ -119,7 +114,6 @@ export function FlashMathApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
   initialConfig = DEFAULT_FLASH_MATH_CONFIG,
 }: FlashMathAppProps) {
-  const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [config, setConfig] = useState<FlashMathConfig>(initialConfig)
   const [round, setRound] = useState<FlashMathRound>(() =>
     generateFlashMathRound(initialConfig),
@@ -128,7 +122,8 @@ export function FlashMathApp({
   const [countdownValue, setCountdownValue] = useState<3 | 2 | 1>(3)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const [playRunId, setPlayRunId] = useState(0)
-  const [isProjecting, setIsProjecting] = useState(true)
+  const [isProjecting, setIsProjecting] = useState(false)
+  const [showAnswerPreview, setShowAnswerPreview] = useState(false)
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(FLASH_MATH_GAME_ID)
 
@@ -139,7 +134,6 @@ export function FlashMathApp({
   })
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
-  const viewModeRef = useRef<AppViewMode>(viewMode)
   const isProjectingRef = useRef(isProjecting)
 
   const clearScheduledTimer = useCallback(() => {
@@ -152,7 +146,7 @@ export function FlashMathApp({
   const pushState = useCallback((snapshot: PlaybackSnapshot) => {
     const safeState = toSafeProjectorState(snapshot)
     latestSafeStateRef.current = safeState
-    if (viewModeRef.current === 'solo' || !isProjectingRef.current) return
+    if (!isProjectingRef.current) return
     channelRef.current?.postMessage({
       type: 'SYNC_STATE',
       gameId: FLASH_MATH_GAME_ID,
@@ -178,34 +172,6 @@ export function FlashMathApp({
       })
     }
   }, [])
-
-  const handleSelectViewMode = useCallback(
-    (nextMode: AppViewMode) => {
-      if (nextMode === viewModeRef.current) return
-      clearScheduledTimer()
-      viewModeRef.current = nextMode
-      setViewMode(nextMode)
-      setPhase('standby')
-      setCountdownValue(3)
-      setCurrentStepIndex(0)
-      if (nextMode === 'host') {
-        const safeState = toSafeProjectorState({
-          phase: 'standby',
-          countdownValue: 3,
-          currentStepIndex: 0,
-          playRunId,
-          round,
-        })
-        latestSafeStateRef.current = safeState
-        channelRef.current?.postMessage({
-          type: 'SYNC_STATE',
-          gameId: FLASH_MATH_GAME_ID,
-          state: safeState,
-        })
-      }
-    },
-    [clearScheduledTimer, playRunId, round],
-  )
 
   const applyAndPushState = useCallback(
     (snapshot: PlaybackSnapshot) => {
@@ -381,12 +347,6 @@ export function FlashMathApp({
       title="算什麼東西"
       subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
     >
-      <SoloHostModeToggle
-        ariaLabel="顯示模式"
-        value={viewMode}
-        onChange={handleSelectViewMode}
-      />
-
       {/* Stage Area */}
       <FlashMathStage state={currentStageState} variant="host" />
 
@@ -453,37 +413,35 @@ export function FlashMathApp({
         </button>
       </section>
 
-      {/* Device projection controls (Host Console only) */}
-      {viewMode === 'host' && (
-        <ProjectorControlCard
-          isProjecting={isProjecting}
-          onToggleProjecting={handleToggleProjecting}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => void toggleFullscreen()}
-          onOpenProjector={handleOpenProjector}
-          popupBlocked={popupBlocked}
-        />
-      )}
+      {/* Device projection controls */}
+      <ProjectorControlCard
+        isProjecting={isProjecting}
+        onToggleProjecting={handleToggleProjecting}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => void toggleFullscreen()}
+        onOpenProjector={handleOpenProjector}
+        popupBlocked={popupBlocked}
+      />
 
-      {/* Host-only Answer & Sequence Preview */}
-      {viewMode === 'host' && (
-        <section
-          aria-label="主持人題目預覽"
-          className="w-full rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <div className="mb-3 flex items-center justify-between gap-2">
+      {/* Collapsible Answer & Sequence Preview */}
+      <section
+        aria-label="答案預覽"
+        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <h2
-              className="text-sm font-medium tracking-widest"
-              style={{ color: PAPER_THEME.frameOuter }}
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
             >
-              主持人預覽
+              答案預覽
             </h2>
             <span
-              className="rounded-full border px-2.5 py-0.5 text-xs tracking-wider"
+              className="rounded-full border px-2 py-0.5 text-xs tracking-wider"
               style={{
                 borderColor: PAPER_THEME.frameInnerGold,
                 color: PAPER_THEME.inkMuted,
@@ -492,13 +450,42 @@ export function FlashMathApp({
               {QUESTION_TYPE_LABELS[round.question.type]}
             </span>
           </div>
+          <button
+            type="button"
+            aria-expanded={showAnswerPreview}
+            onClick={() => setShowAnswerPreview((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            {showAnswerPreview ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>隱藏答案預覽</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>顯示答案預覽</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {showAnswerPreview && (
           <div className="flex flex-col gap-3 text-sm sm:text-base">
             <div
               data-testid="host-equation-preview"
               aria-label={round.fullEquation}
               className="flex flex-col items-start gap-2"
             >
-              <span className="text-xs tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
                 完整算式（下方淡字為累積結果）：
               </span>
               <EquationChips
@@ -514,16 +501,13 @@ export function FlashMathApp({
             </p>
             <p data-testid="host-answer-preview" className="tracking-wider">
               <span style={{ color: PAPER_THEME.inkMuted }}>正解：</span>
-              <span
-                className="font-semibold"
-                style={{ color: '#2F855A' }}
-              >
+              <span className="font-semibold" style={{ color: '#2F855A' }}>
                 {round.question.answerText}
               </span>
             </p>
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Game Configuration Panel */}
       <section

@@ -240,11 +240,11 @@ describe('ExportCardActions', () => {
     })
 
     render(<TextDisassembleApp />)
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    await user.click(screen.getByRole('button', { name: /展開自訂出題/ }))
 
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '好明')
-    await user.click(screen.getByRole('button', { name: /出題/ }))
+    await user.click(screen.getByRole('button', { name: '出題' }))
     await user.click(screen.getByRole('button', { name: '困難' }))
 
     await user.click(screen.getByRole('button', { name: /下載 PNG/ }))

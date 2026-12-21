@@ -125,6 +125,10 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
+    // Expand answer preview & enable 同步投影
+    fireEvent.click(host.getByRole('button', { name: /顯示答案預覽/ }))
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
+
     const expectedEquation = host
       .getByTestId('host-equation-preview')
       .getAttribute('aria-label')!
@@ -195,20 +199,19 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
       projector.getByTestId('flash-math-equation').parentElement,
     ).toHaveAttribute('aria-label', expectedEquation)
 
-    // Switching back to 單機遊玩 returns host to standby and decouples solo playback from projector
-    fireEvent.click(host.getByRole('button', { name: /單機遊玩/ }))
-    expect(host.getByRole('button', { name: /開始播放/ })).toBeInTheDocument()
-    const syncCountBeforeSolo = postedMessages.filter(
+    // Turning 同步投影 OFF stops subsequent sync broadcasts to projector
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
+    const syncCountAfterOff = postedMessages.filter(
       (m) =>
         m.channel === 'fm-live-sync' &&
         (m.data as { type?: string })?.type === 'SYNC_STATE',
     ).length
-    fireEvent.click(host.getByRole('button', { name: /開始播放/ }))
-    const syncCountAfterSolo = postedMessages.filter(
+    fireEvent.click(host.getByRole('button', { name: /重播題目/ }))
+    const syncCountAfterReplay = postedMessages.filter(
       (m) =>
         m.channel === 'fm-live-sync' &&
         (m.data as { type?: string })?.type === 'SYNC_STATE',
     ).length
-    expect(syncCountAfterSolo).toBe(syncCountBeforeSolo)
+    expect(syncCountAfterReplay).toBe(syncCountAfterOff)
   })
 })

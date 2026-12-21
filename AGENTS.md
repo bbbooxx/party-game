@@ -17,3 +17,4 @@ single-context (`GLOSSARY.md` + `docs/adr/` at repo root). See `docs/agents/doma
 - ReadyCover & round flow: `docs/adr/0001-ready-cover-and-round-flow.md` (pure `ReadyCover`, external `翻開題目` / `下一題` buttons, cover-first in all modes).
 - Page layout & card system: `docs/adr/0002-page-layout-and-card-system.md` (`GamePageLayout`, `StageFrame`, 560px column, 5-layer order, `rounded-2xl p-4 gap-4`, `scrollbar-gutter: stable`).
 - Device projection control: `docs/adr/0003-device-projection-control.md` (all games use `ProjectorControlCard` with title `裝置投影` and single `同步投影` switch; no hand-rolled projector blocks or redundant push/standby buttons).
+- Unified single-mode page: `docs/adr/0004-unified-single-mode-and-collapsible-host-tools.md` (all 7 games drop `單機遊玩 / 主持人控制台` toggle; `裝置投影` stays visible; spoiler/host-only cards `自訂出題`, `答案預覽`, `單字拆解微調` start collapsed by default).

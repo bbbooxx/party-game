@@ -14,45 +14,50 @@ afterEach(() => {
 })
 
 describe('FlashMathApp', () => {
-  it('defaults to solo spoiler-free mode and hides equation/answer previews', () => {
+  it('defaults to unified single-mode layout with collapsed answer preview and visible projection card', () => {
     render(<FlashMathApp channelName="fm-solo-default" />)
 
     expect(
-      screen.getByRole('button', { name: /單機遊玩/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.queryByRole('button', { name: /單機遊玩/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /主持人控制台/ }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('host-equation-preview'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('host-answer-preview')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /開啟投影視窗/ }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: /開啟投影視窗/ }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '閃卡心算舞台' })).toHaveAttribute(
       'data-phase',
       'standby',
     )
   })
 
-  it('starts in host console when ?mode=host is provided and shows full equation preview', () => {
-    window.history.replaceState({}, '', '/?game=flash-math&mode=host')
+  it('expands and collapses 答案預覽 card cleanly on click', async () => {
+    const user = userEvent.setup()
     render(<FlashMathApp channelName="fm-host-url" />)
 
     expect(
-      screen.getByRole('button', { name: /主持人控制台/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.queryByTestId('host-equation-preview'),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
     expect(screen.getByTestId('host-equation-preview')).toBeInTheDocument()
     expect(screen.getByTestId('host-answer-preview')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /隱藏答案預覽/ }))
     expect(
-      screen.getByRole('button', { name: /開啟投影視窗/ }),
-    ).toBeInTheDocument()
+      screen.queryByTestId('host-equation-preview'),
+    ).not.toBeInTheDocument()
   })
 
-  it('allows switching between solo and host modes and updating configuration controls', async () => {
+  it('updates configuration controls and regenerates the preview equation', async () => {
     const user = userEvent.setup()
     render(<FlashMathApp channelName="fm-config" />)
 
-    // Switch to host mode to verify config changes regenerate preview
-    await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
+    // Expand answer preview to verify config changes regenerate preview
+    await user.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
     const initialEquation =
       screen.getByTestId('host-equation-preview').textContent
 

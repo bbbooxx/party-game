@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 describe('EnglishScrambleApp', () => {
-  it('defaults to solo spoiler-free mode hiding inputs, answer preview, and unopened hint', () => {
+  it('defaults to unified single-mode layout with collapsed custom input and answer preview', () => {
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -29,13 +29,19 @@ describe('EnglishScrambleApp', () => {
     )
 
     expect(
-      screen.getByRole('button', { name: /單機遊玩/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.queryByRole('button', { name: /單機遊玩/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /主持人控制台/ }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByLabelText('英文題目')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('中文提示（選填）')).not.toBeInTheDocument()
     expect(screen.queryByTestId('host-answer-preview')).not.toBeInTheDocument()
     expect(screen.queryByTestId('hint-text')).not.toBeInTheDocument()
     expect(screen.queryByText(TEST_PRESET.hint)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: '裝置投影控制' }),
+    ).toBeInTheDocument()
 
     // Word length hint is enabled by default
     const wordHint = screen.getByTestId('hint-word-lengths')
@@ -50,8 +56,7 @@ describe('EnglishScrambleApp', () => {
     expect(shownChars.every((ch) => ch === ch?.toUpperCase())).toBe(true)
   })
 
-  it('switches to host console via ?mode=host and allows custom English input with optional hint', () => {
-    window.history.replaceState({}, '', '/?mode=host')
+  it('expands custom English input with optional hint and clears inputs on submit', () => {
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -59,9 +64,8 @@ describe('EnglishScrambleApp', () => {
       />,
     )
 
-    expect(
-      screen.getByRole('button', { name: /主持人控制台/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /展開自訂出題/ }))
+    fireEvent.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
 
     const input = screen.getByLabelText('英文題目')
     const hintInput = screen.getByLabelText('中文提示（選填）')
@@ -69,6 +73,8 @@ describe('EnglishScrambleApp', () => {
     fireEvent.change(hintInput, { target: { value: '夜市美食' } })
     fireEvent.click(screen.getByRole('button', { name: '出題' }))
 
+    expect(input).toHaveValue('')
+    expect(hintInput).toHaveValue('')
     expect(screen.getByTestId('host-answer-preview')).toHaveTextContent(
       'HOT DOG',
     )
@@ -79,13 +85,14 @@ describe('EnglishScrambleApp', () => {
   })
 
   it('toggles layout mode (row <-> scatter) and all 4 case modes', () => {
-    window.history.replaceState({}, '', '/?mode=host')
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
         channelName="es-app-modes"
       />,
     )
+
+    fireEvent.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
 
     const stage = screen.getByRole('region', { name: '瞎拼英文舞台' })
     expect(stage).toHaveAttribute('data-layout', 'row')
@@ -127,10 +134,7 @@ describe('EnglishScrambleApp', () => {
       />,
     )
 
-    // In solo mode, 依輸入原樣 is hidden and word lengths are always shown
-    expect(
-      screen.queryByRole('button', { name: '依輸入原樣' }),
-    ).not.toBeInTheDocument()
+    // Word lengths are always shown (no toggle)
     expect(
       screen.queryByRole('checkbox', { name: '顯示底線字數' }),
     ).not.toBeInTheDocument()
@@ -212,7 +216,7 @@ describe('EnglishScrambleApp', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('阻擋了彈出視窗')
   })
 
-  it('shows pure 準備畫面 cover when returning from 主持人控制台 to 單機遊玩 or when startCovered is true', () => {
+  it('shows pure 準備畫面 cover when startCovered is true and opens via 翻開題目 or 下一題', () => {
     const { unmount } = render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -232,11 +236,9 @@ describe('EnglishScrambleApp', () => {
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
         channelName="es-app-cover-2"
+        startCovered
       />,
     )
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /主持人控制台/ }))
-    fireEvent.click(screen.getByRole('button', { name: /單機遊玩/ }))
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
