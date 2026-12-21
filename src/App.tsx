@@ -10,6 +10,17 @@ import type {
   BullsAndCowsProjectorState,
   GuessEntry,
 } from './games/bulls-and-cows/types'
+import {
+  emitUcAction,
+  emitUcRoster,
+  emitUcSyncRequest,
+  registerUcHostBridge,
+} from './games/undercover/bridge'
+import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
+import type {
+  UcAssignment,
+  UndercoverProjectorState,
+} from './games/undercover/types'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
@@ -17,6 +28,7 @@ import {
   BULLS_AND_COWS_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
+  UNDERCOVER_GAME_ID,
 } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
@@ -415,6 +427,10 @@ function ProjectorRouter({
     guesses: GuessEntry[]
     error: string | null
   }>({ teamId: null, guesses: [], error: null })
+  const [ucDeal, setUcDeal] = useState<{
+    dealId: number
+    assignment: UcAssignment | null
+  }>({ dealId: 0, assignment: null })
   const [clientId] = useState<string>(getOrCreateClientId)
   const isScreenView = resolveIsScreenView()
   // Isolate room viewer/screen BroadcastChannel from the Host's default channel
@@ -423,10 +439,15 @@ function ProjectorRouter({
   const transportRef = useRef<RoomTransport | null>(null)
   const activeGameIdRef = useRef<string>(routerState.activeGameId)
   const claimedTeamIdRef = useRef<TeamId | null>(null)
+  const claimedMemberIdRef = useRef<string | null>(claimedMemberId)
 
   useEffect(() => {
     activeGameIdRef.current = routerState.activeGameId
   }, [routerState.activeGameId])
+
+  useEffect(() => {
+    claimedMemberIdRef.current = claimedMemberId
+  }, [claimedMemberId])
 
   const claimedMember = useMemo(() => {
     if (!roster || !claimedMemberId) return null
@@ -552,7 +573,10 @@ function ProjectorRouter({
         setClaimSubmitting(false)
         setClaimError(null)
         setClaimedMemberId(msg.memberId)
+        claimedMemberIdRef.current = msg.memberId
         saveViewerSession({ roomId, memberId: msg.memberId })
+        // Re-request private game state (e.g. undercover word) now that our identity is known
+        transport.send({ kind: 'roster_request' })
       } else if (
         msg.kind === 'claim_rejected' &&
         msg.clientId === clientId
@@ -585,6 +609,13 @@ function ProjectorRouter({
                     : null,
           }))
         }
+      } else if (msg.kind === 'uc_deal_sync') {
+        // Keep only this phone's own word; other players' entries are discarded.
+        const ownId = claimedMemberIdRef.current
+        setUcDeal({
+          dealId: msg.dealId,
+          assignment: ownId ? (msg.assignments[ownId] ?? null) : null,
+        })
       }
     })
 
@@ -667,6 +698,24 @@ function ProjectorRouter({
     [clientId],
   )
 
+  const handleUcAck = useCallback(() => {
+    transportRef.current?.send({ kind: 'uc_ack_word', clientId })
+  }, [clientId])
+
+  const handleUcVote = useCallback(
+    (targetId: string, voteRound: number) => {
+      transportRef.current?.send({ kind: 'uc_vote', clientId, targetId, voteRound })
+    },
+    [clientId],
+  )
+
+  const handleUcGuess = useCallback(
+    (guess: string) => {
+      transportRef.current?.send({ kind: 'uc_whiteboard_guess', clientId, guess })
+    },
+    [clientId],
+  )
+
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
   const bacState =
     projectedGameId === BULLS_AND_COWS_GAME_ID
@@ -682,6 +731,20 @@ function ProjectorRouter({
       bacState.playMode === 'race' &&
       bacState.phase === 'playing' &&
       claimedMember?.teamId,
+  )
+  const ucState =
+    projectedGameId === UNDERCOVER_GAME_ID
+      ? ((lastStateByGame[UNDERCOVER_GAME_ID] as
+          | UndercoverProjectorState
+          | undefined) ?? null)
+      : null
+  const showUcPanel = Boolean(
+    !isScreenView &&
+      !roster?.showPodium &&
+      (!roster?.draw || roster.draw.phase === 'idle') &&
+      ucState &&
+      ucState.phase !== 'lobby' &&
+      claimedMember,
   )
   const bacTeamSolved = Boolean(
     claimedMember?.teamId &&
@@ -804,6 +867,19 @@ function ProjectorRouter({
             onSubmitGuess={handleBacGuess}
           />
         )}
+        {showUcPanel && ucState && claimedMember && (
+          <UndercoverViewerPanel
+            key={ucState.dealId}
+            state={ucState}
+            memberId={claimedMember.id}
+            assignment={
+              ucDeal.dealId === ucState.dealId ? ucDeal.assignment : null
+            }
+            onAck={handleUcAck}
+            onVote={handleUcVote}
+            onGuess={handleUcGuess}
+          />
+        )}
         {!isScreenView &&
           !roster?.showPodium &&
           (!roster?.draw || roster.draw.phase === 'idle') && (
@@ -856,6 +932,7 @@ function App({
 
   const broadcastRoster = useCallback((nextRoster: RosterState) => {
     rosterRef.current = nextRoster
+    emitUcRoster(nextRoster)
     setClaimedCount(
       nextRoster.members.filter((m) => Boolean(m.claimedByClientId)).length,
     )
@@ -909,6 +986,8 @@ function App({
   }, [channelName, viewMode])
 
   useEffect(() => {
+    // Only the host window owns the bridges; projector/roster Apps in the same page must not overwrite them
+    if (viewMode !== 'host') return
     registerBacHostBridge({
       getRoster: () => rosterRef.current,
       sendTeamSync: (payload) => {
@@ -921,10 +1000,22 @@ function App({
         })
       },
     })
+    registerUcHostBridge({
+      getRoster: () => rosterRef.current,
+      sendDealSync: (dealId, assignments) => {
+        roomTransportRef.current?.send({
+          kind: 'uc_deal_sync',
+          hostToken: hostTokenRef.current,
+          dealId,
+          assignments,
+        })
+      },
+    })
     return () => {
       registerBacHostBridge(null)
+      registerUcHostBridge(null)
     }
-  }, [])
+  }, [viewMode])
 
   useEffect(() => {
     setActiveHostRoomId(hostRoomId)
@@ -955,6 +1046,7 @@ function App({
       hostTokenRef.current = token
       roomTransportRef.current = transport
       rosterRef.current = initialRoster
+      emitUcRoster(initialRoster)
       setHostRoomId(nextRoomId)
       setBuzzEntries([])
       setRoomStatus('connecting')
@@ -980,6 +1072,7 @@ function App({
             open: buzzOpenRef.current,
           })
           emitBacSyncRequest()
+          emitUcSyncRequest()
           if (rosterRef.current) {
             transport.send({
               kind: 'roster_sync',
@@ -1006,6 +1099,7 @@ function App({
             open: buzzOpenRef.current,
           })
           emitBacSyncRequest()
+          emitUcSyncRequest()
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
           if (!current) return
@@ -1093,6 +1187,17 @@ function App({
           })
         } else if (msg.kind === 'bac_guess') {
           emitBacGuess({ clientId: msg.clientId, guess: msg.guess })
+        } else if (msg.kind === 'uc_ack_word') {
+          emitUcAction({ type: 'ack', clientId: msg.clientId })
+        } else if (msg.kind === 'uc_vote') {
+          emitUcAction({
+            type: 'vote',
+            clientId: msg.clientId,
+            targetId: msg.targetId,
+            voteRound: msg.voteRound,
+          })
+        } else if (msg.kind === 'uc_whiteboard_guess') {
+          emitUcAction({ type: 'guess', clientId: msg.clientId, guess: msg.guess })
         }
       })
     },
@@ -1105,6 +1210,7 @@ function App({
     roomTransportRef.current = null
     hostTokenRef.current = ''
     rosterRef.current = null
+    emitUcRoster(null)
     setClaimedCount(0)
     setHostRoomId(null)
     setRoomStatus('idle')

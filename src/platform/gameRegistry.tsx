@@ -23,6 +23,9 @@ import type { StroopProjectorState } from '../games/stroop-color/types'
 import { TextDisassembleApp } from '../games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from '../games/text-disassemble/TextDisassembleProjector'
 import type { TextDisassembleProjectorState } from '../games/text-disassemble/types'
+import { UndercoverApp } from '../games/undercover/UndercoverApp'
+import { UndercoverProjector } from '../games/undercover/UndercoverProjector'
+import type { UndercoverProjectorState } from '../games/undercover/types'
 import {
   BOPOMOFO_PARTY_GAME_ID,
   BULLS_AND_COWS_GAME_ID,
@@ -33,6 +36,7 @@ import {
   type PartyGameId,
   STROOP_COLOR_GAME_ID,
   TEXT_DISASSEMBLE_GAME_ID,
+  UNDERCOVER_GAME_ID,
 } from './games'
 
 export interface RegisteredGame {
@@ -135,6 +139,17 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         channelName={channelName}
         initialState={
           (initialState as LiveVoteProjectorState | undefined) ?? null
+        }
+      />
+    ),
+  },
+  [UNDERCOVER_GAME_ID]: {
+    renderHost: (channelName) => <UndercoverApp channelName={channelName} />,
+    renderProjector: (channelName, initialState) => (
+      <UndercoverProjector
+        channelName={channelName}
+        initialState={
+          (initialState as UndercoverProjectorState | undefined) ?? null
         }
       />
     ),
