@@ -17,13 +17,17 @@ import type { TextDisassembleProjectorState } from './types'
 
 export interface TextDisassembleProjectorProps {
   channelName?: string
+  initialState?: TextDisassembleProjectorState | null
 }
 
 export function TextDisassembleProjector({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
+  initialState = null,
 }: TextDisassembleProjectorProps) {
   const [projectorState, setProjectorState] =
-    useState<TextDisassembleProjectorState>({ mode: 'standby' })
+    useState<TextDisassembleProjectorState>(
+      () => initialState ?? { mode: 'standby' },
+    )
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {

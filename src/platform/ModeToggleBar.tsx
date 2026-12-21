@@ -1,5 +1,7 @@
+import { ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PAPER_THEME } from './theme'
+import type { AppViewMode } from './viewMode'
 
 export interface ModeToggleOption<T extends string> {
   value: T
@@ -12,6 +14,43 @@ export interface ModeToggleBarProps<T extends string> {
   value: T
   options: readonly ModeToggleOption<T>[]
   onChange: (value: T) => void
+}
+
+const SOLO_HOST_MODE_OPTIONS: readonly ModeToggleOption<AppViewMode>[] = [
+  {
+    value: 'solo',
+    label: '單機遊玩',
+    icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
+  },
+  {
+    value: 'host',
+    label: '主持人控制台',
+    icon: <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />,
+  },
+]
+
+export interface SoloHostModeToggleProps {
+  ariaLabel?: string
+  value: AppViewMode
+  onChange: (value: AppViewMode) => void
+}
+
+/**
+ * Shared 單機遊玩 / 主持人控制台 mode switcher used by all canonical-answer games.
+ */
+export function SoloHostModeToggle({
+  ariaLabel = '遊玩模式',
+  value,
+  onChange,
+}: SoloHostModeToggleProps) {
+  return (
+    <ModeToggleBar
+      ariaLabel={ariaLabel}
+      value={value}
+      onChange={onChange}
+      options={SOLO_HOST_MODE_OPTIONS}
+    />
+  )
 }
 
 /**

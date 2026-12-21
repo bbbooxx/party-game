@@ -1,15 +1,8 @@
-import {
-  Eye,
-  Play,
-  RotateCcw,
-  ShieldCheck,
-  SkipForward,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { Eye, Play, RotateCcw, SkipForward } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
-import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { SoloHostModeToggle } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -365,27 +358,10 @@ export function FlashMathApp({
       title="算什麼東西"
       subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
     >
-      <ModeToggleBar
+      <SoloHostModeToggle
         ariaLabel="顯示模式"
         value={viewMode}
         onChange={handleSelectViewMode}
-        options={[
-          {
-            value: 'solo',
-            label: '單機遊玩',
-            icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
-          },
-          {
-            value: 'host',
-            label: '主持人控制台',
-            icon: (
-              <SlidersHorizontal
-                className="h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-            ),
-          },
-        ]}
       />
 
       {/* Stage Area */}

@@ -1,8 +1,15 @@
-export const TEXT_DISASSEMBLE_GAME_ID = 'text-disassemble'
-export const BOPOMOFO_PARTY_GAME_ID = 'bopomofo-party'
-export const FLASH_MATH_GAME_ID = 'flash-math'
-export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble'
-export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue'
+export const TEXT_DISASSEMBLE_GAME_ID = 'text-disassemble' as const
+export const BOPOMOFO_PARTY_GAME_ID = 'bopomofo-party' as const
+export const FLASH_MATH_GAME_ID = 'flash-math' as const
+export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble' as const
+export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue' as const
+
+export type PartyGameId =
+  | typeof TEXT_DISASSEMBLE_GAME_ID
+  | typeof ENGLISH_SCRAMBLE_GAME_ID
+  | typeof FLASH_MATH_GAME_ID
+  | typeof BOPOMOFO_PARTY_GAME_ID
+  | typeof ENGLISH_WORD_CUE_GAME_ID
 
 /**
  * - `puzzle`: games with a canonical answer and 單機遊玩 / 主持人控制台 dual modes
@@ -11,7 +18,7 @@ export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue'
 export type PartyGameCategory = 'puzzle' | 'prompt'
 
 export interface PartyGameEntry {
-  id: string
+  id: PartyGameId
   name: string
   category: PartyGameCategory
   status: 'active' | 'coming-soon'

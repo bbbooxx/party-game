@@ -5,16 +5,14 @@ import {
   RotateCcw,
   Rows3,
   Send,
-  ShieldCheck,
   Shuffle,
-  SlidersHorizontal,
   Sparkles,
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
-import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { SoloHostModeToggle } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -529,8 +527,7 @@ export function EnglishScrambleApp({
       subtitle="重組打亂的英文字母，猜出原本的單字或片語"
     >
       {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
-      <ModeToggleBar
-        ariaLabel="遊玩模式"
+      <SoloHostModeToggle
         value={viewMode}
         onChange={(nextMode) => {
           if (nextMode === viewMode) return
@@ -545,23 +542,6 @@ export function EnglishScrambleApp({
           }
           setViewMode(nextMode)
         }}
-        options={[
-          {
-            value: 'solo',
-            label: '單機遊玩',
-            icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
-          },
-          {
-            value: 'host',
-            label: '主持人控制台',
-            icon: (
-              <SlidersHorizontal
-                className="h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-            ),
-          },
-        ]}
       />
 
         {/* Central puzzle stage */}
@@ -683,13 +663,8 @@ export function EnglishScrambleApp({
         {/* Dual-window projector controls placed below stage to prevent layout jump (Host only) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
-            statusLabel={`雙視窗投影（${
-              projectedMode === 'playing'
-                ? isDraftSynced
-                  ? '已同步至投影'
-                  : '有未推送草稿'
-                : '目前待機中'
-            }）`}
+            projectedMode={projectedMode}
+            isDraftSynced={isDraftSynced}
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}

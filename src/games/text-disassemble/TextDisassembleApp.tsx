@@ -7,16 +7,14 @@ import {
   Plus,
   RotateCcw,
   Send,
-  ShieldCheck,
   Shuffle,
-  SlidersHorizontal,
   Sparkles,
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
-import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { SoloHostModeToggle } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -552,28 +550,7 @@ export function TextDisassembleApp({
       subtitle="觀察散落的偏旁部件，拼出原本的詞彙"
     >
       {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
-      <ModeToggleBar
-        ariaLabel="遊玩模式"
-        value={viewMode}
-        onChange={handleSelectViewMode}
-        options={[
-          {
-            value: 'solo',
-            label: '單機遊玩',
-            icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
-          },
-          {
-            value: 'host',
-            label: '主持人控制台',
-            icon: (
-              <SlidersHorizontal
-                className="h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-            ),
-          },
-        ]}
-      />
+      <SoloHostModeToggle value={viewMode} onChange={handleSelectViewMode} />
 
         {isCovered ? (
           <StageFrame variant="host">
@@ -716,13 +693,8 @@ export function TextDisassembleApp({
         {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
-            statusLabel={`雙視窗投影（${
-              projectedMode === 'standby'
-                ? '目前待機中'
-                : isDraftSynced
-                  ? '已同步至投影'
-                  : '草稿尚未推送'
-            }）`}
+            projectedMode={projectedMode}
+            isDraftSynced={isDraftSynced}
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}

@@ -3,8 +3,20 @@ import type { ReactNode } from 'react'
 import { FullscreenButton } from './FullscreenButton'
 import { PAPER_THEME } from './theme'
 
+function formatProjectorStatusLabel(
+  projectedMode: 'standby' | 'playing',
+  isDraftSynced: boolean,
+): string {
+  if (projectedMode === 'standby') return '雙視窗投影（目前待機中）'
+  return isDraftSynced
+    ? '雙視窗投影（已同步至投影）'
+    : '雙視窗投影（草稿尚未推送）'
+}
+
 export interface ProjectorControlCardProps {
   statusLabel?: string
+  projectedMode?: 'standby' | 'playing'
+  isDraftSynced?: boolean
   isFullscreen: boolean
   onToggleFullscreen: () => void
   onOpenProjector: () => void
@@ -19,7 +31,9 @@ export interface ProjectorControlCardProps {
  * Standardizes card padding, button sizing, fullscreen placement, and popup-blocked alerts.
  */
 export function ProjectorControlCard({
-  statusLabel = '雙視窗投影',
+  statusLabel,
+  projectedMode,
+  isDraftSynced = false,
   isFullscreen,
   onToggleFullscreen,
   onOpenProjector,
@@ -28,6 +42,11 @@ export function ProjectorControlCard({
   popupBlocked,
   children,
 }: ProjectorControlCardProps) {
+  const resolvedLabel =
+    statusLabel ??
+    (projectedMode
+      ? formatProjectorStatusLabel(projectedMode, isDraftSynced)
+      : '雙視窗投影')
   return (
     <section
       aria-label="雙視窗投影控制"
@@ -42,7 +61,7 @@ export function ProjectorControlCard({
           className="text-xs tracking-wider"
           style={{ color: PAPER_THEME.inkMuted }}
         >
-          {statusLabel}
+          {resolvedLabel}
         </span>
         <FullscreenButton
           isFullscreen={isFullscreen}

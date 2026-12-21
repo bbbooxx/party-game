@@ -13,32 +13,36 @@ import { FlashMathProjector } from '../games/flash-math/FlashMathProjector'
 import type { FlashMathProjectorState } from '../games/flash-math/types'
 import { TextDisassembleApp } from '../games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from '../games/text-disassemble/TextDisassembleProjector'
+import type { TextDisassembleProjectorState } from '../games/text-disassemble/types'
 import {
   BOPOMOFO_PARTY_GAME_ID,
   ENGLISH_SCRAMBLE_GAME_ID,
   ENGLISH_WORD_CUE_GAME_ID,
   FLASH_MATH_GAME_ID,
+  type PartyGameId,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './games'
 
 export interface RegisteredGame {
-  id: string
   renderHost: (channelName: string) => ReactNode
   renderProjector: (channelName: string, initialState: unknown) => ReactNode
 }
 
-const REGISTRY: Record<string, RegisteredGame> = {
+const REGISTRY: Record<PartyGameId, RegisteredGame> = {
   [TEXT_DISASSEMBLE_GAME_ID]: {
-    id: TEXT_DISASSEMBLE_GAME_ID,
     renderHost: (channelName) => (
       <TextDisassembleApp channelName={channelName} startCovered />
     ),
-    renderProjector: (channelName) => (
-      <TextDisassembleProjector channelName={channelName} />
+    renderProjector: (channelName, initialState) => (
+      <TextDisassembleProjector
+        channelName={channelName}
+        initialState={
+          (initialState as TextDisassembleProjectorState | undefined) ?? null
+        }
+      />
     ),
   },
   [ENGLISH_SCRAMBLE_GAME_ID]: {
-    id: ENGLISH_SCRAMBLE_GAME_ID,
     renderHost: (channelName) => (
       <EnglishScrambleApp channelName={channelName} startCovered />
     ),
@@ -52,7 +56,6 @@ const REGISTRY: Record<string, RegisteredGame> = {
     ),
   },
   [FLASH_MATH_GAME_ID]: {
-    id: FLASH_MATH_GAME_ID,
     renderHost: (channelName) => <FlashMathApp channelName={channelName} />,
     renderProjector: (channelName, initialState) => (
       <FlashMathProjector
@@ -64,7 +67,6 @@ const REGISTRY: Record<string, RegisteredGame> = {
     ),
   },
   [BOPOMOFO_PARTY_GAME_ID]: {
-    id: BOPOMOFO_PARTY_GAME_ID,
     renderHost: (channelName) => <BopomofoPartyApp channelName={channelName} />,
     renderProjector: (channelName, initialState) => (
       <BopomofoPartyProjector
@@ -76,7 +78,6 @@ const REGISTRY: Record<string, RegisteredGame> = {
     ),
   },
   [ENGLISH_WORD_CUE_GAME_ID]: {
-    id: ENGLISH_WORD_CUE_GAME_ID,
     renderHost: (channelName) => (
       <EnglishWordCueApp channelName={channelName} />
     ),
@@ -91,10 +92,16 @@ const REGISTRY: Record<string, RegisteredGame> = {
   },
 }
 
+export function isRegisteredGameId(gameId: string): gameId is PartyGameId {
+  return Object.prototype.hasOwnProperty.call(REGISTRY, gameId)
+}
+
 /**
  * Looks up a registered game's Host and Projector renderers, falling back to
  * the default game (Text Disassemble) for unknown IDs.
  */
 export function getRegisteredGame(gameId: string): RegisteredGame {
-  return REGISTRY[gameId] ?? REGISTRY[TEXT_DISASSEMBLE_GAME_ID]
+  return isRegisteredGameId(gameId)
+    ? REGISTRY[gameId]
+    : REGISTRY[TEXT_DISASSEMBLE_GAME_ID]
 }
