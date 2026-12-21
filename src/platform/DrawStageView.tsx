@@ -15,8 +15,19 @@ export interface DrawStageViewProps {
   variant?: 'projector' | 'host'
 }
 
-const SPIN_DURATION_MS = 1600
-const SPIN_TICK_MS = 85
+const SPIN_DURATION_MS = 3200
+
+/**
+ * Computes progressive tick interval so the slot-machine roll starts fast
+ * and slows down dramatically near the end for suspense.
+ */
+function getSpinIntervalMs(progress: number): number {
+  if (progress < 0.35) return 70
+  if (progress < 0.6) return 120
+  if (progress < 0.78) return 210
+  if (progress < 0.9) return 320
+  return 440
+}
 
 function getWideFrameMaxWidthClass(teamCount: number, winnerCount: number): string {
   if (teamCount === 2) return 'max-w-xl'
@@ -50,18 +61,27 @@ export function DrawStageView({
       return () => window.clearTimeout(done)
     }
 
-    const interval = window.setInterval(() => {
-      setTick((prev) => prev + 1)
-    }, SPIN_TICK_MS)
+    const startedAt = Date.now()
+    let stepTimer: number | null = null
+    let cancelled = false
 
-    const timeout = window.setTimeout(() => {
-      window.clearInterval(interval)
-      setSettledRunId(draw.runId)
-    }, SPIN_DURATION_MS)
+    const scheduleNext = () => {
+      if (cancelled) return
+      const elapsed = Date.now() - startedAt
+      if (elapsed >= SPIN_DURATION_MS) {
+        setSettledRunId(draw.runId)
+        return
+      }
+      const progress = elapsed / SPIN_DURATION_MS
+      setTick((prev) => prev + 1)
+      stepTimer = window.setTimeout(scheduleNext, getSpinIntervalMs(progress))
+    }
+
+    stepTimer = window.setTimeout(scheduleNext, getSpinIntervalMs(0))
 
     return () => {
-      window.clearInterval(interval)
-      window.clearTimeout(timeout)
+      cancelled = true
+      if (stepTimer !== null) window.clearTimeout(stepTimer)
     }
   }, [draw.phase, draw.runId])
 
