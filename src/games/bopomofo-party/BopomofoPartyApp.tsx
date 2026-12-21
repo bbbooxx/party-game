@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   CUSTOM_TOPIC_OPTION,
@@ -237,43 +238,15 @@ export function BopomofoPartyApp({
           : '依主題與單一注音符號搶答說出符合的詞彙'
       }
     >
-      <div
-        role="group"
-        aria-label="玩法模式切換"
-        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        {(
-          [
-            { id: 'pair', label: '雙注音' },
-            { id: 'topic', label: '主題＋單注音' },
-          ] as const
-        ).map((item) => {
-          const isActive = mode === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => handleModeChange(item.id)}
-              className="inline-flex flex-1 cursor-pointer items-center justify-center rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-              style={{
-                backgroundColor: isActive
-                  ? PAPER_THEME.frameOuter
-                  : 'transparent',
-                color: isActive
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-              }}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
+      <ModeToggleBar
+        ariaLabel="玩法模式切換"
+        value={mode}
+        onChange={handleModeChange}
+        options={[
+          { value: 'pair', label: '雙注音' },
+          { value: 'topic', label: '主題＋單注音' },
+        ]}
+      />
 
       <BopomofoStage round={round} variant="host" covered={covered} />
 

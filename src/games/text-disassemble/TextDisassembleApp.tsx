@@ -2,11 +2,8 @@ import {
   ChevronDown,
   ChevronUp,
   Dices,
-  ExternalLink,
   Eye,
   Minus,
-  Monitor,
-  MonitorOff,
   Plus,
   RotateCcw,
   Send,
@@ -17,9 +14,10 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
 import { SwitchTrack } from '../../platform/SwitchTrack'
@@ -554,50 +552,28 @@ export function TextDisassembleApp({
       subtitle="觀察散落的偏旁部件，拼出原本的詞彙"
     >
       {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
-        <div
-          role="group"
-          aria-label="遊玩模式"
-          className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <button
-            type="button"
-            aria-pressed={viewMode === 'solo'}
-            onClick={() => handleSelectViewMode('solo')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-            style={{
-              backgroundColor:
-                viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
-              color:
-                viewMode === 'solo'
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-            }}
-          >
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            單機遊玩
-          </button>
-          <button
-            type="button"
-            aria-pressed={viewMode === 'host'}
-            onClick={() => handleSelectViewMode('host')}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-            style={{
-              backgroundColor:
-                viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
-              color:
-                viewMode === 'host'
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-            }}
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            主持人控制台
-          </button>
-        </div>
+      <ModeToggleBar
+        ariaLabel="遊玩模式"
+        value={viewMode}
+        onChange={handleSelectViewMode}
+        options={[
+          {
+            value: 'solo',
+            label: '單機遊玩',
+            icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          },
+          {
+            value: 'host',
+            label: '主持人控制台',
+            icon: (
+              <SlidersHorizontal
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+            ),
+          },
+        ]}
+      />
 
         {isCovered ? (
           <StageFrame variant="host">
@@ -739,88 +715,21 @@ export function TextDisassembleApp({
 
         {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
         {viewMode === 'host' && (
-          <section
-            aria-label="投影與雙視窗控制"
-            className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span
-                className="text-xs tracking-wider"
-                style={{ color: PAPER_THEME.inkMuted }}
-              >
-                雙視窗投影（
-                {projectedMode === 'standby'
-                  ? '目前待機中'
-                  : isDraftSynced
-                    ? '已同步至投影'
-                    : '草稿尚未推送'}
-                ）
-              </span>
-              <FullscreenButton
-                isFullscreen={isFullscreen}
-                onToggle={() => void toggleFullscreen()}
-                variant="inline"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleOpenProjector}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                開啟投影視窗
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePushToProjector}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                推送題目
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSetStandby}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
-                回到待機
-              </button>
-            </div>
-
-            {popupBlocked && (
-              <p
-                role="alert"
-                className="text-center text-xs tracking-wider"
-                style={{ color: '#C53030' }}
-              >
-                瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
-              </p>
-            )}
-          </section>
+          <ProjectorControlCard
+            statusLabel={`雙視窗投影（${
+              projectedMode === 'standby'
+                ? '目前待機中'
+                : isDraftSynced
+                  ? '已同步至投影'
+                  : '草稿尚未推送'
+            }）`}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => void toggleFullscreen()}
+            onOpenProjector={handleOpenProjector}
+            onPushToProjector={handlePushToProjector}
+            onSetStandby={handleSetStandby}
+            popupBlocked={popupBlocked}
+          />
         )}
 
         {/* Difficulty presets + 4 independent switches */}

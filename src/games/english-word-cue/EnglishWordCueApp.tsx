@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   CUSTOM_TOPIC_OPTION,
@@ -241,43 +242,15 @@ export function EnglishWordCueApp({
           : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'
       }
     >
-      <div
-        role="group"
-        aria-label="玩法模式切換"
-        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        {(
-          [
-            { id: 'bookend', label: '開頭＋結尾' },
-            { id: 'topic', label: '主題＋單字母' },
-          ] as const
-        ).map((item) => {
-          const isActive = mode === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => handleModeChange(item.id)}
-              className="inline-flex flex-1 cursor-pointer items-center justify-center rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-              style={{
-                backgroundColor: isActive
-                  ? PAPER_THEME.frameOuter
-                  : 'transparent',
-                color: isActive
-                  ? PAPER_THEME.canvasBackground
-                  : PAPER_THEME.inkDefault,
-              }}
-            >
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
+      <ModeToggleBar
+        ariaLabel="玩法模式切換"
+        value={mode}
+        onChange={handleModeChange}
+        options={[
+          { value: 'bookend', label: '開頭＋結尾' },
+          { value: 'topic', label: '主題＋單字母' },
+        ]}
+      />
 
       <WordCueStage round={round} variant="host" covered={covered} />
 

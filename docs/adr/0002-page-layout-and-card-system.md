@@ -23,17 +23,18 @@
    - 內外層皆加 `overflow-hidden`，避免 iOS Safari flex-col 下 `aspect-square` 溢位。
 4. **固定 5 層垂直順序**：
    1. 標題區（`GameHeader`）
-   2. 模式切換列（`w-full rounded-2xl border p-1 shadow-sm`，按鈕 `flex-1 py-2 text-sm whitespace-nowrap`）
+   2. 模式切換列（共用 `src/platform/ModeToggleBar.tsx`：`w-full rounded-2xl border p-1 shadow-sm`，按鈕 `flex-1 py-2 text-sm whitespace-nowrap`）
    3. 正方形舞台（`StageFrame`）
    4. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
-   5. 下方卡片：**雙視窗投影控制卡在上** → **遊戲設定／規則卡在下**
+   5. 下方卡片：**雙視窗投影控制卡（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡在下**
 5. **統一卡片與開關樣式**：
    - 所有白底卡片：`rounded-2xl border p-4 shadow-sm`（`canvasBackground` + `frameInnerGold`），卡片間距一律 `gap-4`。
    - 卡片內按鈕與開關 pill：米白底金框（`pageBackground` + `frameInnerGold`）、`text-sm whitespace-nowrap`。
    - 在 `560px` 寬度內，長文案開關群組採 `grid-cols-2 gap-2.5`（避免 `sm:grid-cols-4` 撐爆）。
 6. **待機畫面一致性**：`ReadyCover` 統一含星星 icon 與 `whitespace-nowrap` 自適應標題；`covered === true` 時不顯示左上角水印小灰字。
+7. **遊戲註冊表與頂部導航分群**：遊戲清單定義於 `src/platform/games.ts`（含 `category: 'puzzle' | 'prompt'`，左區為有正解／控制台遊戲，右區為開放搶答遊戲，導航列以細分隔線區隔），Host／Projector 元件映射集中於 `src/platform/gameRegistry.tsx`，`App.tsx` 不手寫個別遊戲分支。
 
 ## Consequences
 
 - 瀏覽器 `1280×900` 實測切換 5 個頂部分頁，標題、模式切換列、舞台與主操作按鈕 `top` 與尺寸 **0px 跳動**。
-- 未來新增遊戲直接套用 `GamePageLayout`、`StageFrame`、`ReadyCover` 即可保持全站一致。
+- 未來新增遊戲直接註冊於 `games.ts` / `gameRegistry.tsx` 並套用 `GamePageLayout`、`ModeToggleBar`、`StageFrame`、`ProjectorControlCard`、`ReadyCover` 即可保持全站一致。

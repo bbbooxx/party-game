@@ -1,7 +1,5 @@
 import {
-  ExternalLink,
   Eye,
-  MonitorOff,
   Play,
   RotateCcw,
   ShieldCheck,
@@ -9,9 +7,10 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -366,50 +365,28 @@ export function FlashMathApp({
       title="算什麼東西"
       subtitle="閃卡心算搶答 · 由左至右依序計算，保證全程整數"
     >
-      <div
-        role="group"
-        aria-label="顯示模式"
-        className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <button
-          type="button"
-          aria-pressed={viewMode === 'solo'}
-          onClick={() => handleSelectViewMode('solo')}
-          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-          style={{
-            backgroundColor:
-              viewMode === 'solo' ? PAPER_THEME.frameOuter : 'transparent',
-            color:
-              viewMode === 'solo'
-                ? PAPER_THEME.canvasBackground
-                : PAPER_THEME.inkDefault,
-          }}
-        >
-          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>單機遊玩</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={viewMode === 'host'}
-          onClick={() => handleSelectViewMode('host')}
-          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-          style={{
-            backgroundColor:
-              viewMode === 'host' ? PAPER_THEME.frameOuter : 'transparent',
-            color:
-              viewMode === 'host'
-                ? PAPER_THEME.canvasBackground
-                : PAPER_THEME.inkDefault,
-          }}
-        >
-          <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>主持人控制台</span>
-        </button>
-      </div>
+      <ModeToggleBar
+        ariaLabel="顯示模式"
+        value={viewMode}
+        onChange={handleSelectViewMode}
+        options={[
+          {
+            value: 'solo',
+            label: '單機遊玩',
+            icon: <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          },
+          {
+            value: 'host',
+            label: '主持人控制台',
+            icon: (
+              <SlidersHorizontal
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+            ),
+          },
+        ]}
+      />
 
       {/* Stage Area */}
       <FlashMathStage state={currentStageState} variant="host" />
@@ -479,65 +456,13 @@ export function FlashMathApp({
 
       {/* Dual-window projector controls (Host Console only) */}
       {viewMode === 'host' && (
-        <section
-          aria-label="雙視窗投影控制"
-          className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              雙視窗投影
-            </span>
-            <FullscreenButton
-              isFullscreen={isFullscreen}
-              onToggle={() => void toggleFullscreen()}
-              variant="inline"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleOpenProjector}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span>開啟投影視窗</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleStandby}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <MonitorOff className="h-4 w-4" aria-hidden="true" />
-              <span>回到待機</span>
-            </button>
-          </div>
-          {popupBlocked && (
-            <p
-              role="alert"
-              className="text-center text-xs tracking-wider"
-              style={{ color: '#C53030' }}
-            >
-              瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
-            </p>
-          )}
-        </section>
+        <ProjectorControlCard
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => void toggleFullscreen()}
+          onOpenProjector={handleOpenProjector}
+          onSetStandby={handleStandby}
+          popupBlocked={popupBlocked}
+        />
       )}
 
       {/* Host-only Answer & Sequence Preview */}

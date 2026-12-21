@@ -1,27 +1,7 @@
 import { QrCode } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { BopomofoPartyApp } from './games/bopomofo-party/BopomofoPartyApp'
-import { BopomofoPartyProjector } from './games/bopomofo-party/BopomofoPartyProjector'
-import type { BopomofoProjectorState } from './games/bopomofo-party/types'
-import { EnglishScrambleApp } from './games/english-scramble/EnglishScrambleApp'
-import { EnglishScrambleProjector } from './games/english-scramble/EnglishScrambleProjector'
-import type { EnglishScrambleProjectorState } from './games/english-scramble/types'
-import { EnglishWordCueApp } from './games/english-word-cue/EnglishWordCueApp'
-import { EnglishWordCueProjector } from './games/english-word-cue/EnglishWordCueProjector'
-import type { WordCueProjectorState } from './games/english-word-cue/types'
-import { FlashMathApp } from './games/flash-math/FlashMathApp'
-import { FlashMathProjector } from './games/flash-math/FlashMathProjector'
-import type { FlashMathProjectorState } from './games/flash-math/types'
-import { TextDisassembleApp } from './games/text-disassemble/TextDisassembleApp'
-import { TextDisassembleProjector } from './games/text-disassemble/TextDisassembleProjector'
-import {
-  BOPOMOFO_PARTY_GAME_ID,
-  ENGLISH_SCRAMBLE_GAME_ID,
-  ENGLISH_WORD_CUE_GAME_ID,
-  FLASH_MATH_GAME_ID,
-  PARTY_GAMES,
-  TEXT_DISASSEMBLE_GAME_ID,
-} from './platform/games'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { getRegisteredGame } from './platform/gameRegistry'
+import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
@@ -223,59 +203,8 @@ function ProjectorRouter({
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
 
   const renderStage = () => {
-    if (projectedGameId === BOPOMOFO_PARTY_GAME_ID) {
-      return (
-        <BopomofoPartyProjector
-          channelName={channelName}
-          initialState={
-            (lastStateByGame[BOPOMOFO_PARTY_GAME_ID] as
-              | BopomofoProjectorState
-              | undefined) ?? null
-          }
-        />
-      )
-    }
-
-    if (projectedGameId === FLASH_MATH_GAME_ID) {
-      return (
-        <FlashMathProjector
-          channelName={channelName}
-          initialState={
-            (lastStateByGame[FLASH_MATH_GAME_ID] as
-              | FlashMathProjectorState
-              | undefined) ?? null
-          }
-        />
-      )
-    }
-
-    if (projectedGameId === ENGLISH_SCRAMBLE_GAME_ID) {
-      return (
-        <EnglishScrambleProjector
-          channelName={channelName}
-          initialState={
-            (lastStateByGame[ENGLISH_SCRAMBLE_GAME_ID] as
-              | EnglishScrambleProjectorState
-              | undefined) ?? null
-          }
-        />
-      )
-    }
-
-    if (projectedGameId === ENGLISH_WORD_CUE_GAME_ID) {
-      return (
-        <EnglishWordCueProjector
-          channelName={channelName}
-          initialState={
-            (lastStateByGame[ENGLISH_WORD_CUE_GAME_ID] as
-              | WordCueProjectorState
-              | undefined) ?? null
-          }
-        />
-      )
-    }
-
-    return <TextDisassembleProjector channelName={channelName} />
+    const entry = getRegisteredGame(projectedGameId)
+    return entry.renderProjector(channelName, lastStateByGame[projectedGameId])
   }
 
   if (roomClosed) {
@@ -603,28 +532,38 @@ function App({
           </button>
 
           <div className="order-3 flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-2 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
-            {PARTY_GAMES.map((game) => {
+            {PARTY_GAMES.map((game, idx) => {
               const isActive = activeGameId === game.id
+              const showDivider =
+                idx > 0 && PARTY_GAMES[idx - 1].category !== game.category
               return (
-                <button
-                  key={game.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  disabled={game.status !== 'active'}
-                  onClick={() => handleSelectGame(game.id)}
-                  className="shrink-0 cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{
-                    backgroundColor: isActive
-                      ? PAPER_THEME.frameOuter
-                      : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: isActive
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {game.name}
-                </button>
+                <Fragment key={game.id}>
+                  {showDivider && (
+                    <span
+                      aria-hidden="true"
+                      className="mx-0.5 h-4 w-px shrink-0 opacity-60"
+                      style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    disabled={game.status !== 'active'}
+                    onClick={() => handleSelectGame(game.id)}
+                    className="shrink-0 cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    style={{
+                      backgroundColor: isActive
+                        ? PAPER_THEME.frameOuter
+                        : PAPER_THEME.pageBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: isActive
+                        ? PAPER_THEME.canvasBackground
+                        : PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    {game.name}
+                  </button>
+                </Fragment>
               )
             })}
           </div>
@@ -655,21 +594,7 @@ function App({
         onClearBuzz={handleClearBuzz}
       />
 
-      {activeGameId === TEXT_DISASSEMBLE_GAME_ID && (
-        <TextDisassembleApp channelName={channelName} startCovered />
-      )}
-      {activeGameId === BOPOMOFO_PARTY_GAME_ID && (
-        <BopomofoPartyApp channelName={channelName} />
-      )}
-      {activeGameId === FLASH_MATH_GAME_ID && (
-        <FlashMathApp channelName={channelName} />
-      )}
-      {activeGameId === ENGLISH_SCRAMBLE_GAME_ID && (
-        <EnglishScrambleApp channelName={channelName} startCovered />
-      )}
-      {activeGameId === ENGLISH_WORD_CUE_GAME_ID && (
-        <EnglishWordCueApp channelName={channelName} />
-      )}
+      {getRegisteredGame(activeGameId).renderHost(channelName)}
     </div>
   )
 }

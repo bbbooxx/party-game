@@ -210,7 +210,7 @@ describe('EnglishScrambleApp', () => {
       'party-game-projector',
       'popup=yes,width=1280,height=720',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('攔截彈出視窗')
+    expect(screen.getByRole('alert')).toHaveTextContent('阻擋了彈出視窗')
   })
 
   it('shows pure 準備畫面 cover when returning from 主持人控制台 to 單機遊玩 or when startCovered is true', () => {
