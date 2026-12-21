@@ -1,4 +1,5 @@
 import { ReadyCover } from '../../../platform/ReadyCover'
+import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
 import type {
   FlashMathOperator,
@@ -122,27 +123,18 @@ export function FlashMathStage({
 
   if (state.phase === 'standby') {
     return (
-      <div
+      <StageFrame
+        variant={variant}
         role="region"
-        aria-label={isProjector ? '算什麼東西投影待機畫面' : '閃卡心算舞台'}
-        data-phase="standby"
-        className={`relative w-full ${cardWidthClass} rounded-2xl shadow-lg`}
-        style={{ backgroundColor: PAPER_THEME.frameOuter }}
+        ariaLabel={isProjector ? '算什麼東西投影待機畫面' : '閃卡心算舞台'}
+        dataAttributes={{ 'data-phase': 'standby' }}
       >
-        <div
-          className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <ReadyCover
-            title="算什麼東西"
-            subtitle="準備開始，請專注螢幕"
-            size={variant}
-          />
-        </div>
-      </div>
+        <ReadyCover
+          title="算什麼東西"
+          subtitle="準備開始，請專注螢幕"
+          size={variant}
+        />
+      </StageFrame>
     )
   }
 

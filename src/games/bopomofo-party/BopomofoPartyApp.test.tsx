@@ -179,6 +179,15 @@ describe('BopomofoPartyApp', () => {
     expect(within(stage).getByTestId('bopomofo-topic').textContent).not.toContain(
       '__custom__',
     )
+
+    // Clicking 換主題 resets selected topic back to 隨機 so next round stays random
+    await user.click(screen.getByRole('button', { name: /換主題/ }))
+    expect(
+      screen.getByRole('button', { name: '隨機' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(within(stage).getByTestId('bopomofo-topic').textContent).not.toBe(
+      '辦公室同事',
+    )
   })
 
   it('opens projector window as a popup matching TextDisassembleApp (no noopener)', async () => {

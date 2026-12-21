@@ -352,8 +352,6 @@ function App({
   const viewerRoomId =
     explicitRoomId !== undefined ? explicitRoomId : resolveRoomIdFromUrl()
   const [activeGameId, setActiveGameId] = useState<string>(resolveInitialGameId)
-  // Games start behind a 「準備好了嗎？」 cover on initial load and nav switch to avoid spoilers
-  const [coverOnMount, setCoverOnMount] = useState(true)
   const syncChannelRef = useRef<SyncChannel | null>(null)
 
   // Remote QR room state (Host side)
@@ -469,11 +467,8 @@ function App({
   }, [createRoomTransport, hostRoomId])
 
   const handleCloseRoom = useCallback(() => {
-    roomTransportRef.current?.send({
-      kind: 'room_closed',
-      hostToken: hostTokenRef.current,
-    })
-    roomTransportRef.current?.close()
+    const transport = roomTransportRef.current
+    const token = hostTokenRef.current
     roomTransportRef.current = null
     hostTokenRef.current = ''
     setHostRoomId(null)
@@ -482,6 +477,23 @@ function App({
     setBuzzEnabled(false)
     setBuzzOpen(false)
     setBuzzEntries([])
+
+    if (transport) {
+      const sendResult = transport.send({
+        kind: 'room_closed',
+        hostToken: token,
+      })
+      if (sendResult && typeof (sendResult as Promise<void>).then === 'function') {
+        const timeout = new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 350)
+        })
+        void Promise.race([sendResult, timeout]).finally(() => {
+          transport.close()
+        })
+      } else {
+        transport.close()
+      }
+    }
   }, [])
 
   const handleToggleBuzz = useCallback((enabled: boolean) => {
@@ -531,7 +543,6 @@ function App({
   }
 
   const handleSelectGame = (gameId: string) => {
-    if (gameId !== activeGameId) setCoverOnMount(true)
     setActiveGameId(gameId)
     const msg = { type: 'SWITCH_GAME' as const, gameId }
     syncChannelRef.current?.postMessage(msg)
@@ -645,10 +656,7 @@ function App({
       />
 
       {activeGameId === TEXT_DISASSEMBLE_GAME_ID && (
-        <TextDisassembleApp
-          channelName={channelName}
-          startCovered={coverOnMount}
-        />
+        <TextDisassembleApp channelName={channelName} startCovered />
       )}
       {activeGameId === BOPOMOFO_PARTY_GAME_ID && (
         <BopomofoPartyApp channelName={channelName} />
@@ -657,10 +665,7 @@ function App({
         <FlashMathApp channelName={channelName} />
       )}
       {activeGameId === ENGLISH_SCRAMBLE_GAME_ID && (
-        <EnglishScrambleApp
-          channelName={channelName}
-          startCovered={coverOnMount}
-        />
+        <EnglishScrambleApp channelName={channelName} startCovered />
       )}
       {activeGameId === ENGLISH_WORD_CUE_GAME_ID && (
         <EnglishWordCueApp channelName={channelName} />

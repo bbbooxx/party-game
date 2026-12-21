@@ -94,7 +94,7 @@ export function TopicSelector({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
           style={{
             backgroundColor: PAPER_THEME.pageBackground,
             borderColor: PAPER_THEME.frameInnerGold,

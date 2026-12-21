@@ -1,23 +1,19 @@
 import { Sparkles } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { PAPER_THEME } from './theme'
 
 export interface ReadyCoverProps {
   title: string
   subtitle?: string
-  /** Optional action buttons rendered under the subtitle */
-  children?: ReactNode
   size?: 'host' | 'projector'
 }
 
 /**
  * Unified spoiler-free cover used by all 5 games for both 「準備好了嗎？」
- * round covers and projector standby screens.
+ * round covers and projector standby screens. Pure display — no action buttons inside.
  */
 export function ReadyCover({
   title,
   subtitle = '準備好了嗎？',
-  children,
   size = 'host',
 }: ReadyCoverProps) {
   const isProjector = size === 'projector'
@@ -56,11 +52,6 @@ export function ReadyCover({
       >
         {subtitle}
       </p>
-      {children && (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
-          {children}
-        </div>
-      )}
     </div>
   )
 }

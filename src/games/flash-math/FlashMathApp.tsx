@@ -145,6 +145,7 @@ export function FlashMathApp({
   })
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
+  const viewModeRef = useRef<AppViewMode>(viewMode)
 
   const clearScheduledTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -154,6 +155,7 @@ export function FlashMathApp({
   }, [])
 
   const pushState = useCallback((snapshot: PlaybackSnapshot) => {
+    if (viewModeRef.current === 'solo') return
     const safeState = toSafeProjectorState(snapshot)
     latestSafeStateRef.current = safeState
     channelRef.current?.postMessage({
@@ -162,6 +164,34 @@ export function FlashMathApp({
       state: safeState,
     })
   }, [])
+
+  const handleSelectViewMode = useCallback(
+    (nextMode: AppViewMode) => {
+      if (nextMode === viewModeRef.current) return
+      clearScheduledTimer()
+      viewModeRef.current = nextMode
+      setViewMode(nextMode)
+      setPhase('standby')
+      setCountdownValue(3)
+      setCurrentStepIndex(0)
+      if (nextMode === 'host') {
+        const safeState = toSafeProjectorState({
+          phase: 'standby',
+          countdownValue: 3,
+          currentStepIndex: 0,
+          playRunId,
+          round,
+        })
+        latestSafeStateRef.current = safeState
+        channelRef.current?.postMessage({
+          type: 'SYNC_STATE',
+          gameId: FLASH_MATH_GAME_ID,
+          state: safeState,
+        })
+      }
+    },
+    [clearScheduledTimer, playRunId, round],
+  )
 
   const applyAndPushState = useCallback(
     (snapshot: PlaybackSnapshot) => {
@@ -348,7 +378,7 @@ export function FlashMathApp({
         <button
           type="button"
           aria-pressed={viewMode === 'solo'}
-          onClick={() => setViewMode('solo')}
+          onClick={() => handleSelectViewMode('solo')}
           className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
           style={{
             backgroundColor:
@@ -365,7 +395,7 @@ export function FlashMathApp({
         <button
           type="button"
           aria-pressed={viewMode === 'host'}
-          onClick={() => setViewMode('host')}
+          onClick={() => handleSelectViewMode('host')}
           className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
           style={{
             backgroundColor:

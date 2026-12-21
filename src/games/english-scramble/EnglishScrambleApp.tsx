@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
-import { GameHeader } from '../../platform/GameHeader'
+import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_SCRAMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -183,9 +183,8 @@ export function EnglishScrambleApp({
   startCovered = false,
 }: EnglishScrambleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
-  // Cover shown after leaving Host Console / arriving via nav so solo players are not spoiled
-  const [isSoloCovered, setIsSoloCovered] = useState(startCovered)
-  const isCovered = isSoloCovered
+  // Cover shown on initial load, nav/mode switch, and random draw to prevent spoilers
+  const [isCovered, setIsCovered] = useState(startCovered)
   const [caseMode, setCaseMode] = useState<CaseMode>('upper')
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('row')
   const [selectedCategory, setSelectedCategory] =
@@ -330,7 +329,7 @@ export function EnglishScrambleApp({
       motionPreference,
     }
     setPhase('scrambled')
-    setIsSoloCovered(false)
+    setIsCovered(false)
     isDraftSyncedRef.current = true
     setIsDraftSynced(true)
     broadcastProjected(next)
@@ -487,7 +486,7 @@ export function EnglishScrambleApp({
       const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
       markDraftUnsynced()
-      setIsSoloCovered(false)
+      setIsCovered(false)
       setPuzzleKey(nextKey)
       setActivePresetId(null)
       setActiveHintText(rawHintInput.trim())
@@ -510,7 +509,7 @@ export function EnglishScrambleApp({
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
     markDraftUnsynced()
-    setIsSoloCovered(true)
+    setIsCovered(true)
     setPuzzleKey(nextKey)
     setActivePresetId(picked.id)
     setActiveHintText(picked.hint)
@@ -527,21 +526,11 @@ export function EnglishScrambleApp({
   }, [handleDrawRandomPreset, handleSetStandby, viewMode])
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-start px-4 py-6 sm:py-8"
-      style={{
-        backgroundColor: PAPER_THEME.pageBackground,
-        color: PAPER_THEME.inkDefault,
-        fontFamily: PAPER_THEME.fontFamily,
-      }}
+    <GamePageLayout
+      title="瞎拼英文"
+      subtitle="重組打亂的英文字母，猜出原本的單字或片語"
     >
-      <GameHeader
-        title="瞎拼英文"
-        subtitle="重組打亂的英文字母，猜出原本的單字或片語"
-      />
-
-      <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center justify-start gap-4">
-        {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
+      {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
         <div
           role="group"
           aria-label="遊玩模式"
@@ -555,7 +544,7 @@ export function EnglishScrambleApp({
             type="button"
             aria-pressed={viewMode === 'solo'}
             onClick={() => {
-              if (viewMode === 'host') setIsSoloCovered(true)
+              if (viewMode === 'host') setIsCovered(true)
               // Decouple solo play from projector / 裝置互動 pushes
               isDraftSyncedRef.current = false
               setIsDraftSynced(false)
@@ -581,7 +570,7 @@ export function EnglishScrambleApp({
             type="button"
             aria-pressed={viewMode === 'host'}
             onClick={() => {
-              if (viewMode !== 'host') setIsSoloCovered(true)
+              if (viewMode !== 'host') setIsCovered(true)
               setViewMode('host')
             }}
             className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
@@ -614,7 +603,7 @@ export function EnglishScrambleApp({
             viewMode === 'host' ? (
               <button
                 type="button"
-                onClick={() => setIsSoloCovered(false)}
+                onClick={() => setIsCovered(false)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
@@ -628,7 +617,7 @@ export function EnglishScrambleApp({
             ) : (
               <button
                 type="button"
-                onClick={() => setIsSoloCovered(false)}
+                onClick={() => setIsCovered(false)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
@@ -857,7 +846,7 @@ export function EnglishScrambleApp({
                 type="button"
                 aria-pressed={layoutMode === 'row'}
                 onClick={() => handleSelectLayoutMode('row')}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs tracking-wider transition"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
                 style={{
                   backgroundColor:
                     layoutMode === 'row'
@@ -876,7 +865,7 @@ export function EnglishScrambleApp({
                 type="button"
                 aria-pressed={layoutMode === 'scatter'}
                 onClick={() => handleSelectLayoutMode('scatter')}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-xs tracking-wider transition"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
                 style={{
                   backgroundColor:
                     layoutMode === 'scatter'
@@ -921,7 +910,7 @@ export function EnglishScrambleApp({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleSelectCaseMode(option.mode)}
-                    className="cursor-pointer rounded-lg px-2.5 py-1 text-xs tracking-wider transition"
+                    className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
                     style={{
                       backgroundColor: isSelected
                         ? PAPER_THEME.frameOuter
@@ -1059,7 +1048,7 @@ export function EnglishScrambleApp({
           )}
 
           <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 shadow-sm"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -1097,7 +1086,7 @@ export function EnglishScrambleApp({
             <button
               type="button"
               onClick={handleDrawRandomPreset}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
               style={{
                 backgroundColor: PAPER_THEME.frameOuter,
                 borderColor: PAPER_THEME.frameInnerGold,
@@ -1109,7 +1098,6 @@ export function EnglishScrambleApp({
             </button>
           </div>
         </section>
-      </main>
-    </div>
+    </GamePageLayout>
   )
 }

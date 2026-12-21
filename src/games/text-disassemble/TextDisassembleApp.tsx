@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
-import { GameHeader } from '../../platform/GameHeader'
+import { GamePageLayout } from '../../platform/GamePageLayout'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
 import { StageFrame } from '../../platform/StageFrame'
@@ -183,8 +183,8 @@ export function TextDisassembleApp({
 }: TextDisassembleAppProps) {
   const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [isTweakExpanded, setIsTweakExpanded] = useState(true)
-  // Cover shown after leaving Host Console so solo players are not spoiled
-  const [isSoloCovered, setIsSoloCovered] = useState(startCovered)
+  // Cover shown on initial load, nav/mode switch, and random draw to prevent spoilers
+  const [isCovered, setIsCovered] = useState(startCovered)
   const [settings, setSettings] = useState<GameSettings>(() => {
     const base = createSettingsForDifficulty('normal')
     return colorByChar === undefined ? base : { ...base, colorByChar }
@@ -286,12 +286,10 @@ export function TextDisassembleApp({
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
 
-  const isCovered = isSoloCovered
-
   const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
     if (nextMode === viewMode) return
     setViewMode(nextMode)
-    setIsSoloCovered(true)
+    setIsCovered(true)
     if (nextMode === 'solo') {
       setIsTweakExpanded(false)
       // Decouple solo play from projector / 裝置互動 pushes
@@ -314,7 +312,7 @@ export function TextDisassembleApp({
       motionPreference,
     }
     setPhase('scrambled')
-    setIsSoloCovered(false)
+    setIsCovered(false)
     isDraftSyncedRef.current = true
     setIsDraftSynced(true)
     broadcastProjected(next)
@@ -404,7 +402,7 @@ export function TextDisassembleApp({
       })
       if (result.parts.length === 0) return
       markDraftUnsynced()
-      setIsSoloCovered(false)
+      setIsCovered(false)
       setPhase('scrambled')
       setActiveWord(result.sanitized)
       setActivePresetId(null)
@@ -525,7 +523,7 @@ export function TextDisassembleApp({
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
     markDraftUnsynced()
-    setIsSoloCovered(true)
+    setIsCovered(true)
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -551,21 +549,11 @@ export function TextDisassembleApp({
   }, [handleDrawRandomPreset, handleSetStandby, viewMode])
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-start px-4 py-6 sm:py-8"
-      style={{
-        backgroundColor: PAPER_THEME.pageBackground,
-        color: PAPER_THEME.inkDefault,
-        fontFamily: PAPER_THEME.fontFamily,
-      }}
+    <GamePageLayout
+      title="文字解體"
+      subtitle="觀察散落的偏旁部件，拼出原本的詞彙"
     >
-      <GameHeader
-        title="文字解體"
-        subtitle="觀察散落的偏旁部件，拼出原本的詞彙"
-      />
-
-      <main className="my-4 flex w-full max-w-[min(92vw,560px)] flex-col items-center justify-start gap-4">
-        {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
+      {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
         <div
           role="group"
           aria-label="遊玩模式"
@@ -635,7 +623,7 @@ export function TextDisassembleApp({
             viewMode === 'host' ? (
               <button
                 type="button"
-                onClick={() => setIsSoloCovered(false)}
+                onClick={() => setIsCovered(false)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
@@ -649,7 +637,7 @@ export function TextDisassembleApp({
             ) : (
               <button
                 type="button"
-                onClick={() => setIsSoloCovered(false)}
+                onClick={() => setIsCovered(false)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
@@ -783,7 +771,7 @@ export function TextDisassembleApp({
               <button
                 type="button"
                 onClick={handleOpenProjector}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -797,7 +785,7 @@ export function TextDisassembleApp({
               <button
                 type="button"
                 onClick={handlePushToProjector}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -811,7 +799,7 @@ export function TextDisassembleApp({
               <button
                 type="button"
                 onClick={handleSetStandby}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -878,7 +866,7 @@ export function TextDisassembleApp({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5">
             {(
               [
                 ['colorByChar', '同字同色'],
@@ -916,7 +904,7 @@ export function TextDisassembleApp({
           {viewMode === 'host' && (
             <form
               onSubmit={handleSubmit}
-              className="flex w-full items-center gap-2 rounded-2xl border px-3 py-2 shadow-sm"
+              className="flex w-full items-center gap-2 rounded-2xl border p-4 shadow-sm"
               style={{
                 backgroundColor: PAPER_THEME.canvasBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
@@ -953,7 +941,7 @@ export function TextDisassembleApp({
           )}
 
           <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 shadow-sm"
             style={{
               backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -1148,7 +1136,6 @@ export function TextDisassembleApp({
             charCount={activeCharCount}
           />
         )}
-      </main>
-    </div>
+    </GamePageLayout>
   )
 }

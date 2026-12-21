@@ -173,6 +173,19 @@ export function EnglishWordCueApp({
     broadcastState(nextRound)
   }
 
+  const applyFixedTopic = (topic: string) => {
+    const nextRound: WordCueRound = {
+      roundId: round.roundId + 1,
+      mode: 'topic',
+      letters: [round.letters[0]],
+      topic,
+      letterVersions: [round.letterVersions[0] ?? 1],
+      topicVersion: (round.topicVersion ?? 0) + 1,
+    }
+    setRound(nextRound)
+    broadcastState(nextRound)
+  }
+
   const handleRerollTopic = () => {
     if (mode !== 'topic') return
     setSelectedTopic(RANDOM_TOPIC_OPTION)
@@ -198,28 +211,10 @@ export function EnglishWordCueApp({
     if (nextTopic === CUSTOM_TOPIC_OPTION) {
       const trimmed = customTopic.trim()
       if (!trimmed) return
-      const nextRound: WordCueRound = {
-        roundId: round.roundId + 1,
-        mode: 'topic',
-        letters: [round.letters[0]],
-        topic: trimmed,
-        letterVersions: [round.letterVersions[0] ?? 1],
-        topicVersion: (round.topicVersion ?? 0) + 1,
-      }
-      setRound(nextRound)
-      broadcastState(nextRound)
+      applyFixedTopic(trimmed)
       return
     }
-    const nextRound: WordCueRound = {
-      roundId: round.roundId + 1,
-      mode: 'topic',
-      letters: [round.letters[0]],
-      topic: nextTopic,
-      letterVersions: [round.letterVersions[0] ?? 1],
-      topicVersion: (round.topicVersion ?? 0) + 1,
-    }
-    setRound(nextRound)
-    broadcastState(nextRound)
+    applyFixedTopic(nextTopic)
   }
 
   const handleCustomTopicChange = (value: string) => {
@@ -227,16 +222,7 @@ export function EnglishWordCueApp({
     if (mode !== 'topic' || selectedTopic !== CUSTOM_TOPIC_OPTION) return
     const trimmed = value.trim()
     if (!trimmed) return
-    const nextRound: WordCueRound = {
-      roundId: round.roundId + 1,
-      mode: 'topic',
-      letters: [round.letters[0]],
-      topic: trimmed,
-      letterVersions: [round.letterVersions[0] ?? 1],
-      topicVersion: (round.topicVersion ?? 0) + 1,
-    }
-    setRound(nextRound)
-    broadcastState(nextRound)
+    applyFixedTopic(trimmed)
   }
 
   const handleRerollTopicLetter = () => {
@@ -297,21 +283,41 @@ export function EnglishWordCueApp({
 
       <div className="flex w-full flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2">
+          {covered && (
+            <button
+              type="button"
+              onClick={handleFlipOpen}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>翻開題目</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={covered ? handleFlipOpen : handleNextRound}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              color: PAPER_THEME.canvasBackground,
-            }}
+            onClick={handleNextRound}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 ${
+              covered ? 'border' : ''
+            }`}
+            style={
+              covered
+                ? {
+                    backgroundColor: PAPER_THEME.canvasBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: PAPER_THEME.inkDefault,
+                  }
+                : {
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }
+            }
           >
-            {covered ? (
-              <Eye className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Dices className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{covered ? '翻開題目' : '下一題'}</span>
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            <span>下一題</span>
           </button>
 
           {mode === 'bookend' ? (

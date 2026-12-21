@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { BOPOMOFO_PARTY_GAME_ID } from '../../platform/games'
 import { ReadyCover } from '../../platform/ReadyCover'
+import { StageFrame } from '../../platform/StageFrame'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -63,26 +64,17 @@ export function BopomofoPartyProjector({
           />
         </div>
       ) : (
-        <div
+        <StageFrame
+          variant="projector"
           role="region"
-          aria-label="詞擅團體投影待機畫面"
-          className="relative aspect-square w-full max-w-[min(88vw,78dvh,640px)] overflow-hidden rounded-2xl shadow-lg landscape:max-w-[min(68dvh,560px)]"
-          style={{ backgroundColor: PAPER_THEME.frameOuter }}
+          ariaLabel="詞擅團體投影待機畫面"
         >
-          <div
-            className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <ReadyCover
-              title="詞擅團體"
-              subtitle="準備中，請稍候"
-              size="projector"
-            />
-          </div>
-        </div>
+          <ReadyCover
+            title="詞擅團體"
+            subtitle="準備中，請稍候"
+            size="projector"
+          />
+        </StageFrame>
       )}
 
       <FullscreenButton

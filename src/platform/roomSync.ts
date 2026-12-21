@@ -40,7 +40,7 @@ export interface BuzzEntry {
 }
 
 export interface RoomTransport {
-  send: (msg: RoomMessage) => void
+  send: (msg: RoomMessage) => void | Promise<void>
   subscribe: (listener: (msg: RoomMessage) => void) => () => void
   onStatusChange?: (listener: (status: RoomStatus, viewerCount: number) => void) => () => void
   close: () => void
@@ -251,11 +251,16 @@ export function createSupabaseRoomTransport(
   return {
     send(msg) {
       if (closed) return
-      void channel.send({
-        type: 'broadcast',
-        event: 'room_msg',
-        payload: msg,
-      })
+      return channel
+        .send({
+          type: 'broadcast',
+          event: 'room_msg',
+          payload: msg,
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        )
     },
     subscribe(listener) {
       listeners.add(listener)

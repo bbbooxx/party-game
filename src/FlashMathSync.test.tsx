@@ -194,5 +194,21 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
     expect(
       projector.getByTestId('flash-math-equation').parentElement,
     ).toHaveAttribute('aria-label', expectedEquation)
+
+    // Switching back to 單機遊玩 returns host to standby and decouples solo playback from projector
+    fireEvent.click(host.getByRole('button', { name: /單機遊玩/ }))
+    expect(host.getByRole('button', { name: /開始播放/ })).toBeInTheDocument()
+    const syncCountBeforeSolo = postedMessages.filter(
+      (m) =>
+        m.channel === 'fm-live-sync' &&
+        (m.data as { type?: string })?.type === 'SYNC_STATE',
+    ).length
+    fireEvent.click(host.getByRole('button', { name: /開始播放/ }))
+    const syncCountAfterSolo = postedMessages.filter(
+      (m) =>
+        m.channel === 'fm-live-sync' &&
+        (m.data as { type?: string })?.type === 'SYNC_STATE',
+    ).length
+    expect(syncCountAfterSolo).toBe(syncCountBeforeSolo)
   })
 })

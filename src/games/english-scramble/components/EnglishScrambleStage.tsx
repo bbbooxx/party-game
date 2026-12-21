@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { ReadyCover } from '../../../platform/ReadyCover'
+import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
 import type {
   EnglishScrambleProjectorState,
@@ -52,30 +53,19 @@ export function EnglishScrambleStage({
 
   if (state.phase === 'standby') {
     return (
-      <section
-        aria-label="瞎拼英文投影待機畫面"
-        data-phase="standby"
-        className={`relative mx-auto aspect-square shrink-0 overflow-hidden rounded-2xl shadow-lg ${
-          variant === 'projector'
-            ? 'w-full max-w-[min(88vw,78dvh,640px)] landscape:max-w-[min(68dvh,560px)]'
-            : 'w-full max-w-[min(92vw,560px)]'
-        }`}
-        style={{ backgroundColor: PAPER_THEME.frameOuter }}
+      <StageFrame
+        variant={variant}
+        role="region"
+        ariaLabel="瞎拼英文投影待機畫面"
+        className="mx-auto"
+        dataAttributes={{ 'data-phase': 'standby' }}
       >
-        <div
-          className="absolute inset-2.5 overflow-hidden rounded-xl border-2 sm:inset-3"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <ReadyCover
-            title="瞎拼英文"
-            subtitle="準備好重組字母了嗎？"
-            size={variant}
-          />
-        </div>
-      </section>
+        <ReadyCover
+          title="瞎拼英文"
+          subtitle="準備好重組字母了嗎？"
+          size={variant}
+        />
+      </StageFrame>
     )
   }
 
@@ -240,10 +230,13 @@ export function EnglishScrambleStage({
       </div>
 
       {/* Progressive hints area */}
-      {(hasWordHint || hasFirstLetterOnly || hasTextHint) && (
+      {(hasWordHint ||
+        hasFirstLetterOnly ||
+        hasTextHint ||
+        (isRevealed && Boolean(state.meaning))) && (
         <div
           aria-label="解題提示區"
-          className="flex w-full flex-col items-center gap-2 rounded-2xl border px-4 py-3 text-center shadow-sm"
+          className="flex w-full flex-col items-center gap-2 rounded-2xl border p-4 text-center shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
