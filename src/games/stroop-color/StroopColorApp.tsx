@@ -1,4 +1,4 @@
-import { Dices, Eye, Monitor, Pause, Play } from 'lucide-react'
+import { Dices, Eye, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { STROOP_COLOR_GAME_ID } from '../../platform/games'
@@ -162,16 +162,6 @@ export function StroopColorApp({
     broadcastProjected({ mode: 'standby' })
   }, [broadcastProjected, clearAutoTimer])
 
-  const handlePushToProjector = useCallback(() => {
-    setIsCovered(false)
-    setIsDraftSynced(true)
-    broadcastProjected({
-      mode: 'playing',
-      card: toSafeStroopCard(cardRef.current),
-      autoPlaying,
-    })
-  }, [autoPlaying, broadcastProjected])
-
   const handleSelectViewMode = useCallback(
     (nextMode: AppViewMode) => {
       if (nextMode === viewMode) return
@@ -286,8 +276,6 @@ export function StroopColorApp({
   )
 
   const isStageCovered = viewMode === 'solo' && isCovered
-  const isHostUnsynced =
-    viewMode === 'host' && (!isDraftSynced || projectedMode === 'standby')
 
   useSpaceShortcut(() => {
     if (autoPlaying) {
@@ -299,11 +287,7 @@ export function StroopColorApp({
       return
     }
     if (viewMode === 'host') {
-      if (isHostUnsynced) {
-        handlePushToProjector()
-      } else {
-        handleNextAndPush()
-      }
+      handleNextAndPush()
       return
     }
     handleDrawDraft()
@@ -353,57 +337,11 @@ export function StroopColorApp({
               <span>下一題</span>
             </button>
           </>
-        ) : viewMode === 'host' ? (
-          <>
-            {isHostUnsynced ? (
-              <button
-                type="button"
-                onClick={handlePushToProjector}
-                className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <Monitor className="h-4 w-4" aria-hidden="true" />
-                <span>推送題目</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleNextAndPush}
-                className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <Dices className="h-4 w-4" aria-hidden="true" />
-                <span>下一題並推送</span>
-              </button>
-            )}
-
-            {isHostUnsynced && (
-              <button
-                type="button"
-                onClick={handleNextAndPush}
-                className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Dices className="h-4 w-4" aria-hidden="true" />
-                <span>下一題並推送</span>
-              </button>
-            )}
-          </>
         ) : (
           <button
             type="button"
-            onClick={handleDrawDraft}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+            onClick={viewMode === 'host' ? handleNextAndPush : handleDrawDraft}
+            className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
               color: PAPER_THEME.canvasBackground,
@@ -447,7 +385,7 @@ export function StroopColorApp({
         </button>
       </div>
 
-      {/* Dual-window projector controls (Host Console only) */}
+      {/* Device projection controls (Host Console only) */}
       {viewMode === 'host' && (
         <ProjectorControlCard
           projectedMode={projectedMode}

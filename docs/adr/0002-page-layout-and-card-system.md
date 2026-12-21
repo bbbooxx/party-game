@@ -26,7 +26,7 @@
    2. 模式切換列（共用 `src/platform/ModeToggleBar.tsx`：`w-full rounded-2xl border p-1 shadow-sm`，按鈕 `flex-1 py-2 text-sm whitespace-nowrap`）
    3. 正方形舞台（`StageFrame`）
    4. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
-   5. 下方卡片：**雙視窗投影控制卡（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡在下**
+   5. 下方卡片：**裝置投影控制卡（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡在下**
 5. **統一卡片與開關樣式**：
    - 所有白底卡片：`rounded-2xl border p-4 shadow-sm`（`canvasBackground` + `frameInnerGold`），卡片間距一律 `gap-4`。
    - 卡片內按鈕與開關 pill：米白底金框（`pageBackground` + `frameInnerGold`）、`text-sm whitespace-nowrap`。

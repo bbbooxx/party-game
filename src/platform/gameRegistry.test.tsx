@@ -156,7 +156,7 @@ describe('ProjectorControlCard', () => {
       />,
     )
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
-      '投影中・草稿未推送',
+      '草稿未推送',
     )
   })
 
@@ -180,10 +180,10 @@ describe('ProjectorControlCard', () => {
     )
 
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
-      '投影中・草稿未推送',
+      '草稿未推送',
     )
     fireEvent.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
-    fireEvent.click(screen.getByRole('button', { name: /推送題目/ }))
+    fireEvent.click(screen.getByRole('button', { name: /推送目前草稿/ }))
     fireEvent.click(screen.getByRole('button', { name: /回到待機/ }))
 
     expect(onOpen).toHaveBeenCalledTimes(1)

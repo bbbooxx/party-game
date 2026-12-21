@@ -29,7 +29,7 @@ function getStatusVisual(
   }
   if (projectedMode === 'playing' && !isDraftSynced) {
     return {
-      label: customLabel ?? '投影中・草稿未推送',
+      label: customLabel ?? '草稿未推送',
       dotColor: '#D97706',
       bgColor: '#FFFBEB',
       textColor: '#92400E',
@@ -78,10 +78,11 @@ export function ProjectorControlCard({
 }: ProjectorControlCardProps) {
   const visual = getStatusVisual(projectedMode, isDraftSynced, statusLabel)
   const isStandby = projectedMode === 'standby'
+  const isSynced = projectedMode === 'playing' && isDraftSynced
 
   return (
     <section
-      aria-label="雙視窗投影控制"
+      aria-label="裝置投影控制"
       className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
       style={{
         backgroundColor: PAPER_THEME.canvasBackground,
@@ -94,7 +95,7 @@ export function ProjectorControlCard({
             className="text-xs tracking-wider"
             style={{ color: PAPER_THEME.inkMuted }}
           >
-            雙視窗投影
+            裝置投影
           </span>
           <span
             data-testid="projector-status-badge"
@@ -145,8 +146,9 @@ export function ProjectorControlCard({
         {onPushToProjector && (
           <button
             type="button"
+            disabled={isSynced}
             onClick={onPushToProjector}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
               borderColor: PAPER_THEME.frameInnerGold,
@@ -154,7 +156,7 @@ export function ProjectorControlCard({
             }}
           >
             <Monitor className="h-4 w-4" aria-hidden="true" />
-            <span>推送題目</span>
+            <span>推送目前草稿</span>
           </button>
         )}
 

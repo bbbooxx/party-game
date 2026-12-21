@@ -141,7 +141,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
     ).toBeInTheDocument()
 
     // Push to projector -> enters scrambled phase with zero spoilers
-    fireEvent.click(host.getByRole('button', { name: /推送題目/ }))
+    fireEvent.click(host.getByRole('button', { name: /推送目前草稿/ }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
@@ -216,8 +216,8 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
 
-    // Clicking 下一題並推送 draws a new puzzle and pushes immediately to projector
-    fireEvent.click(host.getByRole('button', { name: /下一題並推送/ }))
+    // Clicking 下一題 draws a new puzzle and pushes immediately to projector
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')

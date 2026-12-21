@@ -2,7 +2,6 @@ import {
   Dices,
   Eye,
   LayoutGrid,
-  Monitor,
   RotateCcw,
   Rows3,
   Send,
@@ -566,26 +565,16 @@ export function EnglishScrambleApp({
   ])
 
   const isStageCovered = viewMode === 'solo' && isCovered
-  const isHostUnsynced =
-    viewMode === 'host' && (!isDraftSynced || projectedMode === 'standby')
 
   useSpaceShortcut(() => {
     if (isStageCovered) {
       setIsCovered(false)
       return
     }
-    if (viewMode === 'host') {
-      if (isHostUnsynced) {
-        handlePushToProjector()
-      } else if (phase === 'scrambled') {
-        handleReveal()
-      } else {
-        handleNextAndPush()
-      }
-      return
-    }
     if (phase === 'scrambled') {
       handleReveal()
+    } else if (viewMode === 'host') {
+      handleNextAndPush()
     } else {
       handleDrawRandomPreset()
     }
@@ -657,20 +646,7 @@ export function EnglishScrambleApp({
             </>
           ) : viewMode === 'host' ? (
             <>
-              {isHostUnsynced ? (
-                <button
-                  type="button"
-                  onClick={handlePushToProjector}
-                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
-                >
-                  <Monitor className="h-4 w-4" aria-hidden="true" />
-                  推送題目
-                </button>
-              ) : phase === 'scrambled' ? (
+              {phase === 'scrambled' ? (
                 <button
                   type="button"
                   onClick={handleReveal}
@@ -684,38 +660,19 @@ export function EnglishScrambleApp({
                   公布解答
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleNextAndPush}
-                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
-                >
-                  <Dices className="h-4 w-4" aria-hidden="true" />
-                  下一題並推送
-                </button>
-              )}
-
-              {phase === 'scrambled' ? (
-                isHostUnsynced && (
+                <>
                   <button
                     type="button"
-                    onClick={handleReveal}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                    onClick={handleNextAndPush}
+                    className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                     style={{
-                      backgroundColor: PAPER_THEME.canvasBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: PAPER_THEME.inkDefault,
+                      backgroundColor: PAPER_THEME.frameOuter,
+                      color: PAPER_THEME.canvasBackground,
                     }}
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    公布解答
+                    <Dices className="h-4 w-4" aria-hidden="true" />
+                    下一題
                   </button>
-                )
-              ) : (
-                <>
                   <button
                     type="button"
                     onClick={handleReveal}
@@ -759,11 +716,11 @@ export function EnglishScrambleApp({
                 重新打亂
               </button>
 
-              {(isHostUnsynced || phase === 'scrambled') && (
+              {phase === 'scrambled' && (
                 <button
                   type="button"
                   onClick={handleNextAndPush}
-                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.canvasBackground,
                     borderColor: PAPER_THEME.frameInnerGold,
@@ -771,7 +728,7 @@ export function EnglishScrambleApp({
                   }}
                 >
                   <Dices className="h-4 w-4" aria-hidden="true" />
-                  下一題並推送
+                  下一題
                 </button>
               )}
             </>
@@ -866,7 +823,7 @@ export function EnglishScrambleApp({
           )}
         </div>
 
-        {/* Dual-window projector controls (Host only, room/window level actions) */}
+        {/* Device projection controls (Host only) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
             projectedMode={projectedMode}
@@ -874,6 +831,7 @@ export function EnglishScrambleApp({
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}
+            onPushToProjector={handlePushToProjector}
             onSetStandby={handleSetStandby}
             popupBlocked={popupBlocked}
           >

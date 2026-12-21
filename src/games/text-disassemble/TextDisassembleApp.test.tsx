@@ -504,7 +504,7 @@ describe('TextDisassembleApp', () => {
 
     // Host-only controls must not be rendered in solo mode
     expect(
-      screen.queryByRole('region', { name: '雙視窗投影控制' }),
+      screen.queryByRole('region', { name: '裝置投影控制' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('textbox', { name: /題目詞彙/ }),
@@ -531,7 +531,7 @@ describe('TextDisassembleApp', () => {
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
 
     expect(
-      screen.getByRole('region', { name: '雙視窗投影控制' }),
+      screen.getByRole('region', { name: '裝置投影控制' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
 
@@ -617,7 +617,7 @@ describe('TextDisassembleApp', () => {
       screen.getByRole('button', { name: /主持人控制台/ }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByRole('region', { name: '雙視窗投影控制' }),
+      screen.getByRole('region', { name: '裝置投影控制' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /題目詞彙/ })).toBeInTheDocument()
     expect(

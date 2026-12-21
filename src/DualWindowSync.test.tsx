@@ -56,7 +56,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /公布解答|推送題目|出題|重新打亂/ }),
+      screen.queryByRole('button', { name: /公布解答|推送目前草稿|出題|重新打亂/ }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('region', { name: '投影待機畫面' }),
@@ -79,7 +79,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(openedUrl).toContain('game=text-disassemble')
   })
 
-  it('keeps draft inputs and tree tweaks hidden until 推送題目 is clicked, prevents spoilers before reveal, and supports 回到待機', async () => {
+  it('keeps draft inputs and tree tweaks hidden until 推送目前草稿 is clicked, prevents spoilers before reveal, and supports 回到待機', async () => {
     const user = userEvent.setup()
 
     render(
@@ -107,15 +107,15 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /出題/ }))
     await user.click(host.getByRole('button', { name: /再拆一層.*想/ }))
 
-    // Before clicking 推送題目, projector must stay in standby and leak nothing
+    // Before clicking 推送目前草稿, projector must stay in standby and leak nothing
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()
     expect(projector.queryByRole('region', { name: '題目畫布' })).not.toBeInTheDocument()
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('想')
 
-    // Click 推送題目 -> projector renders 木, 目, 心 without leaking answer 「想」
-    await user.click(host.getByRole('button', { name: /推送題目/ }))
+    // Click 推送目前草稿 -> projector renders 木, 目, 心 without leaking answer 「想」
+    await user.click(host.getByRole('button', { name: /推送目前草稿/ }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
     expect(
@@ -182,7 +182,7 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /主持人控制台/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '明')
     await user.click(host.getByRole('button', { name: /出題/ }))
-    await user.click(host.getByRole('button', { name: /推送題目/ }))
+    await user.click(host.getByRole('button', { name: /推送目前草稿/ }))
 
     // Late-joining projector mounts now and sends PROJECTOR_READY
     rerender(
@@ -225,7 +225,7 @@ describe('Dual-window sync and projector mode', () => {
 
     // Push default preset 「松江南京」
     await user.click(host.getByRole('button', { name: /主持人控制台/ }))
-    await user.click(host.getByRole('button', { name: /推送題目/ }))
+    await user.click(host.getByRole('button', { name: /推送目前草稿/ }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
     expect(within(projectorCanvas).getByLabelText('字數提示')).toBeInTheDocument()
@@ -257,7 +257,7 @@ describe('Dual-window sync and projector mode', () => {
       expect(typeof item.color).toBe('string')
     })
 
-    // 推送題目 already uncovered the host canvas, so reshuffle works immediately without an extra click
+    // 推送目前草稿 already uncovered the host canvas, so reshuffle works immediately without an extra click
     const getProjectorPositions = () =>
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -291,8 +291,8 @@ describe('Dual-window sync and projector mode', () => {
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('松江南京')
     expect(getProjectorPositions()).toEqual(afterPositions)
 
-    // Clicking 下一題並推送 in host mode draws a new puzzle and pushes immediately to projector
-    await user.click(host.getByRole('button', { name: /下一題並推送/ }))
+    // Clicking 下一題 in host mode draws a new puzzle and pushes immediately to projector
+    await user.click(host.getByRole('button', { name: /下一題/ }))
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(
       projector.queryByRole('region', { name: '投影待機畫面' }),
@@ -327,7 +327,7 @@ describe('Dual-window sync and projector mode', () => {
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '明')
     await user.click(host.getByRole('button', { name: /出題/ }))
-    await user.click(host.getByRole('button', { name: /推送題目/ }))
+    await user.click(host.getByRole('button', { name: /推送目前草稿/ }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
     expect(
@@ -368,12 +368,12 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /復原打亂/ }))
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
 
-    // 5. Host previews reveal again on draft 「好」, then clicks 推送題目 -> must force scrambled & no spoiler on both projector and host
+    // 5. Host previews reveal again on draft 「好」, then clicks 推送目前草稿 -> must force scrambled & no spoiler on both projector and host
     await user.click(host.getByRole('button', { name: /公布解答/ }))
     const hostCanvas = host.getByRole('region', { name: '題目畫布' })
     expect(hostCanvas).toHaveAttribute('data-phase', 'revealed')
 
-    await user.click(host.getByRole('button', { name: /推送題目/ }))
+    await user.click(host.getByRole('button', { name: /推送目前草稿/ }))
 
     expect(hostCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')

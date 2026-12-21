@@ -112,7 +112,7 @@ describe('StroopColorApp', () => {
     expect(stage.getAttribute('data-card-id')).toBe(pausedId)
   })
 
-  it('syncs host 推送題目 and 下一題 standby cleanly with projector without leaking host answer', () => {
+  it('syncs host 下一題 directly with projector without leaking host answer', () => {
     window.history.replaceState({}, '', '/?game=stroop-color&mode=host')
 
     render(
@@ -133,11 +133,14 @@ describe('StroopColorApp', () => {
     expect(host.getByTestId('stroop-word')).toBeInTheDocument()
     expect(host.getByTestId('stroop-host-answer')).toBeInTheDocument()
     expect(
+      host.queryByRole('button', { name: /推送/ }),
+    ).not.toBeInTheDocument()
+    expect(
       projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
     ).toBeInTheDocument()
 
-    // Pushing displays colored word on projector without answer text
-    fireEvent.click(host.getByRole('button', { name: /推送題目/ }))
+    // Clicking 下一題 draws and syncs directly to projector without answer text
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
     expect(projector.getByTestId('stroop-word').textContent).toBe(
       host.getByTestId('stroop-word').textContent,
     )
@@ -145,11 +148,15 @@ describe('StroopColorApp', () => {
       projector.queryByTestId('stroop-host-answer'),
     ).not.toBeInTheDocument()
 
-    // Clicking 下一題並推送 advances both host and projector in 1 click
-    const pushedWordBefore = projector.getByRole('region', { name: '不可以色色投影舞台' }).getAttribute('data-card-id')
-    fireEvent.click(host.getByRole('button', { name: /下一題並推送/ }))
+    // Clicking 下一題 again advances both host and projector in 1 click
+    const pushedWordBefore = projector
+      .getByRole('region', { name: '不可以色色投影舞台' })
+      .getAttribute('data-card-id')
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
     expect(
-      projector.getByRole('region', { name: '不可以色色投影舞台' }).getAttribute('data-card-id'),
+      projector
+        .getByRole('region', { name: '不可以色色投影舞台' })
+        .getAttribute('data-card-id'),
     ).not.toBe(pushedWordBefore)
 
     // Clicking 回到待機 returns projector to standby
