@@ -2,6 +2,7 @@ import { Clock, Trophy } from 'lucide-react'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
+import { isBetterHint } from '../engine'
 import type { BullsAndCowsProjectorState } from '../types'
 
 export interface BullsAndCowsStageProps {
@@ -84,7 +85,7 @@ export function BullsAndCowsStage({
                 }}
               >
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {isTimeUp ? '時間到！' : `${state.remainingSeconds}s`}
+                {isTimeUp ? '時間到！換下一組' : `${state.remainingSeconds}s`}
               </span>
             )}
           </div>
@@ -269,9 +270,10 @@ export function BullsAndCowsStage({
                     if (a.solved && b.solved) {
                       return (a.rank ?? 99) - (b.rank ?? 99)
                     }
-                    const aScore = (a.bestHint?.a ?? 0) * 10 + (a.bestHint?.b ?? 0)
-                    const bScore = (b.bestHint?.a ?? 0) * 10 + (b.bestHint?.b ?? 0)
-                    return bScore - aScore
+                    if (!a.bestHint && !b.bestHint) return 0
+                    if (isBetterHint(a.bestHint!, b.bestHint)) return -1
+                    if (isBetterHint(b.bestHint!, a.bestHint)) return 1
+                    return 0
                   })
                   .map((team) => {
                     const aCount = team.solved

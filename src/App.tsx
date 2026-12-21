@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { RaceViewerPanel } from './games/bulls-and-cows/components/RaceViewerPanel'
 import {
   emitBacGuess,
+  emitBacSyncRequest,
   registerBacHostBridge,
 } from './games/bulls-and-cows/raceBridge'
 import type {
@@ -409,8 +410,11 @@ function ProjectorRouter({
   )
   const [claimError, setClaimError] = useState<string | null>(null)
   const [claimSubmitting, setClaimSubmitting] = useState(false)
-  const [bacTeamGuesses, setBacTeamGuesses] = useState<GuessEntry[]>([])
-  const [bacError, setBacError] = useState<string | null>(null)
+  const [bacSync, setBacSync] = useState<{
+    teamId: TeamId | null
+    guesses: GuessEntry[]
+    error: string | null
+  }>({ teamId: null, guesses: [], error: null })
   const [clientId] = useState<string>(getOrCreateClientId)
   const isScreenView = resolveIsScreenView()
   // Isolate room viewer/screen BroadcastChannel from the Host's default channel
@@ -568,12 +572,18 @@ function ProjectorRouter({
         }
       } else if (msg.kind === 'bac_team_sync') {
         if (claimedTeamIdRef.current && msg.teamId === claimedTeamIdRef.current) {
-          setBacTeamGuesses(msg.guesses)
-          if (msg.rejected && msg.rejected.clientId === clientId) {
-            setBacError(msg.rejected.reason)
-          } else if (!msg.rejected) {
-            setBacError(null)
-          }
+          setBacSync((prev) => ({
+            teamId: msg.teamId,
+            guesses: msg.guesses,
+            error:
+              msg.rejected && msg.rejected.clientId === clientId
+                ? msg.rejected.reason
+                : !msg.rejected
+                  ? null
+                  : prev.teamId === msg.teamId
+                    ? prev.error
+                    : null,
+          }))
         }
       }
     })
@@ -647,7 +657,7 @@ function ProjectorRouter({
 
   const handleBacGuess = useCallback(
     (guess: string) => {
-      setBacError(null)
+      setBacSync((prev) => ({ ...prev, error: null }))
       transportRef.current?.send({
         kind: 'bac_guess',
         clientId,
@@ -784,8 +794,12 @@ function ProjectorRouter({
             digitLength={bacState.digitLength}
             maxAttempts={bacState.maxAttempts}
             allowNotes={bacState.allowNotes}
-            guesses={bacTeamGuesses}
-            error={bacError}
+            guesses={
+              bacSync.teamId === claimedMember.teamId ? bacSync.guesses : []
+            }
+            error={
+              bacSync.teamId === claimedMember.teamId ? bacSync.error : null
+            }
             solved={bacTeamSolved}
             onSubmitGuess={handleBacGuess}
           />
@@ -965,6 +979,7 @@ function App({
             enabled: buzzEnabledRef.current,
             open: buzzOpenRef.current,
           })
+          emitBacSyncRequest()
           if (rosterRef.current) {
             transport.send({
               kind: 'roster_sync',
@@ -990,6 +1005,7 @@ function App({
             enabled: buzzEnabledRef.current,
             open: buzzOpenRef.current,
           })
+          emitBacSyncRequest()
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
           if (!current) return

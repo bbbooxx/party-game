@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Dices, Eye, RotateCcw, Send } from 'lucide-reac
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BULLS_AND_COWS_GAME_ID } from '../../platform/games'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import {
   getActiveTeamIds,
@@ -17,6 +18,7 @@ import {
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import { BullsAndCowsStage } from './components/BullsAndCowsStage'
 import { NotePalette } from './components/NotePalette'
 import {
@@ -30,7 +32,11 @@ import {
   TURN_SECONDS_OPTIONS,
   validateGuess,
 } from './engine'
-import { getBacHostBridge, subscribeBacGuess } from './raceBridge'
+import {
+  getBacHostBridge,
+  subscribeBacGuess,
+  subscribeBacSyncRequest,
+} from './raceBridge'
 import type {
   BullsAndCowsProjectorState,
   DigitLength,
@@ -211,21 +217,20 @@ export function BullsAndCowsApp({
       if (!member || !member.teamId) return
       const teamId = member.teamId
       const existingGuesses = raceTeamGuessesRef.current[teamId] ?? []
-
-      if (phaseRef.current !== 'playing' || playModeRef.current !== 'race') {
+      const reject = (reason: string) => {
         bridge.sendTeamSync({
           teamId,
           guesses: existingGuesses,
-          rejected: { clientId, reason: '目前非競速進行中' },
+          rejected: { clientId, reason },
         })
+      }
+
+      if (phaseRef.current !== 'playing' || playModeRef.current !== 'race') {
+        reject('目前非競速進行中')
         return
       }
       if (!member.isCaptain) {
-        bridge.sendTeamSync({
-          teamId,
-          guesses: existingGuesses,
-          rejected: { clientId, reason: '只有本組隊長可以送出猜測' },
-        })
+        reject('只有本組隊長可以送出猜測')
         return
       }
       const existingTeamProg = raceProgressRef.current.find(
@@ -236,21 +241,13 @@ export function BullsAndCowsApp({
         maxAttemptsRef.current > 0 &&
         existingGuesses.length >= maxAttemptsRef.current
       ) {
-        bridge.sendTeamSync({
-          teamId,
-          guesses: existingGuesses,
-          rejected: { clientId, reason: `已達 ${maxAttemptsRef.current} 次上限` },
-        })
+        reject(`已達 ${maxAttemptsRef.current} 次上限`)
         return
       }
 
       const validation = validateGuess(guess, digitLengthRef.current)
       if (!validation.ok) {
-        bridge.sendTeamSync({
-          teamId,
-          guesses: existingGuesses,
-          rejected: { clientId, reason: validation.reason },
-        })
+        reject(validation.reason)
         return
       }
 
@@ -354,6 +351,25 @@ export function BullsAndCowsApp({
     }
   }, [])
 
+  // Resend each team's private guess history when a viewer joins/reconnects mid-round
+  useEffect(() => {
+    return subscribeBacSyncRequest(() => {
+      if (playModeRef.current !== 'race') return
+      const bridge = getBacHostBridge()
+      if (!bridge) return
+      for (const [teamId, teamGuesses] of Object.entries(
+        raceTeamGuessesRef.current,
+      )) {
+        if (teamGuesses) {
+          bridge.sendTeamSync({
+            teamId: teamId as TeamId,
+            guesses: teamGuesses,
+          })
+        }
+      }
+    })
+  }, [])
+
   const initRaceState = useCallback(() => {
     const bridge = getBacHostBridge()
     const roster = bridge?.getRoster()
@@ -385,8 +401,12 @@ export function BullsAndCowsApp({
     setRaceProgress(initialProgress)
   }, [])
 
-  const startNewRound = (nextLength: DigitLength, customValue?: string) => {
-    const nextSecret = customValue ?? generateSecret(nextLength)
+  const startNewRound = (
+    nextLength: DigitLength,
+    options?: { customValue?: string; keepRevealed?: boolean; mode?: PlayMode },
+  ) => {
+    const nextMode = options?.mode ?? playMode
+    const nextSecret = options?.customValue ?? generateSecret(nextLength)
     setDigitLength(nextLength)
     setSecret(nextSecret)
     setGuesses([])
@@ -394,16 +414,34 @@ export function BullsAndCowsApp({
     setGuessInput('')
     setInputError(null)
     setWinnerLabel(null)
-    setRemainingSeconds(turnSeconds > 0 ? turnSeconds : null)
-    setRaceTeamGuesses({})
-    setRaceProgress([])
-    raceStartedAtRef.current = null
-    setPhase('standby')
+    if (options?.keepRevealed) {
+      setPhase('playing')
+      setRemainingSeconds(
+        nextMode === 'relay' && turnSeconds > 0 ? turnSeconds : null,
+      )
+      if (nextMode === 'race') {
+        initRaceState()
+      } else {
+        setRaceTeamGuesses({})
+        setRaceProgress([])
+        raceStartedAtRef.current = null
+      }
+    } else {
+      setRemainingSeconds(
+        nextMode === 'relay' && turnSeconds > 0 ? turnSeconds : null,
+      )
+      setRaceTeamGuesses({})
+      setRaceProgress([])
+      raceStartedAtRef.current = null
+      setPhase('standby')
+    }
   }
 
   const handleStartPlay = () => {
     setPhase('playing')
-    setRemainingSeconds(turnSeconds > 0 ? turnSeconds : null)
+    setRemainingSeconds(
+      playMode === 'relay' && turnSeconds > 0 ? turnSeconds : null,
+    )
     if (playMode === 'race') {
       initRaceState()
     }
@@ -414,10 +452,26 @@ export function BullsAndCowsApp({
     setRemainingSeconds(null)
   }
 
+  const handleChangePlayMode = (nextMode: PlayMode) => {
+    if (nextMode === playMode) return
+    setPlayMode(nextMode)
+    // Cover-first on mode switch per ADR 0001
+    startNewRound(digitLength, { keepRevealed: false, mode: nextMode })
+  }
+
   const handleChangeDigitLength = (len: DigitLength) => {
     if (len === digitLength) return
-    startNewRound(len)
+    startNewRound(len, { keepRevealed: phase !== 'standby' })
   }
+
+  // Space shortcut per ADR 0001: flips cover open or advances to next round
+  useSpaceShortcut(() => {
+    if (phase === 'standby') {
+      handleStartPlay()
+    } else {
+      startNewRound(digitLength, { keepRevealed: true })
+    }
+  })
 
   const handleSubmitGuess = (event: React.FormEvent) => {
     event.preventDefault()
@@ -465,7 +519,10 @@ export function BullsAndCowsApp({
     setCustomError(null)
     setCustomSecretInput('')
     setCustomOpen(false)
-    startNewRound(digitLength, result.value)
+    startNewRound(digitLength, {
+      customValue: result.value,
+      keepRevealed: false,
+    })
   }
 
   const handleToggleNote = (digit: string) => {
@@ -482,11 +539,79 @@ export function BullsAndCowsApp({
       title="1A2B"
       subtitle="猜出不重複的秘密數字，A 對位、B 對數"
     >
-      {/* Layer 2: Stage */}
+      {/* Layer 2: In-game mode toggle bar (ADR 0002) */}
+      <ModeToggleBar<PlayMode>
+        ariaLabel="對戰模式"
+        value={playMode}
+        onChange={handleChangePlayMode}
+        options={[
+          { value: 'relay', label: '輪流接力' },
+          { value: 'race', label: '各組競速' },
+        ]}
+      />
+
+      {/* Layer 3: Stage */}
       <BullsAndCowsStage state={stageState} variant="host" />
 
-      {/* Layer 3: Primary actions + guess input + optional scratchpad */}
+      {/* Layer 4: Primary actions directly under stage (ADR 0001 / 0002) */}
       <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full flex-wrap items-center justify-center gap-2">
+          {phase === 'standby' ? (
+            <button
+              type="button"
+              onClick={handleStartPlay}
+              className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider whitespace-nowrap text-white shadow-sm transition hover:opacity-90"
+              style={{ backgroundColor: PAPER_THEME.frameOuter }}
+            >
+              翻開題目
+            </button>
+          ) : phase === 'playing' ? (
+            <>
+              {turnSeconds > 0 && playMode === 'relay' && (
+                <button
+                  type="button"
+                  onClick={() => setRemainingSeconds(turnSeconds)}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
+                  style={{
+                    backgroundColor: PAPER_THEME.canvasBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                  }}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  重置倒數
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRevealAnswer}
+                className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
+                style={{
+                  backgroundColor: '#FAF3E6',
+                  borderColor: '#B7791F',
+                  color: '#8C5B12',
+                }}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                公布解答
+              </button>
+            </>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => startNewRound(digitLength, { keepRevealed: phase !== 'standby' })}
+            className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            下一題
+          </button>
+        </div>
+
         {phase === 'playing' && playMode === 'relay' && (
           <form
             onSubmit={handleSubmitGuess}
@@ -546,63 +671,6 @@ export function BullsAndCowsApp({
             )}
           </form>
         )}
-
-        <div className="flex w-full flex-wrap items-center justify-center gap-2">
-          {phase === 'standby' ? (
-            <button
-              type="button"
-              onClick={handleStartPlay}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-medium tracking-widest text-white shadow-sm transition hover:opacity-90"
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
-            >
-              開始回合
-            </button>
-          ) : phase === 'playing' ? (
-            <>
-              {turnSeconds > 0 && playMode === 'relay' && (
-                <button
-                  type="button"
-                  onClick={() => setRemainingSeconds(turnSeconds)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-85"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                  }}
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  重置倒數
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleRevealAnswer}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm tracking-wider transition hover:opacity-85"
-                style={{
-                  backgroundColor: '#FAF3E6',
-                  borderColor: '#B7791F',
-                  color: '#8C5B12',
-                }}
-              >
-                <Eye className="h-4 w-4" aria-hidden="true" />
-                揭曉答案
-              </button>
-            </>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => startNewRound(digitLength)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-5 py-2.5 text-sm tracking-widest shadow-sm transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            <Dices className="h-4 w-4" aria-hidden="true" />
-            下一題
-          </button>
-        </div>
       </div>
 
       {/* Layer 4: Projector control card (ADR 0003) */}
@@ -626,53 +694,7 @@ export function BullsAndCowsApp({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            對戰模式
-          </span>
-          <div
-            role="group"
-            aria-label="對戰模式"
-            className="inline-flex items-center rounded-xl border p-0.5"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            {(
-              [
-                { value: 'relay', label: '輪流接力' },
-                { value: 'race', label: '各組競速' },
-              ] as const
-            ).map((opt) => {
-              const active = playMode === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setPlayMode(opt.value)}
-                  className="cursor-pointer rounded-lg px-3 py-1 text-xs tracking-wider transition"
-                  style={{
-                    backgroundColor: active
-                      ? PAPER_THEME.frameOuter
-                      : 'transparent',
-                    color: active
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider"
+            className="text-sm tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             位數長度
@@ -686,7 +708,7 @@ export function BullsAndCowsApp({
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleChangeDigitLength(len)}
-                  className="cursor-pointer rounded-lg border px-3 py-1 text-xs tabular-nums transition"
+                  className="cursor-pointer rounded-lg border px-3 py-1 text-sm tabular-nums whitespace-nowrap transition"
                   style={{
                     backgroundColor: active
                       ? PAPER_THEME.frameOuter
@@ -706,7 +728,7 @@ export function BullsAndCowsApp({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-xs tracking-wider"
+            className="text-sm tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             次數上限
@@ -720,7 +742,7 @@ export function BullsAndCowsApp({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setMaxAttempts(opt.value)}
-                  className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tabular-nums transition"
+                  className="cursor-pointer rounded-lg border px-2.5 py-1 text-sm tabular-nums whitespace-nowrap transition"
                   style={{
                     backgroundColor: active
                       ? PAPER_THEME.frameOuter
@@ -740,7 +762,7 @@ export function BullsAndCowsApp({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-xs tracking-wider"
+            className="text-sm tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             單回合倒數（輪流接力用）
@@ -755,11 +777,11 @@ export function BullsAndCowsApp({
                   aria-pressed={active}
                   onClick={() => {
                     setTurnSeconds(opt.value)
-                    if (phase === 'playing') {
+                    if (phase === 'playing' && playMode === 'relay') {
                       setRemainingSeconds(opt.value > 0 ? opt.value : null)
                     }
                   }}
-                  className="cursor-pointer rounded-lg border px-2 py-1 text-xs tabular-nums transition"
+                  className="cursor-pointer rounded-lg border px-2.5 py-1 text-sm tabular-nums whitespace-nowrap transition"
                   style={{
                     backgroundColor: active
                       ? PAPER_THEME.frameOuter
@@ -778,7 +800,7 @@ export function BullsAndCowsApp({
         </div>
 
         <label
-          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tracking-wider"
+          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
           style={{
             backgroundColor: PAPER_THEME.pageBackground,
             borderColor: PAPER_THEME.frameInnerGold,

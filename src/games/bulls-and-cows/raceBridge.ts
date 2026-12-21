@@ -18,9 +18,11 @@ export interface BacHostBridge {
 }
 
 type GuessListener = (event: BacGuessEvent) => void
+type SyncRequestListener = () => void
 
 let hostBridge: BacHostBridge | null = null
 const guessListeners = new Set<GuessListener>()
+const syncRequestListeners = new Set<SyncRequestListener>()
 
 export function registerBacHostBridge(bridge: BacHostBridge | null): void {
   hostBridge = bridge
@@ -40,5 +42,20 @@ export function subscribeBacGuess(listener: GuessListener): () => void {
 export function emitBacGuess(event: BacGuessEvent): void {
   for (const listener of guessListeners) {
     listener(event)
+  }
+}
+
+export function subscribeBacSyncRequest(
+  listener: SyncRequestListener,
+): () => void {
+  syncRequestListeners.add(listener)
+  return () => {
+    syncRequestListeners.delete(listener)
+  }
+}
+
+export function emitBacSyncRequest(): void {
+  for (const listener of syncRequestListeners) {
+    listener()
   }
 }
