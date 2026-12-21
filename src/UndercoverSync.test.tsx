@@ -87,16 +87,21 @@ describe('誰是臥底 room flow', () => {
     await user.click(host.getByRole('button', { name: '開始發詞' }))
     expect(host.getByRole('checkbox', { name: '同步投影' })).toBeChecked()
 
-    // Every phone received the deal; the host-side public stage leaks no words
+    // Every phone received the deal
     const deal = fakes[0].received.find(
       (m): m is Extract<RoomMessage, { kind: 'uc_deal_sync' }> => m.kind === 'uc_deal_sync',
     )
     expect(deal && Object.keys(deal.assignments)).toHaveLength(4)
-    const words = new Set(Object.values(deal!.assignments).map((a) => a.word))
-    for (const word of words) {
-      expect(host.getByRole('region', { name: '誰是臥底舞台' })).not.toHaveTextContent(word)
-      expect(viewer.getByRole('region', { name: '誰是臥底舞台' })).not.toHaveTextContent(word)
+    const words = [...new Set(Object.values(deal!.assignments).map((a) => a.word))].filter(Boolean)
+    expect(words).toHaveLength(2)
+    // Public game_sync traffic must never carry either word before the game finishes
+    const expectNoWordLeak = () => {
+      const publicTraffic = JSON.stringify(
+        fakes[0].received.filter((m) => m.kind === 'game_sync'),
+      )
+      for (const word of words) expect(publicTraffic).not.toContain(word)
     }
+    expectNoWordLeak()
 
     // Phone: word hidden until tapped, then ack
     const panel = viewer.getByRole('region', { name: '誰是臥底 手機面板' })
@@ -128,6 +133,7 @@ describe('誰是臥底 room flow', () => {
       fakes[2].t.send({ kind: 'uc_vote', clientId: 'f3', targetId: idOf('阿明'), voteRound: 0 })
     })
     expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent('已投票 3 / 4')
+    expectNoWordLeak()
     act(() => {
       fakes[2].t.send({ kind: 'uc_vote', clientId: 'f3', targetId: idOf('玩家f1'), voteRound: 1 })
     })
@@ -135,5 +141,5 @@ describe('誰是臥底 room flow', () => {
     expect(viewer.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent(/玩家f1/)
     const stage = host.getByRole('region', { name: '誰是臥底舞台' })
     expect(stage).toHaveTextContent(/玩家f1 被投票淘汰|平民勝利/)
-  }, 15000)
+  })
 })

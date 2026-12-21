@@ -205,6 +205,17 @@ export function UndercoverApp({
     )
   }, [])
 
+  // Phones only see the public phase while 同步投影 is ON, so re-enable it whenever
+  // a phase needs phone input (host may still switch it off afterwards).
+  useEffect(() => {
+    if (
+      (game.phase === 'dealing' || game.phase === 'voting' || game.phase === 'whiteboard_guess') &&
+      !isProjectingRef.current
+    ) {
+      setProjecting(true)
+    }
+  }, [game.phase, setProjecting])
+
   // Private words: send on every new deal, and again whenever a phone (re)joins
   const sendDealSync = useCallback(() => {
     const current = gameRef.current
@@ -250,8 +261,6 @@ export function UndercoverApp({
     const words = (!hostPlaying && customWords) || pickWordPair(gameRef.current.words)
     commit((s) => dealGame({ ...s, revealRoleOnOut }, candidates, words, roleConfig))
     setCustomWords(null)
-    // Phones need the public phase to ack / vote, so force 同步投影 ON when a game starts
-    if (!isProjectingRef.current) setProjecting(true)
   }
 
   // Keep dealId / voteRound monotonic (stale phone messages are dropped) and last words (avoid repeats)
