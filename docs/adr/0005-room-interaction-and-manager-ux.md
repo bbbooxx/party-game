@@ -1,0 +1,40 @@
+# ADR 0005：裝置互動房間、主控台排版與寬版舞台規範
+
+- **Status**: accepted
+- **Date**: 2026-12-21
+- **Related**: [ADR 0001](./0001-ready-cover-and-round-flow.md), [ADR 0002](./0002-page-layout-and-card-system.md), [ADR 0003](./0003-device-projection-control.md), [ADR 0004](./0004-unified-single-mode-and-collapsible-host-tools.md)
+
+## Context
+
+新增「裝置互動」房間功能後（分組、預建名單認領、即時分數、組別戰績頒獎台、隨機抽人、1A2B 隊長競速），出現多個與單機雙視窗不同的架構與 UX 邊界問題：
+1. 主控台視窗與純大螢幕投影若使用 `viewer` 角色，會被誤算進觀眾人數，造成關房時重複確認。
+2. 同源多分頁若共用同一個 `BroadcastChannel`，會觸發 `BroadcastChannel ↔ Supabase Realtime` 無限回聲風暴。
+3. 多分頁各自建立 Supabase client 時若開啟 auth session persistence，會互搶 `localStorage` auth lock 造成斷線。
+4. 5 組戰績排行與大量抽人名單塞在 560px 正方形舞台會爆框裁切。
+
+## Decision
+
+1. **房間角色隔離（`RoomPeerRole`）**
+   - 支援四種角色：`'host' | 'viewer' | 'roster' | 'screen'`。
+   - `viewerCount` 與關房二次確認 **僅計算 `'viewer'`**；主控台（`'roster'`）與純投影幕（`'screen'`）皆不列入觀眾人數。
+2. **純大螢幕投影模式（`?room=XXXXXX&mode=projector&view=screen`）**
+   - 跳過 `ViewerIdentityGate`、隱藏頂部身分列與底部舉手／競速面板，專供現場大螢幕與投影機使用。
+   - 統一透過 `openRoomProjectorWindow(roomId)`（`useProjectorWindow.ts`）開啟 `1280×800` 視窗；當 Host 已開房時，各遊戲內的「開啟投影視窗」會自動導向同一個房間大螢幕 URL。
+3. **通道隔離與 Supabase Realtime 穩定性**
+   - `ProjectorRouter` 在有房號時必須使用隔離通道 `${channelName}:room:${roomId}`，避免遠端 `SYNC_STATE` / `PROJECTOR_READY` echo 回 Host。
+   - Realtime-only Supabase client 一律設定 `auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }`，並對非主動 `close()` 的斷線加入上限 10s 的指數退避重連。
+4. **寬版舞台共用 `StageFrame`**
+   - 單題遊戲維持正方形 `StageFrame`（`layout="square"`）。
+   - 多欄戰績排行（`AwardsPodiumView`）與多人抽人舞台（`DrawStageView`）統一使用 `StageFrame` 的 `layout="wide"`（不手刻重複外框），並在 `overflow-y-auto` 容器內以 `my-auto` 避免溢位裁切頂部。
+5. **主控台分類與最多 5 欄**
+   - `RosterManagerView` 分為 4 個 `<section>`：**投影與場控** / **戰績與頒獎** / **隨機抽人** / **名單管理**。
+   - 組別欄位依 `getTeamColumnGridClass` 動態切 2–5 欄；每組 **12 位以內不顯示內部捲軸**。
+   - 顯示連線狀態膠囊（`ROOM_STATUS_META`），且初始同步每 1.5s 重試、6s 超時顯示「重新同步／回到首頁」。
+6. **成員名稱長度上限**
+   - 統一透過 `sanitizeMemberName`（`MAX_MEMBER_NAME_WIDTH = 12`：全形／CJK 算 2、英數算 1 → 最多 6 個中文字或 12 個英文字元），輸入框搭配 IME composition 保護。
+
+## Consequences
+
+- 多視窗同時開房、控分、抽人、切換遊戲皆零迴圈、零誤算人數、不斷線。
+- 5 組戰績（組別在上＋組內前 3 貢獻長條堆疊在下）與分組抽人（依組別多欄合併）在大螢幕皆清楚易讀。
+- 全站所有舞台外框仍收斂於單一 `StageFrame` 元件。

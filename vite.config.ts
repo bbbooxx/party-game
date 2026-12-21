@@ -22,6 +22,14 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/,
             },
             {
+              name: 'vendor-supabase',
+              test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+            },
+            {
+              name: 'vendor-ui',
+              test: /[\\/]node_modules[\\/](lucide-react|qrcode)[\\/]/,
+            },
+            {
               name: 'ids-data',
               test: /[\\/]src[\\/]games[\\/]text-disassemble[\\/]data[\\/]/,
             },
