@@ -1,7 +1,8 @@
-import { Crown, Eye, Hand, Plus, Trophy, UserMinus, X } from 'lucide-react'
+import { Crown, Dices, Eye, Hand, Plus, Trophy, UserMinus, X } from 'lucide-react'
 import { useState } from 'react'
 import { AwardsPodiumView } from './AwardsPodiumView'
 import {
+  type DrawScope,
   getActiveTeamIds,
   getTeamTotalScore,
   type PodiumViewMode,
@@ -45,11 +46,27 @@ export function RosterManagerView({
   const [newName, setNewName] = useState('')
   const [newTeamId, setNewTeamId] = useState<TeamId | ''>('A')
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [drawScope, setDrawScope] = useState<DrawScope>('by_team')
+  const [drawTeams, setDrawTeams] = useState<TeamId[]>(() =>
+    getActiveTeamIds(roster.teamCount),
+  )
+  const [drawCount, setDrawCount] = useState(1)
+  const [drawOnlyClaimed, setDrawOnlyClaimed] = useState(false)
 
   const activeTeams = roster.teamsEnabled ? getActiveTeamIds(roster.teamCount) : []
   const podiumView: PodiumViewMode = !roster.teamsEnabled
     ? 'individuals'
-    : (roster.podiumView ?? 'teams')
+    : (roster.podiumView ?? 'combined')
+  const isDrawActive = Boolean(roster.draw && roster.draw.phase !== 'idle')
+  const effectiveDrawTeams = drawTeams.filter((t) => activeTeams.includes(t))
+
+  const toggleDrawTeam = (teamId: TeamId) => {
+    setDrawTeams((prev) =>
+      prev.includes(teamId)
+        ? prev.filter((t) => t !== teamId)
+        : [...prev, teamId],
+    )
+  }
 
   const handleAddMember = (event: React.FormEvent) => {
     event.preventDefault()
@@ -292,7 +309,8 @@ export function RosterManagerView({
                 >
                   {(
                     [
-                      { value: 'teams', label: '組別排行' },
+                      { value: 'combined', label: '合併' },
+                      { value: 'teams', label: '組別' },
                       { value: 'individuals', label: '個人貢獻' },
                     ] as const
                   ).map((opt) => {
@@ -420,6 +438,215 @@ export function RosterManagerView({
               )}
             </div>
           )}
+        </section>
+
+        {/* Random draw card (projected slot-machine animation) */}
+        <section
+          aria-label="隨機抽人控制"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Dices
+                className="h-4 w-4"
+                style={{ color: PAPER_THEME.frameOuter }}
+                aria-hidden="true"
+              />
+              <span className="text-sm font-medium tracking-wider">隨機抽人</span>
+              {isDrawActive && roster.draw && (
+                <span
+                  className="rounded-full border px-2 py-0.5 text-[11px]"
+                  style={{
+                    backgroundColor: '#FAF3E6',
+                    borderColor: '#B7791F',
+                    color: '#B7791F',
+                  }}
+                >
+                  投影中：{roster.draw.label}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1 text-xs tracking-wider whitespace-nowrap"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <span>只抽在房成員</span>
+                <input
+                  type="checkbox"
+                  checked={drawOnlyClaimed}
+                  onChange={(e) => setDrawOnlyClaimed(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <SwitchTrack checked={drawOnlyClaimed} />
+              </label>
+
+              <button
+                type="button"
+                disabled={
+                  roster.teamsEnabled &&
+                  drawScope === 'by_team' &&
+                  effectiveDrawTeams.length === 0
+                }
+                onClick={() =>
+                  onCommand({
+                    action: 'prepare_draw',
+                    scope: roster.teamsEnabled ? drawScope : 'all',
+                    selectedTeams: effectiveDrawTeams,
+                    count: drawCount,
+                    onlyClaimed: drawOnlyClaimed,
+                  })
+                }
+                className="cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                投影抽法
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  roster.teamsEnabled &&
+                  drawScope === 'by_team' &&
+                  effectiveDrawTeams.length === 0
+                }
+                onClick={() =>
+                  onCommand({
+                    action: 'run_draw',
+                    scope: roster.teamsEnabled ? drawScope : 'all',
+                    selectedTeams: effectiveDrawTeams,
+                    count: drawCount,
+                    onlyClaimed: drawOnlyClaimed,
+                  })
+                }
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                style={{ backgroundColor: PAPER_THEME.frameOuter }}
+              >
+                <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+                {roster.draw?.phase === 'spinning' ? '再抽一次' : '開始抽人'}
+              </button>
+
+              {isDrawActive && (
+                <button
+                  type="button"
+                  onClick={() => onCommand({ action: 'close_draw' })}
+                  className="cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-80"
+                  style={{
+                    borderColor: '#C53030',
+                    color: '#C53030',
+                  }}
+                >
+                  結束抽人
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {roster.teamsEnabled && (
+              <>
+                <div
+                  role="group"
+                  aria-label="抽人範圍"
+                  className="inline-flex items-center rounded-xl border p-0.5"
+                  style={{
+                    backgroundColor: PAPER_THEME.pageBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                  }}
+                >
+                  {(
+                    [
+                      { value: 'by_team', label: '依組別各抽' },
+                      { value: 'all', label: '全員一起抽' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = drawScope === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setDrawScope(opt.value)}
+                        className="cursor-pointer rounded-lg px-2.5 py-1 text-xs tracking-wider transition"
+                        style={{
+                          backgroundColor: active
+                            ? PAPER_THEME.frameOuter
+                            : 'transparent',
+                          color: active
+                            ? PAPER_THEME.canvasBackground
+                            : PAPER_THEME.inkDefault,
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {drawScope === 'by_team' && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {activeTeams.map((teamId) => {
+                      const meta = TEAM_META[teamId]
+                      const checked = effectiveDrawTeams.includes(teamId)
+                      return (
+                        <button
+                          key={teamId}
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => toggleDrawTeam(teamId)}
+                          className="cursor-pointer rounded-lg border-2 px-2.5 py-0.5 text-xs font-medium transition"
+                          style={{
+                            backgroundColor: checked ? meta.color : meta.softBg,
+                            borderColor: meta.color,
+                            color: checked ? '#FFFFFF' : meta.color,
+                          }}
+                        >
+                          {meta.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="flex items-center gap-1.5 text-xs">
+              <span style={{ color: PAPER_THEME.inkMuted }}>
+                {roster.teamsEnabled && drawScope === 'by_team'
+                  ? '每組抽'
+                  : '抽出'}
+              </span>
+              <input
+                type="number"
+                aria-label="抽人數量"
+                min={1}
+                max={10}
+                value={drawCount}
+                onChange={(e) =>
+                  setDrawCount(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
+                }
+                className="w-14 rounded-lg border px-2 py-1 text-center text-xs tabular-nums outline-none"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              />
+              <span style={{ color: PAPER_THEME.inkMuted }}>人</span>
+            </div>
+          </div>
         </section>
 
         {/* Add new preset member */}

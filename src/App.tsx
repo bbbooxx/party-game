@@ -1,6 +1,7 @@
 import { QrCode } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
+import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
@@ -10,12 +11,14 @@ import {
   addHostPresetMember,
   adjustMemberScore,
   adjustTeamScore,
+  buildDrawLabel,
   claimRosterMember,
   createInitialRosterState,
   kickRosterMember,
   releaseClientMember,
   type RosterConfig,
   type RosterState,
+  runRosterDraw,
   type TeamId,
   toggleMemberCaptain,
   updateMemberTeam,
@@ -103,9 +106,58 @@ function applyRosterCommand(
     case 'set_show_scores':
       return { ...state, showScores: command.showScores, updatedAt: Date.now() }
     case 'set_show_podium':
-      return { ...state, showPodium: command.showPodium, updatedAt: Date.now() }
+      return {
+        ...state,
+        showPodium: command.showPodium,
+        draw: command.showPodium && state.draw
+          ? { ...state.draw, phase: 'idle' }
+          : state.draw,
+        updatedAt: Date.now(),
+      }
     case 'set_podium_view':
       return { ...state, podiumView: command.podiumView, updatedAt: Date.now() }
+    case 'prepare_draw': {
+      const effectiveScope = state.teamsEnabled ? command.scope : 'all'
+      return {
+        ...state,
+        showPodium: false,
+        draw: {
+          phase: 'ready',
+          scope: effectiveScope,
+          selectedTeams: command.selectedTeams,
+          count: command.count,
+          onlyClaimed: command.onlyClaimed,
+          runId: state.draw?.runId ?? 0,
+          poolNames: [],
+          winners: [],
+          label: buildDrawLabel(
+            state,
+            effectiveScope,
+            command.selectedTeams,
+            command.count,
+          ),
+        },
+        updatedAt: Date.now(),
+      }
+    }
+    case 'run_draw':
+      return {
+        ...state,
+        showPodium: false,
+        draw: runRosterDraw(state, {
+          scope: command.scope,
+          selectedTeams: command.selectedTeams,
+          count: command.count,
+          onlyClaimed: command.onlyClaimed,
+        }),
+        updatedAt: Date.now(),
+      }
+    case 'close_draw':
+      return {
+        ...state,
+        draw: state.draw ? { ...state.draw, phase: 'idle' } : undefined,
+        updatedAt: Date.now(),
+      }
     default:
       return state
   }
@@ -550,11 +602,13 @@ function ProjectorRouter({
         <div className="min-h-0 w-full flex-1 overflow-hidden">
           {roster?.showPodium ? (
             <AwardsPodiumView roster={roster} variant="projector" />
+          ) : roster?.draw && roster.draw.phase !== 'idle' ? (
+            <DrawStageView draw={roster.draw} variant="projector" />
           ) : (
             renderStage()
           )}
         </div>
-        {!roster?.showPodium && (
+        {!roster?.showPodium && (!roster?.draw || roster.draw.phase === 'idle') && (
           <ViewerBuzzPanel
             enabled={buzzEnabled}
             open={buzzOpen}

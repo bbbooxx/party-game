@@ -9,6 +9,7 @@ import {
   kickRosterMember,
   parsePresetMemberLines,
   releaseClientMember,
+  runRosterDraw,
   toggleMemberCaptain,
   updateMemberTeam,
 } from './roomRoster'
@@ -160,5 +161,32 @@ describe('roomRoster', () => {
       ['乙', 1, 2],
       ['甲', 2, 0],
     ])
+  })
+
+  it('draws unique winners per selected team or across all members', () => {
+    const state = createInitialRosterState({
+      teamsEnabled: true,
+      teamCount: 3,
+      rawNamesText: 'A1,A\nA2,A\nB1,B\nB2,B\nC1,C',
+    })
+    const byTeam = runRosterDraw(state, {
+      scope: 'by_team',
+      selectedTeams: ['A', 'C'],
+      count: 1,
+      onlyClaimed: false,
+    })
+    expect(byTeam.phase).toBe('spinning')
+    expect(byTeam.winners).toHaveLength(2)
+    expect(byTeam.winners.map((w) => w.teamId).sort()).toEqual(['A', 'C'])
+    expect(byTeam.label).toBe('A 組、C 組 各抽 1 人')
+
+    const allDraw = runRosterDraw(state, {
+      scope: 'all',
+      selectedTeams: [],
+      count: 3,
+      onlyClaimed: false,
+    })
+    expect(allDraw.winners).toHaveLength(3)
+    expect(new Set(allDraw.winners.map((w) => w.memberId)).size).toBe(3)
   })
 })

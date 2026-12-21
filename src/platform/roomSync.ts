@@ -1,5 +1,10 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
-import type { PodiumViewMode, RosterState, TeamId } from './roomRoster'
+import type {
+  DrawScope,
+  PodiumViewMode,
+  RosterState,
+  TeamId,
+} from './roomRoster'
 import type { SyncMessage } from './syncChannel'
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -19,6 +24,21 @@ export type RosterCommand =
   | { action: 'set_show_scores'; showScores: boolean }
   | { action: 'set_show_podium'; showPodium: boolean }
   | { action: 'set_podium_view'; podiumView: PodiumViewMode }
+  | {
+      action: 'prepare_draw'
+      scope: DrawScope
+      selectedTeams: TeamId[]
+      count: number
+      onlyClaimed: boolean
+    }
+  | {
+      action: 'run_draw'
+      scope: DrawScope
+      selectedTeams: TeamId[]
+      count: number
+      onlyClaimed: boolean
+    }
+  | { action: 'close_draw' }
   | { action: 'set_buzz_enabled'; enabled: boolean }
   | { action: 'set_buzz_open'; open: boolean }
   | { action: 'clear_buzz' }

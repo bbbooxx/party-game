@@ -37,7 +37,27 @@ export interface RosterConfig {
   rawNamesText?: string
 }
 
-export type PodiumViewMode = 'teams' | 'individuals'
+export type PodiumViewMode = 'combined' | 'teams' | 'individuals'
+
+export type DrawScope = 'by_team' | 'all'
+
+export interface DrawWinner {
+  memberId: string
+  name: string
+  teamId: TeamId | null
+}
+
+export interface DrawState {
+  phase: 'idle' | 'ready' | 'spinning'
+  scope: DrawScope
+  selectedTeams: TeamId[]
+  count: number
+  onlyClaimed: boolean
+  runId: number
+  poolNames: string[]
+  winners: DrawWinner[]
+  label: string
+}
 
 export interface RosterState {
   teamsEnabled: boolean
@@ -48,6 +68,7 @@ export interface RosterState {
   showScores: boolean
   showPodium: boolean
   podiumView?: PodiumViewMode
+  draw?: DrawState
   updatedAt: number
 }
 
@@ -153,7 +174,7 @@ export function createInitialRosterState(config: RosterConfig): RosterState {
     })),
     showScores: false,
     showPodium: false,
-    podiumView: config.teamsEnabled ? 'teams' : 'individuals',
+    podiumView: config.teamsEnabled ? 'combined' : 'individuals',
     updatedAt: Date.now(),
   }
 }
@@ -440,10 +461,12 @@ export function buildPodiumRankings(
   state: RosterState,
   viewMode?: PodiumViewMode,
 ): PodiumEntry[] {
-  const effectiveView: PodiumViewMode =
+  const effectiveView: 'teams' | 'individuals' =
     !state.teamsEnabled
       ? 'individuals'
-      : (viewMode ?? state.podiumView ?? 'teams')
+      : viewMode === 'individuals' || (viewMode === undefined && state.podiumView === 'individuals')
+        ? 'individuals'
+        : 'teams'
 
   const raw: Array<Omit<PodiumEntry, 'rank'>> =
     effectiveView === 'teams'
@@ -491,4 +514,83 @@ export function buildPodiumRankings(
     ranked.push({ ...item, rank: currentRank })
   })
   return ranked
+}
+
+function shuffleArray<T>(items: readonly T[]): T[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+export function buildDrawLabel(
+  state: RosterState,
+  scope: DrawScope,
+  selectedTeams: readonly TeamId[],
+  count: number,
+): string {
+  if (!state.teamsEnabled || scope === 'all') {
+    return `全員隨機抽 ${count} 人`
+  }
+  if (selectedTeams.length === 0) return '請先勾選組別'
+  const teamLabels = selectedTeams.map((t) => TEAM_META[t].label).join('、')
+  return `${teamLabels} 各抽 ${count} 人`
+}
+
+export function runRosterDraw(
+  state: RosterState,
+  options: {
+    scope: DrawScope
+    selectedTeams: TeamId[]
+    count: number
+    onlyClaimed: boolean
+  },
+): DrawState {
+  const effectiveScope: DrawScope = state.teamsEnabled ? options.scope : 'all'
+  const safeCount = Math.max(1, Math.min(10, Math.floor(options.count) || 1))
+  const poolBase = options.onlyClaimed
+    ? state.members.filter((m) => Boolean(m.claimedByClientId))
+    : state.members
+
+  const winners: DrawWinner[] = []
+  let poolNames: string[] = []
+
+  if (effectiveScope === 'by_team') {
+    const allowed = getActiveTeamIds(state.teamCount)
+    const activeSelection = options.selectedTeams.filter((t) => allowed.includes(t))
+    for (const teamId of activeSelection) {
+      const teamPool = poolBase.filter((m) => m.teamId === teamId)
+      poolNames.push(...teamPool.map((m) => m.name))
+      for (const picked of shuffleArray(teamPool).slice(0, safeCount)) {
+        winners.push({
+          memberId: picked.id,
+          name: picked.name,
+          teamId: picked.teamId,
+        })
+      }
+    }
+  } else {
+    poolNames = poolBase.map((m) => m.name)
+    for (const picked of shuffleArray(poolBase).slice(0, safeCount)) {
+      winners.push({
+        memberId: picked.id,
+        name: picked.name,
+        teamId: picked.teamId,
+      })
+    }
+  }
+
+  return {
+    phase: 'spinning',
+    scope: effectiveScope,
+    selectedTeams: options.selectedTeams,
+    count: safeCount,
+    onlyClaimed: options.onlyClaimed,
+    runId: (state.draw?.runId ?? 0) + 1,
+    poolNames: poolNames.length > 0 ? poolNames : ['？'],
+    winners,
+    label: buildDrawLabel(state, effectiveScope, options.selectedTeams, safeCount),
+  }
 }

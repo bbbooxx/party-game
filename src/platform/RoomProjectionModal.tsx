@@ -115,7 +115,7 @@ export function RoomProjectionModal({
     const popup = window.open(
       buildRoomRosterUrl(roomId),
       'party-game-roster',
-      'popup=yes,width=720,height=840',
+      'popup=yes,width=1280,height=840',
     )
     popup?.focus?.()
   }
