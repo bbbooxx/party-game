@@ -249,6 +249,10 @@ export function EnglishScrambleStage({
               className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
             >
               {state.wordLengths.map((len, wIdx) => {
+                const revealedWord =
+                  isRevealed && state.answer
+                    ? state.answer.trim().split(/\s+/)[wIdx]
+                    : undefined
                 const firstChar =
                   state.showFirstLetter && state.firstLetters
                     ? state.firstLetters[wIdx]
@@ -258,23 +262,29 @@ export function EnglishScrambleStage({
                     key={`word-${wIdx}`}
                     className="inline-flex items-end gap-1.5"
                   >
-                    {Array.from({ length: len }).map((_, cIdx) => (
-                      <span
-                        key={`slot-${wIdx}-${cIdx}`}
-                        data-testid={
-                          cIdx === 0 && firstChar
-                            ? 'hint-first-letter-slot'
-                            : 'hint-underline-slot'
-                        }
-                        className="inline-flex h-8 w-6 items-end justify-center border-b-2 text-lg leading-tight font-normal"
-                        style={{
-                          borderColor: PAPER_THEME.frameOuter,
-                          color: PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        {cIdx === 0 && firstChar ? firstChar : ''}
-                      </span>
-                    ))}
+                    {Array.from({ length: len }).map((_, cIdx) => {
+                      const revealedChar = revealedWord?.[cIdx]
+                      const displayChar =
+                        revealedChar ??
+                        (cIdx === 0 && firstChar ? firstChar : '')
+                      return (
+                        <span
+                          key={`slot-${wIdx}-${cIdx}`}
+                          data-testid={
+                            cIdx === 0 && firstChar
+                              ? 'hint-first-letter-slot'
+                              : 'hint-underline-slot'
+                          }
+                          className="inline-flex h-8 w-6 items-end justify-center border-b-2 text-lg leading-tight font-normal"
+                          style={{
+                            borderColor: PAPER_THEME.frameOuter,
+                            color: PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          {displayChar}
+                        </span>
+                      )
+                    })}
                   </div>
                 )
               })}

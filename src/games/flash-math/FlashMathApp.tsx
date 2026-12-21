@@ -444,6 +444,8 @@ export function FlashMathApp({
       {/* Dual-window projector controls (Host Console only) */}
       {viewMode === 'host' && (
         <ProjectorControlCard
+          projectedMode={phase === 'standby' ? 'standby' : 'playing'}
+          isDraftSynced
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}

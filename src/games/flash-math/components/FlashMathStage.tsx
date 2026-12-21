@@ -296,12 +296,17 @@ export function FlashMathStage({
   }
 
   // phase === 'revealed'
+  const isCompactReveal = state.steps.length >= 8
   return (
     <div
       role="region"
       aria-label="閃卡心算舞台"
       data-phase="revealed"
-      className={`flex w-full ${cardWidthClass} flex-col items-center justify-center gap-5 rounded-2xl border-2 px-8 py-10 text-center shadow-md select-none`}
+      className={`flex w-full ${cardWidthClass} flex-col items-center justify-center rounded-2xl border-2 text-center shadow-md select-none ${
+        isCompactReveal
+          ? 'gap-2.5 px-4 py-4 sm:gap-3 sm:px-6 sm:py-5'
+          : 'gap-4 px-5 py-6 sm:gap-5 sm:px-8 sm:py-10'
+      }`}
       style={{
         backgroundColor: PAPER_THEME.canvasBackground,
         borderColor: PAPER_THEME.frameInnerGold,
@@ -309,42 +314,48 @@ export function FlashMathStage({
       }}
     >
       <span
-        className="text-sm tracking-[0.24em]"
+        className="shrink-0 text-xs tracking-[0.24em] sm:text-sm"
         style={{ color: PAPER_THEME.inkMuted }}
       >
         {state.promptText}
       </span>
       <div
         data-testid="flash-math-answer"
-        className={`flash-math-card-enter leading-none font-normal ${
-          isProjector
-            ? 'text-[clamp(4.5rem,14vw,10rem)]'
-            : 'text-[clamp(3.5rem,10vw,6.5rem)]'
+        className={`flash-math-card-enter shrink-0 leading-none font-normal ${
+          isCompactReveal
+            ? isProjector
+              ? 'text-[clamp(2.75rem,9vw,5.5rem)]'
+              : 'text-[clamp(2.25rem,8vw,4rem)]'
+            : isProjector
+              ? 'text-[clamp(4rem,13vw,8.5rem)]'
+              : 'text-[clamp(3rem,9vw,5.5rem)]'
         }`}
         style={{ color: PAPER_THEME.frameOuter }}
       >
         {state.answerText}
       </div>
       <div
-        className="h-0.5 w-24"
+        className="h-0.5 w-20 shrink-0 sm:w-24"
         style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
         aria-hidden="true"
       />
       <div
         aria-label={state.fullEquation}
-        className={isProjector ? 'max-w-4xl' : 'max-w-2xl'}
+        className={`min-h-0 w-full overflow-y-auto px-1 ${
+          isProjector ? 'max-w-4xl' : 'max-w-2xl'
+        }`}
       >
         <EquationChips
           steps={state.steps}
           finalResult={state.finalResult}
           showRunningTotals
-          size={isProjector ? 'lg' : 'md'}
+          size={isCompactReveal ? 'sm' : isProjector ? 'lg' : 'md'}
           testId="flash-math-equation"
         />
       </div>
       {state.questionType !== 'sum' && state.explanation && (
         <p
-          className="max-w-2xl text-sm tracking-wide"
+          className="max-w-2xl shrink-0 text-xs tracking-wide sm:text-sm"
           style={{ color: PAPER_THEME.inkMuted }}
         >
           {state.explanation}

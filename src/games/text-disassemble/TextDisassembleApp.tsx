@@ -770,7 +770,7 @@ export function TextDisassembleApp({
                     }}
                   >
                     <Undo2 className="h-4 w-4" aria-hidden="true" />
-                    一鍵復原打亂
+                    復原打亂
                   </button>
                 </>
               )}
@@ -870,7 +870,7 @@ export function TextDisassembleApp({
                 }}
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
-                一鍵復原打亂
+                復原打亂
               </button>
             </>
           )}

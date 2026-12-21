@@ -26,12 +26,14 @@ import {
   MIN_STROOP_INTERVAL,
   STROOP_LANGUAGE_LABELS,
   STROOP_PROMPT_LABELS,
+  STROOP_PROMPT_MODE_LABELS,
   toSafeStroopCard,
 } from './stroopEngine'
 import type {
   StroopCard,
   StroopConfig,
   StroopLanguageMode,
+  StroopPromptMode,
   StroopProjectorState,
 } from './types'
 
@@ -41,6 +43,7 @@ export interface StroopColorAppProps {
 }
 
 const LANGUAGE_ORDER: readonly StroopLanguageMode[] = ['zh', 'en', 'mixed']
+const PROMPT_MODE_ORDER: readonly StroopPromptMode[] = ['ink', 'word', 'random']
 
 export function StroopColorApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
@@ -529,6 +532,48 @@ export function StroopColorApp({
           </div>
         </div>
 
+        {/* Prompt mode 3-way selector (唸顏色 / 唸文字 / 隨機) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="text-xs tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            指令模式
+          </span>
+          <div
+            role="group"
+            aria-label="指令模式"
+            className="inline-flex items-center gap-1 rounded-xl border p-0.5"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            {PROMPT_MODE_ORDER.map((mode) => {
+              const isSelected = config.promptMode === mode
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => updateConfig({ promptMode: mode })}
+                  className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
+                  style={{
+                    backgroundColor: isSelected
+                      ? PAPER_THEME.frameOuter
+                      : 'transparent',
+                    color: isSelected
+                      ? PAPER_THEME.canvasBackground
+                      : PAPER_THEME.inkDefault,
+                  }}
+                >
+                  {STROOP_PROMPT_MODE_LABELS[mode]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         {/* Auto-play interval slider */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
@@ -561,46 +606,25 @@ export function StroopColorApp({
           />
         </div>
 
-        {/* 2 interference switches */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <label
-            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <span>必定色字不符</span>
-            <input
-              type="checkbox"
-              checked={config.forceMismatch}
-              onChange={() =>
-                updateConfig({ forceMismatch: !config.forceMismatch })
-              }
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={config.forceMismatch} />
-          </label>
-
-          <label
-            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <span>隨機切換指令</span>
-            <input
-              type="checkbox"
-              checked={config.randomPrompt}
-              onChange={() =>
-                updateConfig({ randomPrompt: !config.randomPrompt })
-              }
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={config.randomPrompt} />
-          </label>
-        </div>
+        {/* Interference switch */}
+        <label
+          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <span>必定色字不符</span>
+          <input
+            type="checkbox"
+            checked={config.forceMismatch}
+            onChange={() =>
+              updateConfig({ forceMismatch: !config.forceMismatch })
+            }
+            className="peer sr-only"
+          />
+          <SwitchTrack checked={config.forceMismatch} />
+        </label>
       </section>
     </GamePageLayout>
   )

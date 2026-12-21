@@ -14,6 +14,8 @@ export type StroopLanguageMode = 'zh' | 'en' | 'mixed'
 
 export type StroopPromptType = 'ink' | 'word'
 
+export type StroopPromptMode = 'ink' | 'word' | 'random'
+
 export interface StroopColorDef {
   id: StroopColorId
   zh: string
@@ -24,7 +26,7 @@ export interface StroopColorDef {
 export interface StroopConfig {
   language: StroopLanguageMode
   forceMismatch: boolean
-  randomPrompt: boolean
+  promptMode: StroopPromptMode
   intervalSeconds: number
 }
 

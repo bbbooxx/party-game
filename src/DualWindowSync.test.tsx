@@ -283,7 +283,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(projectorCanvas).toHaveAttribute('data-reveal-run', '2')
 
     // Restore scrambled -> projector hides answer and returns to scrambled positions
-    await user.click(host.getByRole('button', { name: /一鍵復原打亂/ }))
+    await user.click(host.getByRole('button', { name: /復原打亂/ }))
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(
       within(projectorCanvas).queryByLabelText('揭曉答案'),
@@ -365,7 +365,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(projectorCanvas).toHaveAttribute('data-reveal-run', '0')
 
-    await user.click(host.getByRole('button', { name: /一鍵復原打亂/ }))
+    await user.click(host.getByRole('button', { name: /復原打亂/ }))
     expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
 
     // 5. Host previews reveal again on draft 「好」, then clicks 推送題目 -> must force scrambled & no spoiler on both projector and host

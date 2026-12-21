@@ -5,6 +5,7 @@ import type {
   StroopColorId,
   StroopConfig,
   StroopLanguageMode,
+  StroopPromptMode,
   StroopPromptType,
 } from './types'
 
@@ -41,7 +42,7 @@ export const STROOP_COLOR_MAP: Record<StroopColorId, StroopColorDef> =
 export const DEFAULT_STROOP_CONFIG: StroopConfig = {
   language: 'zh',
   forceMismatch: true,
-  randomPrompt: false,
+  promptMode: 'ink',
   intervalSeconds: DEFAULT_STROOP_INTERVAL,
 }
 
@@ -54,6 +55,12 @@ export const STROOP_LANGUAGE_LABELS: Record<StroopLanguageMode, string> = {
 export const STROOP_PROMPT_LABELS: Record<StroopPromptType, string> = {
   ink: '唸顏色',
   word: '唸文字',
+}
+
+export const STROOP_PROMPT_MODE_LABELS: Record<StroopPromptMode, string> = {
+  ink: '唸顏色',
+  word: '唸文字',
+  random: '隨機',
 }
 
 function pickRandom<T>(items: readonly T[], rng: () => number): T {
@@ -91,11 +98,12 @@ export function drawStroopCard(
     config.language === 'en' ||
     (config.language === 'mixed' && rng() >= 0.5)
 
-  const prompt: StroopPromptType = config.randomPrompt
-    ? rng() < 0.5
-      ? 'ink'
-      : 'word'
-    : 'ink'
+  const prompt: StroopPromptType =
+    config.promptMode === 'random'
+      ? rng() < 0.5
+        ? 'ink'
+        : 'word'
+      : config.promptMode
 
   const answerDef = prompt === 'ink' ? inkDef : wordDef
 

@@ -307,7 +307,7 @@ describe('TextDisassembleApp', () => {
     expect(drawnParts).not.toEqual(initialParts)
   })
 
-  it('reveals answer on 公布解答, replays animation on 重播組裝動畫, and restores exact scrambled layout on 一鍵復原打亂', async () => {
+  it('reveals answer on 公布解答, replays animation on 重播組裝動畫, and restores exact scrambled layout on 復原打亂', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
@@ -324,7 +324,7 @@ describe('TextDisassembleApp', () => {
       screen.queryByRole('button', { name: /重播組裝動畫/ }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /一鍵復原打亂/ }),
+      screen.queryByRole('button', { name: /復原打亂/ }),
     ).not.toBeInTheDocument()
 
     // Reveal in default monochrome mode
@@ -342,7 +342,7 @@ describe('TextDisassembleApp', () => {
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
 
     // Restore original scrambled positions without reshuffling
-    await user.click(screen.getByRole('button', { name: /一鍵復原打亂/ }))
+    await user.click(screen.getByRole('button', { name: /復原打亂/ }))
     expect(canvas).toHaveAttribute('data-phase', 'scrambled')
     expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
     expect(getPositions()).toEqual(originalPositions)

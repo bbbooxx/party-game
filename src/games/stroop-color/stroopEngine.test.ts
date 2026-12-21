@@ -21,7 +21,7 @@ describe('stroopEngine', () => {
       const card = drawStroopCard({
         ...DEFAULT_STROOP_CONFIG,
         forceMismatch: true,
-        randomPrompt: false,
+        promptMode: 'ink',
       })
       expect(card.wordColorId).not.toBe(card.inkColorId)
       expect(card.prompt).toBe('ink')
@@ -60,12 +60,21 @@ describe('stroopEngine', () => {
     expect(mixedSeen.has('en')).toBe(true)
   })
 
-  it('switches prompt between ink and word when randomPrompt is enabled and matches answer accordingly', () => {
+  it('supports fixed word prompt and random prompt modes with matching canonical answers', () => {
+    for (let i = 0; i < 20; i++) {
+      const card = drawStroopCard({
+        ...DEFAULT_STROOP_CONFIG,
+        promptMode: 'word',
+      })
+      expect(card.prompt).toBe('word')
+      expect(card.answerColorId).toBe(card.wordColorId)
+    }
+
     const prompts = new Set<string>()
     for (let i = 0; i < 50; i++) {
       const card = drawStroopCard({
         ...DEFAULT_STROOP_CONFIG,
-        randomPrompt: true,
+        promptMode: 'random',
       })
       prompts.add(card.prompt)
       expect(card.answerColorId).toBe(

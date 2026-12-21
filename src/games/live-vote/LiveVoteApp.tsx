@@ -276,12 +276,14 @@ export function LiveVoteApp({
 
       {/* Dual-window projector controls */}
       <ProjectorControlCard
+        projectedMode={stageState.mode === 'standby' ? 'standby' : 'playing'}
+        isDraftSynced
         statusLabel={
           stageState.mode === 'standby'
-            ? '雙視窗投影（目前待機中）'
+            ? '待機中'
             : stageState.mode === 'voting'
-              ? `雙視窗投影（投票進行中・已收 ${stageState.totalVotes} 票）`
-              : `雙視窗投影（已揭曉・共 ${stageState.totalVotes} 票）`
+              ? `投票進行中・已收 ${stageState.totalVotes} 票`
+              : `已揭曉・共 ${stageState.totalVotes} 票`
         }
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}

@@ -123,7 +123,10 @@ describe('ProjectorControlCard', () => {
         popupBlocked={false}
       />,
     )
-    expect(screen.getByText('雙視窗投影（目前待機中）')).toBeInTheDocument()
+    expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
+      '待機中',
+    )
+    expect(screen.getByRole('button', { name: /回到待機/ })).toBeDisabled()
 
     rerender(
       <ProjectorControlCard
@@ -136,7 +139,10 @@ describe('ProjectorControlCard', () => {
         popupBlocked={false}
       />,
     )
-    expect(screen.getByText('雙視窗投影（已同步至投影）')).toBeInTheDocument()
+    expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
+      '投影中・已同步',
+    )
+    expect(screen.getByRole('button', { name: /回到待機/ })).toBeEnabled()
 
     rerender(
       <ProjectorControlCard
@@ -149,7 +155,9 @@ describe('ProjectorControlCard', () => {
         popupBlocked={false}
       />,
     )
-    expect(screen.getByText('雙視窗投影（草稿尚未推送）')).toBeInTheDocument()
+    expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
+      '投影中・草稿未推送',
+    )
   })
 
   it('triggers projector actions and renders popupBlocked alert when set', () => {
@@ -171,7 +179,9 @@ describe('ProjectorControlCard', () => {
       />,
     )
 
-    expect(screen.getByText('雙視窗投影（草稿尚未推送）')).toBeInTheDocument()
+    expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
+      '投影中・草稿未推送',
+    )
     fireEvent.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
     fireEvent.click(screen.getByRole('button', { name: /推送題目/ }))
     fireEvent.click(screen.getByRole('button', { name: /回到待機/ }))

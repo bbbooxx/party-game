@@ -3,14 +3,48 @@ import type { ReactNode } from 'react'
 import { FullscreenButton } from './FullscreenButton'
 import { PAPER_THEME } from './theme'
 
-function formatProjectorStatusLabel(
-  projectedMode: 'standby' | 'playing',
+interface StatusVisual {
+  label: string
+  dotColor: string
+  bgColor: string
+  textColor: string
+  borderColor: string
+  pulse: boolean
+}
+
+function getStatusVisual(
+  projectedMode: 'standby' | 'playing' | undefined,
   isDraftSynced: boolean,
-): string {
-  if (projectedMode === 'standby') return '雙視窗投影（目前待機中）'
-  return isDraftSynced
-    ? '雙視窗投影（已同步至投影）'
-    : '雙視窗投影（草稿尚未推送）'
+  customLabel?: string,
+): StatusVisual {
+  if (projectedMode === 'playing' && isDraftSynced) {
+    return {
+      label: customLabel ?? '投影中・已同步',
+      dotColor: '#16A34A',
+      bgColor: '#F0FDF4',
+      textColor: '#166534',
+      borderColor: '#BBF7D0',
+      pulse: true,
+    }
+  }
+  if (projectedMode === 'playing' && !isDraftSynced) {
+    return {
+      label: customLabel ?? '投影中・草稿未推送',
+      dotColor: '#D97706',
+      bgColor: '#FFFBEB',
+      textColor: '#92400E',
+      borderColor: '#FDE68A',
+      pulse: false,
+    }
+  }
+  return {
+    label: customLabel ?? '待機中',
+    dotColor: '#9CA3AF',
+    bgColor: PAPER_THEME.pageBackground,
+    textColor: PAPER_THEME.inkMuted,
+    borderColor: PAPER_THEME.frameInnerGold,
+    pulse: false,
+  }
 }
 
 export interface ProjectorControlCardProps {
@@ -28,7 +62,7 @@ export interface ProjectorControlCardProps {
 
 /**
  * Shared dual-window projector control card used by all Host Console games.
- * Standardizes card padding, button sizing, fullscreen placement, and popup-blocked alerts.
+ * Shows a color-coded status indicator pill and disables 回到待機 while already in standby.
  */
 export function ProjectorControlCard({
   statusLabel,
@@ -42,11 +76,9 @@ export function ProjectorControlCard({
   popupBlocked,
   children,
 }: ProjectorControlCardProps) {
-  const resolvedLabel =
-    statusLabel ??
-    (projectedMode
-      ? formatProjectorStatusLabel(projectedMode, isDraftSynced)
-      : '雙視窗投影')
+  const visual = getStatusVisual(projectedMode, isDraftSynced, statusLabel)
+  const isStandby = projectedMode === 'standby'
+
   return (
     <section
       aria-label="雙視窗投影控制"
@@ -57,12 +89,37 @@ export function ProjectorControlCard({
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span
-          className="text-xs tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          {resolvedLabel}
-        </span>
+        <div className="flex items-center gap-2">
+          <span
+            className="text-xs tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            雙視窗投影
+          </span>
+          <span
+            data-testid="projector-status-badge"
+            data-status={
+              isStandby
+                ? 'standby'
+                : isDraftSynced
+                  ? 'synced'
+                  : 'unsynced'
+            }
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tracking-wider"
+            style={{
+              backgroundColor: visual.bgColor,
+              borderColor: visual.borderColor,
+              color: visual.textColor,
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${visual.pulse ? 'animate-pulse' : ''}`}
+              style={{ backgroundColor: visual.dotColor }}
+            />
+            {visual.label}
+          </span>
+        </div>
         <FullscreenButton
           isFullscreen={isFullscreen}
           onToggle={onToggleFullscreen}
@@ -103,8 +160,9 @@ export function ProjectorControlCard({
 
         <button
           type="button"
+          disabled={isStandby}
           onClick={onSetStandby}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           style={{
             backgroundColor: PAPER_THEME.pageBackground,
             borderColor: PAPER_THEME.frameInnerGold,
