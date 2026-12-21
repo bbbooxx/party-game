@@ -22,18 +22,18 @@ afterEach(() => {
 })
 
 describe('ScreenLinkPanel', () => {
-  it('starts collapsed when collapsible and copies the view=screen link', async () => {
+  it('copies the view=screen link and opens the screen window', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    render(<ScreenLinkPanel roomId="ROOM01" collapsible />)
-    const toggle = screen.getByRole('button', { name: '大螢幕專用連結' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('button', { name: '複製大螢幕連結' })).not.toBeInTheDocument()
+    const onOpenWindow = vi.fn()
+    render(<ScreenLinkPanel roomId="ROOM01" onOpenWindow={onOpenWindow} />)
+    expect(await screen.findByRole('img', { name: /大螢幕專用 QR Code/ })).toBeInTheDocument()
 
-    await user.click(toggle)
-    await user.click(screen.getByRole('button', { name: '複製大螢幕連結' }))
+    await user.click(screen.getByRole('button', { name: '開啟視窗' }))
+    expect(onOpenWindow).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: '複製連結' }))
     const copied = String(writeText.mock.calls[0][0])
     expect(copied).toContain('room=ROOM01')
     expect(copied).toContain('mode=projector')
@@ -57,7 +57,8 @@ describe('ScreenLinkPanel', () => {
     await user.click(host.getByRole('button', { name: '裝置互動' }))
     const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
     await user.click(within(dialog).getByRole('button', { name: '建立互動房間' }))
-    expect(within(dialog).getByRole('region', { name: '大螢幕專用連結' })).toBeInTheDocument()
+    // Screen link lives only in the roster manager, never next to the audience QR
+    expect(within(dialog).queryByRole('region', { name: '大螢幕專用連結' })).not.toBeInTheDocument()
 
     window.history.replaceState({}, '', '/?room=ROOM01&mode=projector&view=screen')
     rerender(

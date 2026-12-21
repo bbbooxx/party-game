@@ -1,7 +1,6 @@
 import {
   Crown,
   Dices,
-  ExternalLink,
   Eye,
   Hand,
   MonitorPlay,
@@ -321,13 +320,13 @@ export function RosterManagerView({
         {/* Section 1: 投影與場控 */}
         <section
           aria-label="投影與場控"
-          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+          className="grid w-full grid-cols-1 gap-4 rounded-2xl border p-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-center"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <MonitorPlay
                 className="h-4 w-4"
@@ -337,105 +336,91 @@ export function RosterManagerView({
               <h2 className="text-sm font-medium tracking-wider">投影與場控</h2>
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenProjectorWindow}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium tracking-wider transition hover:opacity-90"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              開啟房間投影視窗
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <span>觀眾端顯示分數</span>
+                <input
+                  type="checkbox"
+                  aria-label="觀眾端顯示分數"
+                  checked={roster.showScores}
+                  onChange={() =>
+                    onCommand({
+                      action: 'set_show_scores',
+                      showScores: !roster.showScores,
+                    })
+                  }
+                  className="peer sr-only"
+                />
+                <SwitchTrack checked={roster.showScores} />
+              </label>
+
+              {onToggleBuzz && (
+                <>
+                  <label
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+                    style={{
+                      backgroundColor: PAPER_THEME.pageBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                    }}
+                  >
+                    <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>開放舉手搶答</span>
+                    <input
+                      type="checkbox"
+                      aria-label="開放舉手搶答"
+                      checked={buzzEnabled}
+                      onChange={(e) => onToggleBuzz(e.target.checked)}
+                      className="peer sr-only"
+                    />
+                    <SwitchTrack checked={buzzEnabled} />
+                  </label>
+                  {buzzEnabled && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onToggleBuzzOpen && (
+                        <button
+                          type="button"
+                          onClick={onToggleBuzzOpen}
+                          className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
+                          style={{
+                            backgroundColor: buzzOpen
+                              ? '#B91C1C'
+                              : PAPER_THEME.frameOuter,
+                            borderColor: PAPER_THEME.frameInnerGold,
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          {buzzOpen ? '鎖定搶答' : '開放搶答'}
+                        </button>
+                      )}
+                      {onClearBuzz && (
+                        <button
+                          type="button"
+                          disabled={buzzCount === 0}
+                          onClick={onClearBuzz}
+                          className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{
+                            backgroundColor: PAPER_THEME.pageBackground,
+                            borderColor: PAPER_THEME.frameInnerGold,
+                            color: PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          清空順序（{buzzCount}）
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <span>觀眾端顯示分數</span>
-              <input
-                type="checkbox"
-                aria-label="觀眾端顯示分數"
-                checked={roster.showScores}
-                onChange={() =>
-                  onCommand({
-                    action: 'set_show_scores',
-                    showScores: !roster.showScores,
-                  })
-                }
-                className="peer sr-only"
-              />
-              <SwitchTrack checked={roster.showScores} />
-            </label>
-
-            {onToggleBuzz && (
-              <>
-                <label
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                  }}
-                >
-                  <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>開放舉手搶答</span>
-                  <input
-                    type="checkbox"
-                    aria-label="開放舉手搶答"
-                    checked={buzzEnabled}
-                    onChange={(e) => onToggleBuzz(e.target.checked)}
-                    className="peer sr-only"
-                  />
-                  <SwitchTrack checked={buzzEnabled} />
-                </label>
-                {buzzEnabled && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {onToggleBuzzOpen && (
-                      <button
-                        type="button"
-                        onClick={onToggleBuzzOpen}
-                        className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
-                        style={{
-                          backgroundColor: buzzOpen
-                            ? '#B91C1C'
-                            : PAPER_THEME.frameOuter,
-                          borderColor: PAPER_THEME.frameInnerGold,
-                          color: '#FFFFFF',
-                        }}
-                      >
-                        {buzzOpen ? '鎖定搶答' : '開放搶答'}
-                      </button>
-                    )}
-                    {onClearBuzz && (
-                      <button
-                        type="button"
-                        disabled={buzzCount === 0}
-                        onClick={onClearBuzz}
-                        className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{
-                          backgroundColor: PAPER_THEME.pageBackground,
-                          borderColor: PAPER_THEME.frameInnerGold,
-                          color: PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        清空順序（{buzzCount}）
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <ScreenLinkPanel roomId={roomId} />
+          <ScreenLinkPanel roomId={roomId} onOpenWindow={handleOpenProjectorWindow} />
         </section>
 
         {/* Section 2: 戰績頒獎 & 隨機抽人 (side by side on desktop) */}

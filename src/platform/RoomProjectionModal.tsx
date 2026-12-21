@@ -8,7 +8,6 @@ import {
   buildRoomRosterUrl,
   type RoomStatus,
 } from './roomSync'
-import { ScreenLinkPanel } from './ScreenLinkPanel'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 import { openRoomProjectorWindow } from './useProjectorWindow'
@@ -419,8 +418,6 @@ export function RoomProjectionModal({
                 )}
               </button>
             </div>
-
-            {roomId && <ScreenLinkPanel roomId={roomId} collapsible />}
 
             <div className="flex w-full items-center gap-2">
               <button
