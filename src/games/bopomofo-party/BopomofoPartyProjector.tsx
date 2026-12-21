@@ -31,6 +31,8 @@ export function BopomofoPartyProjector({
       if (message.gameId !== BOPOMOFO_PARTY_GAME_ID) return
       if (message.type === 'SYNC_STATE') {
         setProjectorState(message.state)
+      } else if (message.type === 'SET_STANDBY') {
+        setProjectorState(null)
       }
     })
 

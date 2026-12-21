@@ -1,14 +1,9 @@
-import {
-  Dices,
-  ExternalLink,
-  Eye,
-  RefreshCw,
-} from 'lucide-react'
+import { Dices, Eye, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FullscreenButton } from '../../platform/FullscreenButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   CUSTOM_TOPIC_OPTION,
@@ -63,7 +58,9 @@ export function EnglishWordCueApp({
   const syncChannelRef = useRef<SyncChannel<WordCueProjectorState> | null>(null)
   // Each new round starts behind a 「準備好了嗎？」 cover until the host flips it open
   const [covered, setCovered] = useState(true)
+  const [isProjecting, setIsProjecting] = useState(true)
   const coveredRef = useRef(covered)
+  const isProjectingRef = useRef(isProjecting)
   const stateRef = useRef<WordCueProjectorState>({
     mode,
     round,
@@ -85,6 +82,7 @@ export function EnglishWordCueApp({
       }
       stateRef.current = payload
       coveredRef.current = nextCovered
+      if (!isProjectingRef.current) return
       syncChannelRef.current?.postMessage({
         type: 'SYNC_STATE',
         gameId: ENGLISH_WORD_CUE_GAME_ID,
@@ -93,6 +91,24 @@ export function EnglishWordCueApp({
     },
     [],
   )
+
+  const handleToggleProjecting = useCallback(() => {
+    const next = !isProjectingRef.current
+    isProjectingRef.current = next
+    setIsProjecting(next)
+    if (!next) {
+      syncChannelRef.current?.postMessage({
+        type: 'SET_STANDBY',
+        gameId: ENGLISH_WORD_CUE_GAME_ID,
+      })
+    } else {
+      syncChannelRef.current?.postMessage({
+        type: 'SYNC_STATE',
+        gameId: ENGLISH_WORD_CUE_GAME_ID,
+        state: stateRef.current,
+      })
+    }
+  }, [])
 
   useEffect(() => {
     const channel = createSyncChannel<WordCueProjectorState>(channelName)
@@ -103,11 +119,18 @@ export function EnglishWordCueApp({
         message.type === 'PROJECTOR_READY' &&
         message.gameId === ENGLISH_WORD_CUE_GAME_ID
       ) {
-        channel.postMessage({
-          type: 'SYNC_STATE',
-          gameId: ENGLISH_WORD_CUE_GAME_ID,
-          state: stateRef.current,
-        })
+        if (!isProjectingRef.current) {
+          channel.postMessage({
+            type: 'SET_STANDBY',
+            gameId: ENGLISH_WORD_CUE_GAME_ID,
+          })
+        } else {
+          channel.postMessage({
+            type: 'SYNC_STATE',
+            gameId: ENGLISH_WORD_CUE_GAME_ID,
+            state: stateRef.current,
+          })
+        }
       }
     })
 
@@ -347,34 +370,14 @@ export function EnglishWordCueApp({
           )}
         </div>
 
-        <section
-          aria-label="雙視窗投影控制"
-          className="flex w-full flex-wrap items-center justify-center gap-2.5 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleOpenProjector}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            <span>開啟投影視窗</span>
-          </button>
-
-          <FullscreenButton
-            isFullscreen={isFullscreen}
-            onToggle={() => void toggleFullscreen()}
-            variant="inline"
-          />
-        </section>
+        <ProjectorControlCard
+          isProjecting={isProjecting}
+          onToggleProjecting={handleToggleProjecting}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => void toggleFullscreen()}
+          onOpenProjector={handleOpenProjector}
+          popupBlocked={popupBlocked}
+        />
 
         {mode === 'topic' && (
           <TopicSelector
@@ -432,16 +435,6 @@ export function EnglishWordCueApp({
             <span>含全部 26 個字母</span>
           </label>
         </section>
-
-        {popupBlocked && (
-          <p
-            role="alert"
-            className="text-center text-xs tracking-wider"
-            style={{ color: '#C53030' }}
-          >
-            瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
-          </p>
-        )}
       </div>
     </GamePageLayout>
   )

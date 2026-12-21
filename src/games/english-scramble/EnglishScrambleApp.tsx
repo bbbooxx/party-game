@@ -222,10 +222,7 @@ export function EnglishScrambleApp({
     ? 'full'
     : 'reduced'
 
-  const [projectedMode, setProjectedMode] = useState<'standby' | 'playing'>(
-    'standby',
-  )
-  const [isDraftSynced, setIsDraftSynced] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(false)
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(ENGLISH_SCRAMBLE_GAME_ID)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
@@ -233,7 +230,7 @@ export function EnglishScrambleApp({
   const syncChannelRef =
     useRef<SyncChannel<EnglishScrambleProjectorState> | null>(null)
   const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
-  const isDraftSyncedRef = useRef(false)
+  const isProjectingRef = useRef(false)
   const nextPuzzleSeqRef = useRef(1)
 
   useEffect(() => {
@@ -264,7 +261,9 @@ export function EnglishScrambleApp({
 
   const broadcastProjected = useCallback((next: ProjectedRecord) => {
     projectedRef.current = next
-    setProjectedMode(next.mode)
+    const nextProjecting = next.mode === 'playing'
+    isProjectingRef.current = nextProjecting
+    setIsProjecting(nextProjecting)
     const channel = syncChannelRef.current
     if (!channel) return
     if (next.mode === 'standby') {
@@ -281,9 +280,52 @@ export function EnglishScrambleApp({
     }
   }, [])
 
+  // Keep audience projector strictly mirrored whenever 同步投影 is ON in host mode
+  useEffect(() => {
+    if (viewMode !== 'host' || !isProjectingRef.current) return
+    const next: ProjectedRecord = {
+      mode: 'playing',
+      answer: puzzle.answer,
+      puzzleKey,
+      layoutMode,
+      caseMode,
+      layout,
+      wordLengths: puzzle.wordLengths,
+      showWordLengths: true,
+      showFirstLetter,
+      showHintText,
+      hintText: activeHintText,
+      meaning: activeMeaning,
+      phase,
+      revealRunId,
+      motionPreference,
+    }
+    projectedRef.current = next
+    syncChannelRef.current?.postMessage({
+      type: 'SYNC_STATE',
+      gameId: ENGLISH_SCRAMBLE_GAME_ID,
+      state: toSafeProjectorState(next),
+    })
+  }, [
+    activeHintText,
+    activeMeaning,
+    caseMode,
+    isProjecting,
+    layout,
+    layoutMode,
+    motionPreference,
+    phase,
+    puzzle.answer,
+    puzzle.wordLengths,
+    puzzleKey,
+    revealRunId,
+    showFirstLetter,
+    showHintText,
+    viewMode,
+  ])
+
   const markDraftUnsynced = useCallback(() => {
-    isDraftSyncedRef.current = false
-    setIsDraftSynced(false)
+    // No-op: ADR 0003 keeps audience projector mirrored when 同步投影 is ON
   }, [])
 
   const sanitizedPreview = sanitizeEnglishInput(rawInput, MAX_ENGLISH_LETTERS)
@@ -307,7 +349,11 @@ export function EnglishScrambleApp({
     motionPreference,
   })
 
-  const handlePushToProjector = useCallback(() => {
+  const handleToggleProjecting = useCallback(() => {
+    if (isProjectingRef.current) {
+      broadcastProjected({ mode: 'standby' })
+      return
+    }
     const next: ProjectedRecord = {
       mode: 'playing',
       answer: puzzle.answer,
@@ -327,8 +373,6 @@ export function EnglishScrambleApp({
     }
     setPhase('scrambled')
     setIsCovered(false)
-    isDraftSyncedRef.current = true
-    setIsDraftSynced(true)
     broadcastProjected(next)
   }, [
     activeHintText,
@@ -346,19 +390,13 @@ export function EnglishScrambleApp({
     showHintText,
   ])
 
-  const handleSetStandby = useCallback(() => {
-    isDraftSyncedRef.current = false
-    setIsDraftSynced(false)
-    broadcastProjected({ mode: 'standby' })
-  }, [broadcastProjected])
-
   const handleReveal = useCallback(() => {
     const nextRunId = revealRunId + 1
     setPhase('revealed')
     setRevealRunId(nextRunId)
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         phase: 'revealed',
@@ -371,7 +409,7 @@ export function EnglishScrambleApp({
     setPhase('scrambled')
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         phase: 'scrambled',
@@ -390,7 +428,7 @@ export function EnglishScrambleApp({
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         puzzleKey: nextKey,
@@ -407,7 +445,7 @@ export function EnglishScrambleApp({
       setBoard((prev) => ({ ...prev, layout: nextLayout }))
 
       const current = projectedRef.current
-      if (current.mode === 'playing' && isDraftSyncedRef.current) {
+      if (current.mode === 'playing' && isProjectingRef.current) {
         broadcastProjected({
           ...current,
           caseMode: nextCase,
@@ -425,7 +463,7 @@ export function EnglishScrambleApp({
       setBoard((prev) => ({ ...prev, layout: nextLayout }))
 
       const current = projectedRef.current
-      if (current.mode === 'playing' && isDraftSyncedRef.current) {
+      if (current.mode === 'playing' && isProjectingRef.current) {
         broadcastProjected({
           ...current,
           layoutMode: nextLayoutMode,
@@ -446,7 +484,7 @@ export function EnglishScrambleApp({
       if (key === 'showHintText') setShowHintText(nextText)
 
       const current = projectedRef.current
-      if (current.mode === 'playing' && isDraftSyncedRef.current) {
+      if (current.mode === 'playing' && isProjectingRef.current) {
         broadcastProjected({
           ...current,
           showFirstLetter: nextFirst,
@@ -462,7 +500,7 @@ export function EnglishScrambleApp({
     setEnableRevealAnimation(nextEnabled)
     const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         motionPreference: nextPref,
@@ -533,8 +571,6 @@ export function EnglishScrambleApp({
     setActiveMeaning(picked.meaning ?? '')
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-    isDraftSyncedRef.current = true
-    setIsDraftSynced(true)
     broadcastProjected({
       mode: 'playing',
       answer: nextPuzzle.answer,
@@ -593,8 +629,9 @@ export function EnglishScrambleApp({
           if (nextMode === 'solo') {
             setIsCovered(true)
             // Decouple solo play from projector / 裝置互動 pushes
-            isDraftSyncedRef.current = false
-            setIsDraftSynced(false)
+            if (isProjectingRef.current) {
+              broadcastProjected({ mode: 'standby' })
+            }
             if (caseMode === 'preserve') {
               handleSelectCaseMode('upper')
             }
@@ -826,13 +863,11 @@ export function EnglishScrambleApp({
         {/* Device projection controls (Host only) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
-            projectedMode={projectedMode}
-            isDraftSynced={isDraftSynced}
+            isProjecting={isProjecting}
+            onToggleProjecting={handleToggleProjecting}
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}
-            onPushToProjector={handlePushToProjector}
-            onSetStandby={handleSetStandby}
             popupBlocked={popupBlocked}
           >
             {/* Host-only answer preview */}

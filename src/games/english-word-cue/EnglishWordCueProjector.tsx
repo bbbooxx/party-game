@@ -31,6 +31,8 @@ export function EnglishWordCueProjector({
       if (message.gameId !== ENGLISH_WORD_CUE_GAME_ID) return
       if (message.type === 'SYNC_STATE') {
         setProjectorState(message.state)
+      } else if (message.type === 'SET_STANDBY') {
+        setProjectorState(null)
       }
     })
 

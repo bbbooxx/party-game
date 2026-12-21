@@ -40,9 +40,11 @@ export function LiveVoteApp({
   const [stageState, setStageState] = useState<LiveVoteProjectorState>({
     mode: 'standby',
   })
+  const [isProjecting, setIsProjecting] = useState(true)
 
   const channelRef = useRef<SyncChannel<LiveVoteProjectorState> | null>(null)
   const stageStateRef = useRef<LiveVoteProjectorState>(stageState)
+  const isProjectingRef = useRef(isProjecting)
   const votesByClientRef = useRef<Record<string, VoterRecord>>({})
   const showVoterNamesRef = useRef<boolean>(showVoterNames)
   const roundSeqRef = useRef(0)
@@ -53,7 +55,7 @@ export function LiveVoteApp({
   const broadcastState = useCallback((next: LiveVoteProjectorState) => {
     stageStateRef.current = next
     setStageState(next)
-    if (next.mode === 'standby') {
+    if (!isProjectingRef.current || next.mode === 'standby') {
       channelRef.current?.postMessage({
         type: 'SET_STANDBY',
         gameId: LIVE_VOTE_GAME_ID,
@@ -67,6 +69,24 @@ export function LiveVoteApp({
     }
   }, [])
 
+  const handleToggleProjecting = useCallback(() => {
+    const next = !isProjectingRef.current
+    isProjectingRef.current = next
+    setIsProjecting(next)
+    if (!next || stageStateRef.current.mode === 'standby') {
+      channelRef.current?.postMessage({
+        type: 'SET_STANDBY',
+        gameId: LIVE_VOTE_GAME_ID,
+      })
+    } else {
+      channelRef.current?.postMessage({
+        type: 'SYNC_STATE',
+        gameId: LIVE_VOTE_GAME_ID,
+        state: stageStateRef.current,
+      })
+    }
+  }, [])
+
   useEffect(() => {
     const channel = createSyncChannel<LiveVoteProjectorState>(channelName)
     channelRef.current = channel
@@ -74,7 +94,7 @@ export function LiveVoteApp({
       if (message.gameId !== LIVE_VOTE_GAME_ID) return
       if (message.type === 'PROJECTOR_READY') {
         const current = stageStateRef.current
-        if (current.mode === 'standby') {
+        if (!isProjectingRef.current || current.mode === 'standby') {
           channel.postMessage({
             type: 'SET_STANDBY',
             gameId: LIVE_VOTE_GAME_ID,
@@ -274,21 +294,22 @@ export function LiveVoteApp({
         </button>
       </div>
 
-      {/* Dual-window projector controls */}
+      {/* Device projection controls */}
       <ProjectorControlCard
-        projectedMode={stageState.mode === 'standby' ? 'standby' : 'playing'}
-        isDraftSynced
+        isProjecting={isProjecting}
+        onToggleProjecting={handleToggleProjecting}
         statusLabel={
-          stageState.mode === 'standby'
+          !isProjecting
             ? '待機中'
-            : stageState.mode === 'voting'
-              ? `投票進行中・已收 ${stageState.totalVotes} 票`
-              : `已揭曉・共 ${stageState.totalVotes} 票`
+            : stageState.mode === 'standby'
+              ? '待機中'
+              : stageState.mode === 'voting'
+                ? `投票進行中・已收 ${stageState.totalVotes} 票`
+                : `已揭曉・共 ${stageState.totalVotes} 票`
         }
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={openProjector}
-        onSetStandby={handleResetStandby}
         popupBlocked={popupBlocked}
       >
         <p

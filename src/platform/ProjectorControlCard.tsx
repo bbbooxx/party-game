@@ -1,84 +1,37 @@
-import { ExternalLink, Monitor, MonitorOff } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FullscreenButton } from './FullscreenButton'
+import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 
-interface StatusVisual {
-  label: string
-  dotColor: string
-  bgColor: string
-  textColor: string
-  borderColor: string
-  pulse: boolean
-}
-
-function getStatusVisual(
-  projectedMode: 'standby' | 'playing' | undefined,
-  isDraftSynced: boolean,
-  customLabel?: string,
-): StatusVisual {
-  if (projectedMode === 'playing' && isDraftSynced) {
-    return {
-      label: customLabel ?? '投影中・已同步',
-      dotColor: '#16A34A',
-      bgColor: '#F0FDF4',
-      textColor: '#166534',
-      borderColor: '#BBF7D0',
-      pulse: true,
-    }
-  }
-  if (projectedMode === 'playing' && !isDraftSynced) {
-    return {
-      label: customLabel ?? '草稿未推送',
-      dotColor: '#D97706',
-      bgColor: '#FFFBEB',
-      textColor: '#92400E',
-      borderColor: '#FDE68A',
-      pulse: false,
-    }
-  }
-  return {
-    label: customLabel ?? '待機中',
-    dotColor: '#9CA3AF',
-    bgColor: PAPER_THEME.pageBackground,
-    textColor: PAPER_THEME.inkMuted,
-    borderColor: PAPER_THEME.frameInnerGold,
-    pulse: false,
-  }
-}
-
 export interface ProjectorControlCardProps {
+  /** Whether the audience projector mirrors the host in real time (ON) or shows standby (OFF) */
+  isProjecting: boolean
+  onToggleProjecting: () => void
+  /** Optional custom status text inside the indicator pill (e.g. live vote count) */
   statusLabel?: string
-  projectedMode?: 'standby' | 'playing'
-  isDraftSynced?: boolean
   isFullscreen: boolean
   onToggleFullscreen: () => void
   onOpenProjector: () => void
-  onPushToProjector?: () => void
-  onSetStandby: () => void
   popupBlocked: boolean
   children?: ReactNode
 }
 
 /**
- * Shared dual-window projector control card used by all Host Console games.
- * Shows a color-coded status indicator pill and disables 回到待機 while already in standby.
+ * Shared device projection control card used across all 7 games (ADR 0003).
+ * Provides a single 同步投影 switch: ON mirrors host live; OFF keeps viewers on standby.
  */
 export function ProjectorControlCard({
+  isProjecting,
+  onToggleProjecting,
   statusLabel,
-  projectedMode,
-  isDraftSynced = false,
   isFullscreen,
   onToggleFullscreen,
   onOpenProjector,
-  onPushToProjector,
-  onSetStandby,
   popupBlocked,
   children,
 }: ProjectorControlCardProps) {
-  const visual = getStatusVisual(projectedMode, isDraftSynced, statusLabel)
-  const isStandby = projectedMode === 'standby'
-  const isSynced = projectedMode === 'playing' && isDraftSynced
+  const pillLabel = statusLabel ?? (isProjecting ? '投影中' : '待機中')
 
   return (
     <section
@@ -99,82 +52,77 @@ export function ProjectorControlCard({
           </span>
           <span
             data-testid="projector-status-badge"
-            data-status={
-              isStandby
-                ? 'standby'
-                : isDraftSynced
-                  ? 'synced'
-                  : 'unsynced'
-            }
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tracking-wider"
+            data-status={isProjecting ? 'projecting' : 'standby'}
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tracking-wider whitespace-nowrap"
             style={{
-              backgroundColor: visual.bgColor,
-              borderColor: visual.borderColor,
-              color: visual.textColor,
+              backgroundColor: isProjecting
+                ? '#F0FDF4'
+                : PAPER_THEME.pageBackground,
+              borderColor: isProjecting
+                ? '#BBF7D0'
+                : PAPER_THEME.frameInnerGold,
+              color: isProjecting ? '#166534' : PAPER_THEME.inkMuted,
             }}
           >
             <span
               aria-hidden="true"
-              className={`h-2 w-2 rounded-full ${visual.pulse ? 'animate-pulse' : ''}`}
-              style={{ backgroundColor: visual.dotColor }}
+              className={`h-2 w-2 rounded-full ${isProjecting ? 'animate-pulse' : ''}`}
+              style={{
+                backgroundColor: isProjecting ? '#16A34A' : '#9CA3AF',
+              }}
             />
-            {visual.label}
+            {pillLabel}
           </span>
         </div>
-        <FullscreenButton
-          isFullscreen={isFullscreen}
-          onToggle={onToggleFullscreen}
-          variant="inline"
-        />
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onOpenProjector}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-          style={{
-            backgroundColor: PAPER_THEME.pageBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>開啟投影視窗</span>
-        </button>
-
-        {onPushToProjector && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={isSynced}
-            onClick={onPushToProjector}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={onOpenProjector}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
-              backgroundColor: PAPER_THEME.frameOuter,
+              backgroundColor: PAPER_THEME.pageBackground,
               borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.canvasBackground,
+              color: PAPER_THEME.inkDefault,
             }}
           >
-            <Monitor className="h-4 w-4" aria-hidden="true" />
-            <span>推送目前草稿</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>開啟投影視窗</span>
           </button>
-        )}
-
-        <button
-          type="button"
-          disabled={isStandby}
-          onClick={onSetStandby}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-          style={{
-            backgroundColor: PAPER_THEME.pageBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        >
-          <MonitorOff className="h-4 w-4" aria-hidden="true" />
-          <span>回到待機</span>
-        </button>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={onToggleFullscreen}
+            variant="inline"
+          />
+        </div>
       </div>
+
+      <label
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+          color: PAPER_THEME.inkDefault,
+        }}
+      >
+        <span>
+          同步投影
+          <span
+            className="ml-2 text-xs"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            {isProjecting ? '與主持人即時一致' : '觀眾端待機中'}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          aria-label="同步投影"
+          checked={isProjecting}
+          onChange={onToggleProjecting}
+          className="peer sr-only"
+        />
+        <SwitchTrack checked={isProjecting} />
+      </label>
 
       {popupBlocked && (
         <p

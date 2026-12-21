@@ -128,6 +128,7 @@ export function FlashMathApp({
   const [countdownValue, setCountdownValue] = useState<3 | 2 | 1>(3)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const [playRunId, setPlayRunId] = useState(0)
+  const [isProjecting, setIsProjecting] = useState(true)
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(FLASH_MATH_GAME_ID)
 
@@ -139,6 +140,7 @@ export function FlashMathApp({
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
   const viewModeRef = useRef<AppViewMode>(viewMode)
+  const isProjectingRef = useRef(isProjecting)
 
   const clearScheduledTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -148,14 +150,33 @@ export function FlashMathApp({
   }, [])
 
   const pushState = useCallback((snapshot: PlaybackSnapshot) => {
-    if (viewModeRef.current === 'solo') return
     const safeState = toSafeProjectorState(snapshot)
     latestSafeStateRef.current = safeState
+    if (viewModeRef.current === 'solo' || !isProjectingRef.current) return
     channelRef.current?.postMessage({
       type: 'SYNC_STATE',
       gameId: FLASH_MATH_GAME_ID,
       state: safeState,
     })
+  }, [])
+
+  const handleToggleProjecting = useCallback(() => {
+    const next = !isProjectingRef.current
+    isProjectingRef.current = next
+    setIsProjecting(next)
+    if (!next) {
+      channelRef.current?.postMessage({
+        type: 'SYNC_STATE',
+        gameId: FLASH_MATH_GAME_ID,
+        state: { phase: 'standby' },
+      })
+    } else {
+      channelRef.current?.postMessage({
+        type: 'SYNC_STATE',
+        gameId: FLASH_MATH_GAME_ID,
+        state: latestSafeStateRef.current,
+      })
+    }
   }, [])
 
   const handleSelectViewMode = useCallback(
@@ -209,7 +230,9 @@ export function FlashMathApp({
         channel.postMessage({
           type: 'SYNC_STATE',
           gameId: FLASH_MATH_GAME_ID,
-          state: latestSafeStateRef.current,
+          state: isProjectingRef.current
+            ? latestSafeStateRef.current
+            : { phase: 'standby' },
         })
       }
     })
@@ -298,17 +321,6 @@ export function FlashMathApp({
       phase: 'revealed',
       countdownValue: 1,
       currentStepIndex: round.steps.length - 1,
-      playRunId,
-      round,
-    })
-  }
-
-  const handleStandby = () => {
-    clearScheduledTimer()
-    applyAndPushState({
-      phase: 'standby',
-      countdownValue: 3,
-      currentStepIndex: 0,
       playRunId,
       round,
     })
@@ -441,15 +453,14 @@ export function FlashMathApp({
         </button>
       </section>
 
-      {/* Dual-window projector controls (Host Console only) */}
+      {/* Device projection controls (Host Console only) */}
       {viewMode === 'host' && (
         <ProjectorControlCard
-          projectedMode={phase === 'standby' ? 'standby' : 'playing'}
-          isDraftSynced
+          isProjecting={isProjecting}
+          onToggleProjecting={handleToggleProjecting}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}
-          onSetStandby={handleStandby}
           popupBlocked={popupBlocked}
         />
       )}

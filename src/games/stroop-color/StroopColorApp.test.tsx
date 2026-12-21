@@ -139,8 +139,14 @@ describe('StroopColorApp', () => {
       projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
     ).toBeInTheDocument()
 
-    // Clicking 下一題 draws and syncs directly to projector without answer text
+    // While 同步投影 is OFF, clicking 下一題 keeps projector in standby
     fireEvent.click(host.getByRole('button', { name: /下一題/ }))
+    expect(
+      projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
+    ).toBeInTheDocument()
+
+    // Turning 同步投影 ON immediately mirrors current card without answer text
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(projector.getByTestId('stroop-word').textContent).toBe(
       host.getByTestId('stroop-word').textContent,
     )
@@ -148,7 +154,7 @@ describe('StroopColorApp', () => {
       projector.queryByTestId('stroop-host-answer'),
     ).not.toBeInTheDocument()
 
-    // Clicking 下一題 again advances both host and projector in 1 click
+    // Clicking 下一題 advances both host and projector in 1 click
     const pushedWordBefore = projector
       .getByRole('region', { name: '不可以色色投影舞台' })
       .getAttribute('data-card-id')
@@ -159,8 +165,8 @@ describe('StroopColorApp', () => {
         .getAttribute('data-card-id'),
     ).not.toBe(pushedWordBefore)
 
-    // Clicking 回到待機 returns projector to standby
-    fireEvent.click(host.getByRole('button', { name: /回到待機/ }))
+    // Turning 同步投影 OFF returns projector to standby
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(
       projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
     ).toBeInTheDocument()

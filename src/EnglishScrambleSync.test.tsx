@@ -140,8 +140,8 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文投影待機畫面' }),
     ).toBeInTheDocument()
 
-    // Push to projector -> enters scrambled phase with zero spoilers
-    fireEvent.click(host.getByRole('button', { name: /推送目前草稿/ }))
+    // Turn 同步投影 ON -> enters scrambled phase with zero spoilers
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
@@ -222,8 +222,8 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
 
-    // Clicking 回到待機 returns projector to standby
-    fireEvent.click(host.getByRole('button', { name: /回到待機/ }))
+    // Turning 同步投影 OFF returns projector to standby
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文投影待機畫面' }),
     ).toBeInTheDocument()

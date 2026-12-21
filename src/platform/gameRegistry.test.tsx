@@ -110,85 +110,80 @@ describe('ModeToggleBar & SoloHostModeToggle', () => {
 })
 
 describe('ProjectorControlCard', () => {
-  it('formats standby, synced, and unsynced draft labels consistently', () => {
+  it('displays 待機中 / 投影中 pill and toggles 同步投影 switch cleanly (ADR 0003)', () => {
+    const onToggle = vi.fn()
     const noop = () => {}
     const { rerender } = render(
       <ProjectorControlCard
-        projectedMode="standby"
-        isDraftSynced={false}
+        isProjecting={false}
+        onToggleProjecting={onToggle}
         isFullscreen={false}
         onToggleFullscreen={noop}
         onOpenProjector={noop}
-        onSetStandby={noop}
         popupBlocked={false}
       />,
     )
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
       '待機中',
     )
-    expect(screen.getByRole('button', { name: /回到待機/ })).toBeDisabled()
+    expect(screen.getByTestId('projector-status-badge')).toHaveAttribute(
+      'data-status',
+      'standby',
+    )
+    const toggle = screen.getByRole('checkbox', { name: '同步投影' })
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+
+    expect(
+      screen.queryByRole('button', { name: /推送目前草稿|回到待機/ }),
+    ).not.toBeInTheDocument()
 
     rerender(
       <ProjectorControlCard
-        projectedMode="playing"
-        isDraftSynced
+        isProjecting
+        onToggleProjecting={onToggle}
         isFullscreen={false}
         onToggleFullscreen={noop}
         onOpenProjector={noop}
-        onSetStandby={noop}
         popupBlocked={false}
       />,
     )
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
-      '投影中・已同步',
+      '投影中',
     )
-    expect(screen.getByRole('button', { name: /回到待機/ })).toBeEnabled()
-
-    rerender(
-      <ProjectorControlCard
-        projectedMode="playing"
-        isDraftSynced={false}
-        isFullscreen={false}
-        onToggleFullscreen={noop}
-        onOpenProjector={noop}
-        onSetStandby={noop}
-        popupBlocked={false}
-      />,
+    expect(screen.getByTestId('projector-status-badge')).toHaveAttribute(
+      'data-status',
+      'projecting',
     )
-    expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
-      '草稿未推送',
-    )
+    expect(screen.getByRole('checkbox', { name: '同步投影' })).toBeChecked()
   })
 
-  it('triggers projector actions and renders popupBlocked alert when set', () => {
+  it('triggers openProjector and renders popupBlocked alert when set', () => {
     const onOpen = vi.fn()
-    const onPush = vi.fn()
-    const onStandby = vi.fn()
+    const onToggle = vi.fn()
     const onFullscreen = vi.fn()
 
     render(
       <ProjectorControlCard
-        projectedMode="playing"
-        isDraftSynced={false}
+        isProjecting
+        onToggleProjecting={onToggle}
+        statusLabel="投票進行中・已收 3 票"
         isFullscreen={false}
         onToggleFullscreen={onFullscreen}
         onOpenProjector={onOpen}
-        onPushToProjector={onPush}
-        onSetStandby={onStandby}
         popupBlocked
       />,
     )
 
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
-      '草稿未推送',
+      '投票進行中・已收 3 票',
     )
     fireEvent.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
-    fireEvent.click(screen.getByRole('button', { name: /推送目前草稿/ }))
-    fireEvent.click(screen.getByRole('button', { name: /回到待機/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '同步投影' }))
 
     expect(onOpen).toHaveBeenCalledTimes(1)
-    expect(onPush).toHaveBeenCalledTimes(1)
-    expect(onStandby).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent('阻擋了彈出視窗')
   })
 })

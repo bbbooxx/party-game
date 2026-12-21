@@ -211,10 +211,7 @@ export function TextDisassembleApp({
   const motionPreference: MotionPreference = enableRevealAnimation
     ? 'full'
     : 'reduced'
-  const [projectedMode, setProjectedMode] = useState<'standby' | 'playing'>(
-    'standby',
-  )
-  const [isDraftSynced, setIsDraftSynced] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(false)
   const { popupBlocked, openProjector: handleOpenProjector } =
     useProjectorWindow(TEXT_DISASSEMBLE_GAME_ID)
 
@@ -222,7 +219,7 @@ export function TextDisassembleApp({
     null,
   )
   const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
-  const isDraftSyncedRef = useRef(false)
+  const isProjectingRef = useRef(false)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
@@ -253,7 +250,9 @@ export function TextDisassembleApp({
 
   const broadcastProjected = useCallback((next: ProjectedRecord) => {
     projectedRef.current = next
-    setProjectedMode(next.mode)
+    const nextProjecting = next.mode === 'playing'
+    isProjectingRef.current = nextProjecting
+    setIsProjecting(nextProjecting)
     const channel = syncChannelRef.current
     if (!channel) return
     if (next.mode === 'standby') {
@@ -270,9 +269,44 @@ export function TextDisassembleApp({
     }
   }, [])
 
+  // Keep audience projector strictly mirrored whenever 同步投影 is ON in host mode
+  useEffect(() => {
+    if (viewMode !== 'host' || !isProjectingRef.current) return
+    const next: ProjectedRecord = {
+      mode: 'playing',
+      answerChars: Array.from(activeWord),
+      layout,
+      colorByChar: settings.colorByChar,
+      showCharCount: settings.showCharCount,
+      charCount:
+        charTrees.length > 0 ? charTrees.length : Array.from(activeWord).length,
+      phase,
+      revealRunId,
+      skipColorPhase,
+      motionPreference,
+    }
+    projectedRef.current = next
+    syncChannelRef.current?.postMessage({
+      type: 'SYNC_STATE',
+      gameId: TEXT_DISASSEMBLE_GAME_ID,
+      state: toSafeProjectorState(next),
+    })
+  }, [
+    activeWord,
+    charTrees.length,
+    isProjecting,
+    layout,
+    motionPreference,
+    phase,
+    revealRunId,
+    settings.colorByChar,
+    settings.showCharCount,
+    skipColorPhase,
+    viewMode,
+  ])
+
   const markDraftUnsynced = useCallback(() => {
-    isDraftSyncedRef.current = false
-    setIsDraftSynced(false)
+    // No-op: ADR 0003 keeps audience projector mirrored when 同步投影 is ON
   }, [])
 
   const activeParts = getPartsFromTrees(charTrees, initialPreset.parts)
@@ -290,14 +324,19 @@ export function TextDisassembleApp({
       setIsCovered(true)
       setIsTweakExpanded(false)
       // Decouple solo play from projector / 裝置互動 pushes
-      isDraftSyncedRef.current = false
-      setIsDraftSynced(false)
+      if (isProjectingRef.current) {
+        broadcastProjected({ mode: 'standby' })
+      }
     } else {
       setIsCovered(false)
     }
-  }, [viewMode])
+  }, [broadcastProjected, viewMode])
 
-  const handlePushToProjector = useCallback(() => {
+  const handleToggleProjecting = useCallback(() => {
+    if (isProjectingRef.current) {
+      broadcastProjected({ mode: 'standby' })
+      return
+    }
     const next: ProjectedRecord = {
       mode: 'playing',
       answerChars: Array.from(activeWord),
@@ -312,8 +351,6 @@ export function TextDisassembleApp({
     }
     setPhase('scrambled')
     setIsCovered(false)
-    isDraftSyncedRef.current = true
-    setIsDraftSynced(true)
     broadcastProjected(next)
   }, [
     activeCharCount,
@@ -332,7 +369,7 @@ export function TextDisassembleApp({
       const nextEnabled = !prev
       const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
       const current = projectedRef.current
-      if (isDraftSyncedRef.current && current.mode === 'playing') {
+      if (isProjectingRef.current && current.mode === 'playing') {
         broadcastProjected({
           ...current,
           motionPreference: nextPref,
@@ -342,19 +379,13 @@ export function TextDisassembleApp({
     })
   }, [broadcastProjected])
 
-  const handleSetStandby = useCallback(() => {
-    isDraftSyncedRef.current = false
-    setIsDraftSynced(false)
-    broadcastProjected({ mode: 'standby' })
-  }, [broadcastProjected])
-
   const handleReveal = useCallback(() => {
     setSkipColorPhase(settings.colorByChar)
     setPhase('revealed')
     setRevealRunId((id) => id + 1)
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         phase: 'revealed',
@@ -368,7 +399,7 @@ export function TextDisassembleApp({
     setPhase('scrambled')
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         phase: 'scrambled',
@@ -384,7 +415,7 @@ export function TextDisassembleApp({
     setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
 
     const current = projectedRef.current
-    if (current.mode === 'playing' && isDraftSyncedRef.current) {
+    if (current.mode === 'playing' && isProjectingRef.current) {
       broadcastProjected({
         ...current,
         layout: nextLayout,
@@ -473,7 +504,7 @@ export function TextDisassembleApp({
         setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
       } else if (key === 'colorByChar' || key === 'showCharCount') {
         const current = projectedRef.current
-        if (current.mode === 'playing' && isDraftSyncedRef.current) {
+        if (current.mode === 'playing' && isProjectingRef.current) {
           broadcastProjected({
             ...current,
             [key]: nextValue,
@@ -560,8 +591,6 @@ export function TextDisassembleApp({
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
     setPuzzleBoard({ trees: result.chars, layout: nextLayout })
-    isDraftSyncedRef.current = true
-    setIsDraftSynced(true)
     broadcastProjected({
       mode: 'playing',
       answerChars: nextChars,
@@ -848,13 +877,11 @@ export function TextDisassembleApp({
         {/* Device projection controls (Host Console only) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
-            projectedMode={projectedMode}
-            isDraftSynced={isDraftSynced}
+            isProjecting={isProjecting}
+            onToggleProjecting={handleToggleProjecting}
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}
-            onPushToProjector={handlePushToProjector}
-            onSetStandby={handleSetStandby}
             popupBlocked={popupBlocked}
           />
         )}

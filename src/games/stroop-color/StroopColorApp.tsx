@@ -56,17 +56,19 @@ export function StroopColorApp({
   )
   const [isCovered, setIsCovered] = useState(startCovered)
   const [autoPlaying, setAutoPlaying] = useState(false)
-  const [projectedMode, setProjectedMode] = useState<'standby' | 'playing'>(
-    'standby',
-  )
-  const [isDraftSynced, setIsDraftSynced] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(false)
 
   const channelRef = useRef<SyncChannel<StroopProjectorState> | null>(null)
   const projectedRef = useRef<StroopProjectorState>({ mode: 'standby' })
   const viewModeRef = useRef<AppViewMode>(viewMode)
   const configRef = useRef<StroopConfig>(config)
   const cardRef = useRef<StroopCard>(card)
+  const isProjectingRef = useRef(isProjecting)
   const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    isProjectingRef.current = isProjecting
+  }, [isProjecting])
 
   useEffect(() => {
     viewModeRef.current = viewMode
@@ -93,7 +95,6 @@ export function StroopColorApp({
 
   const broadcastProjected = useCallback((next: StroopProjectorState) => {
     projectedRef.current = next
-    setProjectedMode(next.mode)
     if (next.mode === 'standby') {
       channelRef.current?.postMessage({
         type: 'SET_STANDBY',
@@ -155,12 +156,21 @@ export function StroopColorApp({
     }
   }, [broadcastProjected, clearAutoTimer])
 
-  const handleSetStandby = useCallback(() => {
-    clearAutoTimer()
-    setAutoPlaying(false)
-    setIsDraftSynced(false)
-    broadcastProjected({ mode: 'standby' })
-  }, [broadcastProjected, clearAutoTimer])
+  const handleToggleProjecting = useCallback(() => {
+    const next = !isProjectingRef.current
+    isProjectingRef.current = next
+    setIsProjecting(next)
+    if (!next) {
+      broadcastProjected({ mode: 'standby' })
+      return
+    }
+    setIsCovered(false)
+    broadcastProjected({
+      mode: 'playing',
+      card: toSafeStroopCard(cardRef.current),
+      autoPlaying,
+    })
+  }, [autoPlaying, broadcastProjected])
 
   const handleSelectViewMode = useCallback(
     (nextMode: AppViewMode) => {
@@ -171,12 +181,14 @@ export function StroopColorApp({
       viewModeRef.current = nextMode
       if (nextMode === 'solo') {
         setIsCovered(true)
-        setIsDraftSynced(false)
+        isProjectingRef.current = false
+        setIsProjecting(false)
+        broadcastProjected({ mode: 'standby' })
       } else {
         setIsCovered(false)
       }
     },
-    [clearAutoTimer, viewMode],
+    [broadcastProjected, clearAutoTimer, viewMode],
   )
 
   const handleDrawDraft = useCallback(() => {
@@ -186,8 +198,14 @@ export function StroopColorApp({
     cardRef.current = nextCard
     setCard(nextCard)
     setIsCovered(false)
-    setIsDraftSynced(false)
-  }, [clearAutoTimer])
+    if (viewModeRef.current === 'host' && isProjectingRef.current) {
+      broadcastProjected({
+        mode: 'playing',
+        card: toSafeStroopCard(nextCard),
+        autoPlaying: false,
+      })
+    }
+  }, [broadcastProjected, clearAutoTimer])
 
   const handleNextAndPush = useCallback(() => {
     clearAutoTimer()
@@ -196,12 +214,13 @@ export function StroopColorApp({
     cardRef.current = nextCard
     setCard(nextCard)
     setIsCovered(false)
-    setIsDraftSynced(true)
-    broadcastProjected({
-      mode: 'playing',
-      card: toSafeStroopCard(nextCard),
-      autoPlaying: false,
-    })
+    if (viewModeRef.current === 'host' && isProjectingRef.current) {
+      broadcastProjected({
+        mode: 'playing',
+        card: toSafeStroopCard(nextCard),
+        autoPlaying: false,
+      })
+    }
   }, [broadcastProjected, clearAutoTimer])
 
   const startAutoPlay = useCallback(() => {
@@ -214,8 +233,7 @@ export function StroopColorApp({
     setIsCovered(false)
     setAutoPlaying(true)
 
-    if (viewModeRef.current === 'host') {
-      setIsDraftSynced(true)
+    if (viewModeRef.current === 'host' && isProjectingRef.current) {
       broadcastProjected({
         mode: 'playing',
         card: toSafeStroopCard(firstCard),
@@ -228,8 +246,7 @@ export function StroopColorApp({
       const nextCard = drawStroopCard(configRef.current, cardRef.current)
       cardRef.current = nextCard
       setCard(nextCard)
-      if (viewModeRef.current === 'host') {
-        setIsDraftSynced(true)
+      if (viewModeRef.current === 'host' && isProjectingRef.current) {
         broadcastProjected({
           mode: 'playing',
           card: toSafeStroopCard(nextCard),
@@ -253,8 +270,7 @@ export function StroopColorApp({
           const nextCard = drawStroopCard(configRef.current, cardRef.current)
           cardRef.current = nextCard
           setCard(nextCard)
-          if (viewModeRef.current === 'host') {
-            setIsDraftSynced(true)
+          if (viewModeRef.current === 'host' && isProjectingRef.current) {
             broadcastProjected({
               mode: 'playing',
               card: toSafeStroopCard(nextCard),
@@ -269,7 +285,13 @@ export function StroopColorApp({
         const nextCard = drawStroopCard(nextConfig, cardRef.current)
         cardRef.current = nextCard
         setCard(nextCard)
-        setIsDraftSynced(false)
+        if (viewModeRef.current === 'host' && isProjectingRef.current) {
+          broadcastProjected({
+            mode: 'playing',
+            card: toSafeStroopCard(nextCard),
+            autoPlaying: false,
+          })
+        }
       }
     },
     [autoPlaying, broadcastProjected, clearAutoTimer],
@@ -388,12 +410,11 @@ export function StroopColorApp({
       {/* Device projection controls (Host Console only) */}
       {viewMode === 'host' && (
         <ProjectorControlCard
-          projectedMode={projectedMode}
-          isDraftSynced={isDraftSynced}
+          isProjecting={isProjecting}
+          onToggleProjecting={handleToggleProjecting}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={openProjector}
-          onSetStandby={handleSetStandby}
           popupBlocked={popupBlocked}
         >
           <div
