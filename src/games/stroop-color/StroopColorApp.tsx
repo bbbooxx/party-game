@@ -1,8 +1,7 @@
-import { Dices, Eye, Pause, Play } from 'lucide-react'
+import { Dices, Eye, EyeOff, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { STROOP_COLOR_GAME_ID } from '../../platform/games'
-import { SoloHostModeToggle } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
@@ -14,10 +13,6 @@ import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
-import {
-  type AppViewMode,
-  resolveInitialViewMode,
-} from '../../platform/viewMode'
 import { StroopStage } from './components/StroopStage'
 import {
   DEFAULT_STROOP_CONFIG,
@@ -49,18 +44,17 @@ export function StroopColorApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
   startCovered = true,
 }: StroopColorAppProps) {
-  const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [config, setConfig] = useState<StroopConfig>(DEFAULT_STROOP_CONFIG)
   const [card, setCard] = useState<StroopCard>(() =>
     drawStroopCard(DEFAULT_STROOP_CONFIG),
   )
   const [isCovered, setIsCovered] = useState(startCovered)
+  const [showAnswer, setShowAnswer] = useState(false)
   const [autoPlaying, setAutoPlaying] = useState(false)
   const [isProjecting, setIsProjecting] = useState(false)
 
   const channelRef = useRef<SyncChannel<StroopProjectorState> | null>(null)
   const projectedRef = useRef<StroopProjectorState>({ mode: 'standby' })
-  const viewModeRef = useRef<AppViewMode>(viewMode)
   const configRef = useRef<StroopConfig>(config)
   const cardRef = useRef<StroopCard>(card)
   const isProjectingRef = useRef(isProjecting)
@@ -69,10 +63,6 @@ export function StroopColorApp({
   useEffect(() => {
     isProjectingRef.current = isProjecting
   }, [isProjecting])
-
-  useEffect(() => {
-    viewModeRef.current = viewMode
-  }, [viewMode])
 
   useEffect(() => {
     configRef.current = config
@@ -145,10 +135,7 @@ export function StroopColorApp({
   const stopAutoPlay = useCallback(() => {
     clearAutoTimer()
     setAutoPlaying(false)
-    if (
-      viewModeRef.current === 'host' &&
-      projectedRef.current.mode === 'playing'
-    ) {
+    if (isProjectingRef.current && projectedRef.current.mode === 'playing') {
       broadcastProjected({
         ...projectedRef.current,
         autoPlaying: false,
@@ -172,49 +159,25 @@ export function StroopColorApp({
     })
   }, [autoPlaying, broadcastProjected])
 
-  const handleSelectViewMode = useCallback(
-    (nextMode: AppViewMode) => {
-      if (nextMode === viewMode) return
-      clearAutoTimer()
-      setAutoPlaying(false)
-      setViewMode(nextMode)
-      viewModeRef.current = nextMode
-      if (nextMode === 'solo') {
-        setIsCovered(true)
-        isProjectingRef.current = false
-        setIsProjecting(false)
-        broadcastProjected({ mode: 'standby' })
-      } else {
-        setIsCovered(false)
-      }
-    },
-    [broadcastProjected, clearAutoTimer, viewMode],
-  )
-
-  const handleDrawDraft = useCallback(() => {
-    clearAutoTimer()
-    setAutoPlaying(false)
-    const nextCard = drawStroopCard(configRef.current, cardRef.current)
-    cardRef.current = nextCard
-    setCard(nextCard)
+  const handleUncover = useCallback(() => {
     setIsCovered(false)
-    if (viewModeRef.current === 'host' && isProjectingRef.current) {
+    if (isProjectingRef.current) {
       broadcastProjected({
         mode: 'playing',
-        card: toSafeStroopCard(nextCard),
+        card: toSafeStroopCard(cardRef.current),
         autoPlaying: false,
       })
     }
-  }, [broadcastProjected, clearAutoTimer])
+  }, [broadcastProjected])
 
-  const handleNextAndPush = useCallback(() => {
+  const handleNext = useCallback(() => {
     clearAutoTimer()
     setAutoPlaying(false)
     const nextCard = drawStroopCard(configRef.current, cardRef.current)
     cardRef.current = nextCard
     setCard(nextCard)
     setIsCovered(false)
-    if (viewModeRef.current === 'host' && isProjectingRef.current) {
+    if (isProjectingRef.current) {
       broadcastProjected({
         mode: 'playing',
         card: toSafeStroopCard(nextCard),
@@ -233,7 +196,7 @@ export function StroopColorApp({
     setIsCovered(false)
     setAutoPlaying(true)
 
-    if (viewModeRef.current === 'host' && isProjectingRef.current) {
+    if (isProjectingRef.current) {
       broadcastProjected({
         mode: 'playing',
         card: toSafeStroopCard(firstCard),
@@ -246,7 +209,7 @@ export function StroopColorApp({
       const nextCard = drawStroopCard(configRef.current, cardRef.current)
       cardRef.current = nextCard
       setCard(nextCard)
-      if (viewModeRef.current === 'host' && isProjectingRef.current) {
+      if (isProjectingRef.current) {
         broadcastProjected({
           mode: 'playing',
           card: toSafeStroopCard(nextCard),
@@ -270,7 +233,7 @@ export function StroopColorApp({
           const nextCard = drawStroopCard(configRef.current, cardRef.current)
           cardRef.current = nextCard
           setCard(nextCard)
-          if (viewModeRef.current === 'host' && isProjectingRef.current) {
+          if (isProjectingRef.current) {
             broadcastProjected({
               mode: 'playing',
               card: toSafeStroopCard(nextCard),
@@ -285,7 +248,7 @@ export function StroopColorApp({
         const nextCard = drawStroopCard(nextConfig, cardRef.current)
         cardRef.current = nextCard
         setCard(nextCard)
-        if (viewModeRef.current === 'host' && isProjectingRef.current) {
+        if (isProjectingRef.current) {
           broadcastProjected({
             mode: 'playing',
             card: toSafeStroopCard(nextCard),
@@ -297,22 +260,16 @@ export function StroopColorApp({
     [autoPlaying, broadcastProjected, clearAutoTimer],
   )
 
-  const isStageCovered = viewMode === 'solo' && isCovered
-
   useSpaceShortcut(() => {
     if (autoPlaying) {
       stopAutoPlay()
       return
     }
-    if (isStageCovered) {
-      setIsCovered(false)
+    if (isCovered) {
+      handleUncover()
       return
     }
-    if (viewMode === 'host') {
-      handleNextAndPush()
-      return
-    }
-    handleDrawDraft()
+    handleNext()
   })
 
   return (
@@ -320,22 +277,20 @@ export function StroopColorApp({
       title="不可以色色"
       subtitle="色字干擾大考驗 · 依指令唸出「顏色」或「文字」，支援手動與自動輪播"
     >
-      <SoloHostModeToggle value={viewMode} onChange={handleSelectViewMode} />
-
       <StroopStage
         card={toSafeStroopCard(card)}
-        covered={isStageCovered}
+        covered={isCovered}
         autoPlaying={autoPlaying}
         variant="host"
       />
 
       {/* Primary action bar (1-click flow + Space shortcut) */}
       <div className="flex flex-wrap items-center justify-center gap-2">
-        {isStageCovered ? (
+        {isCovered ? (
           <>
             <button
               type="button"
-              onClick={() => setIsCovered(false)}
+              onClick={handleUncover}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
               style={{
                 backgroundColor: PAPER_THEME.frameOuter,
@@ -347,7 +302,7 @@ export function StroopColorApp({
             </button>
             <button
               type="button"
-              onClick={handleDrawDraft}
+              onClick={handleNext}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
               style={{
                 backgroundColor: PAPER_THEME.canvasBackground,
@@ -362,7 +317,7 @@ export function StroopColorApp({
         ) : (
           <button
             type="button"
-            onClick={viewMode === 'host' ? handleNextAndPush : handleDrawDraft}
+            onClick={handleNext}
             className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: PAPER_THEME.frameOuter,
@@ -407,25 +362,63 @@ export function StroopColorApp({
         </button>
       </div>
 
-      {/* Device projection controls (Host Console only) */}
-      {viewMode === 'host' && (
-        <>
-          <ProjectorControlCard
-            isProjecting={isProjecting}
-            onToggleProjecting={handleToggleProjecting}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={() => void toggleFullscreen()}
-            onOpenProjector={openProjector}
-            popupBlocked={popupBlocked}
-          />
+      {/* Device projection controls */}
+      <ProjectorControlCard
+        isProjecting={isProjecting}
+        onToggleProjecting={handleToggleProjecting}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => void toggleFullscreen()}
+        onOpenProjector={openProjector}
+        popupBlocked={popupBlocked}
+      />
 
-          {/* Host-only answer preview (separate from projection controls) */}
-          <section
-            aria-label="主持人答案預覽"
-            data-testid="stroop-host-answer"
-            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 text-xs shadow-sm"
+      {/* Collapsible answer check card (collapsed by default to avoid spoiling solo players) */}
+      <section
+        aria-label="當下正解核對"
+        className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-xs tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            答案核對
+          </span>
+          <button
+            type="button"
+            aria-expanded={showAnswer}
+            onClick={() => setShowAnswer((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
             style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            {showAnswer ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>隱藏正解</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>顯示正解</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {showAnswer && (
+          <div
+            data-testid="stroop-host-answer"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
               borderColor: PAPER_THEME.frameInnerGold,
             }}
           >
@@ -440,9 +433,9 @@ export function StroopColorApp({
             <span style={{ color: PAPER_THEME.inkMuted }}>
               字面：{card.displayText}
             </span>
-          </section>
-        </>
-      )}
+          </div>
+        )}
+      </section>
 
       {/* Game settings card */}
       <section

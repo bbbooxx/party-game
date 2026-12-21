@@ -67,10 +67,17 @@ describe('StroopColorApp', () => {
     MockBroadcastChannel.channels.clear()
   })
 
-  it('starts covered in solo mode, flips open on 翻開題目, and draws directly on 下一題', () => {
+  it('starts covered with answer collapsed, flips open on 翻開題目, and toggles answer check card', () => {
     render(<StroopColorApp channelName="stroop-solo-test" startCovered />)
 
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '單機遊玩' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '主持人控制台' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /顯示正解/ }))
+    expect(screen.getByTestId('stroop-host-answer')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /隱藏正解/ }))
     expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
@@ -129,7 +136,9 @@ describe('StroopColorApp', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
-    // Host sees draft immediately (never self-covered) while projector remains standby
+    // Uncover locally and expand answer check; projector remains standby while 同步投影 is OFF
+    fireEvent.click(host.getByRole('button', { name: /翻開題目/ }))
+    fireEvent.click(host.getByRole('button', { name: /顯示正解/ }))
     expect(host.getByTestId('stroop-word')).toBeInTheDocument()
     expect(host.getByTestId('stroop-host-answer')).toBeInTheDocument()
     expect(
