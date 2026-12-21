@@ -22,14 +22,12 @@ export function FullscreenButton({
   return (
     <button
       type="button"
+      data-floating-fullscreen={variant === 'floating' ? 'true' : undefined}
       onClick={onToggle}
       aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
       title="切換全螢幕（快捷鍵 F）"
       className={`inline-flex cursor-pointer items-center gap-1.5 border tracking-wider transition ${variantClasses} ${className}`.trim()}
       style={{
-        ...(variant === 'floating'
-          ? { top: 'calc(0.75rem + var(--viewer-bar-offset, 0px))' }
-          : {}),
         backgroundColor:
           variant === 'floating'
             ? PAPER_THEME.canvasBackground

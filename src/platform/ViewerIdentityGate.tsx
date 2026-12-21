@@ -1,4 +1,4 @@
-import { Crown, LogOut, UserCheck } from 'lucide-react'
+import { Crown, LogOut, Maximize2, Minimize2, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import {
   getActiveTeamIds,
@@ -9,6 +9,7 @@ import {
   type TeamId,
 } from './roomRoster'
 import { PAPER_THEME } from './theme'
+import { useFullscreen } from './useFullscreen'
 
 export interface ViewerIdentityGateProps {
   roomId: string
@@ -270,13 +271,16 @@ export interface ViewerIdentityBarProps {
 
 /**
  * Compact top identity bar showing who the viewer is, their team color,
- * optional score (when Host toggles showScores ON), and 離開房間 button.
+ * optional score (when Host toggles showScores ON), inline fullscreen toggle,
+ * and 離開房間 button with double-check confirmation.
  */
 export function ViewerIdentityBar({
   roster,
   member,
   onLeave,
 }: ViewerIdentityBarProps) {
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
+  const { isFullscreen, toggleFullscreen } = useFullscreen(false)
   const meta =
     roster.teamsEnabled && member.teamId ? TEAM_META[member.teamId] : null
   const score = getMemberDisplayScore(roster, member)
@@ -293,7 +297,7 @@ export function ViewerIdentityBar({
         fontFamily: PAPER_THEME.fontFamily,
       }}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <span
           aria-hidden="true"
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -326,19 +330,71 @@ export function ViewerIdentityBar({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onLeave}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs whitespace-nowrap transition hover:opacity-80"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-          color: PAPER_THEME.inkMuted,
-        }}
-      >
-        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>離開房間</span>
-      </button>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {confirmingLeave ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmingLeave(false)}
+              className="cursor-pointer rounded-lg border px-2 py-1 text-xs whitespace-nowrap transition hover:opacity-80"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkMuted,
+              }}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingLeave(false)
+                onLeave()
+              }}
+              className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium whitespace-nowrap text-white transition hover:opacity-90"
+              style={{ backgroundColor: '#C53030' }}
+            >
+              確定離開
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-label={isFullscreen ? '結束全螢幕' : '進入全螢幕'}
+              onClick={() => void toggleFullscreen()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs whitespace-nowrap transition hover:opacity-80"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {isFullscreen ? '結束全螢幕' : '全螢幕'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingLeave(true)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs whitespace-nowrap transition hover:opacity-80"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkMuted,
+              }}
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>離開房間</span>
+            </button>
+          </>
+        )}
+      </div>
     </div>
   )
 }

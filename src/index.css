@@ -68,3 +68,7 @@
     animation: flash-math-fade 180ms ease-out both;
   }
 }
+
+.viewer-has-top-bar [data-floating-fullscreen="true"] {
+  display: none;
+}

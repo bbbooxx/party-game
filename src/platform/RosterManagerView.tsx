@@ -1,5 +1,6 @@
-import { Crown, Hand, Plus, Trophy, UserMinus } from 'lucide-react'
+import { Crown, Eye, Hand, Plus, Trophy, UserMinus, X } from 'lucide-react'
 import { useState } from 'react'
+import { AwardsPodiumView } from './AwardsPodiumView'
 import {
   getActiveTeamIds,
   getTeamTotalScore,
@@ -43,6 +44,7 @@ export function RosterManagerView({
 }: RosterManagerViewProps) {
   const [newName, setNewName] = useState('')
   const [newTeamId, setNewTeamId] = useState<TeamId | ''>('A')
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const activeTeams = roster.teamsEnabled ? getActiveTeamIds(roster.teamCount) : []
   const podiumView: PodiumViewMode = !roster.teamsEnabled
@@ -325,6 +327,20 @@ export function RosterManagerView({
 
               <button
                 type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                預覽戰績
+              </button>
+
+              <button
+                type="button"
                 aria-pressed={roster.showPodium}
                 onClick={() =>
                   onCommand({
@@ -583,6 +599,49 @@ export function RosterManagerView({
           </section>
         )}
       </div>
+
+      {previewOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="預覽戰績與頒獎台"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/50 p-4"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="relative flex max-h-[90dvh] w-full max-w-xl flex-col gap-2 overflow-hidden rounded-2xl border-2 p-3 shadow-xl"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                預覽模式（尚未投影給觀眾）
+              </span>
+              <button
+                type="button"
+                aria-label="關閉預覽"
+                onClick={() => setPreviewOpen(false)}
+                className="cursor-pointer rounded-lg border p-1 transition hover:opacity-80"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto">
+              <AwardsPodiumView roster={roster} variant="host" />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -2,7 +2,7 @@ export type TeamId = 'A' | 'B' | 'C' | 'D' | 'E'
 export type TeamCount = 2 | 3 | 4 | 5
 
 export const ALL_TEAM_IDS: readonly TeamId[] = ['A', 'B', 'C', 'D', 'E']
-export const SCORE_DELTAS: readonly number[] = [-2, -1, 1, 2]
+export const SCORE_DELTAS: readonly number[] = [-1, 1]
 
 export interface TeamMeta {
   id: TeamId

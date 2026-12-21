@@ -535,13 +535,10 @@ function ProjectorRouter({
   return (
     <ViewerContext.Provider value={viewerContextValue}>
       <div
-        className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
-        style={{
-          backgroundColor: PAPER_THEME.pageBackground,
-          ...(roster && claimedMember
-            ? ({ '--viewer-bar-offset': '48px' } as React.CSSProperties)
-            : {}),
-        }}
+        className={`flex h-dvh w-full flex-col overflow-hidden overscroll-none ${
+          roster && claimedMember ? 'viewer-has-top-bar' : ''
+        }`}
+        style={{ backgroundColor: PAPER_THEME.pageBackground }}
       >
         {roster && claimedMember && (
           <ViewerIdentityBar

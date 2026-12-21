@@ -248,7 +248,7 @@ export function RoomProjectionModal({
                   className="text-xs tracking-wider"
                   style={{ color: PAPER_THEME.inkMuted }}
                 >
-                  預建名單（選填，一行一個，可寫「王小明,a」或「,1」）
+                  預建名單（選填，一行一個，可寫「王小明,a」或「王小明,1」）
                 </label>
                 <textarea
                   id="room-preset-names"
