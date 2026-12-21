@@ -44,7 +44,7 @@ export function BopomofoPartyApp({
   const [includeAllZhuyin, setIncludeAllZhuyin] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
   const [customTopic, setCustomTopic] = useState('')
-  const { popupBlocked, openProjector: handleOpenProjector } =
+  const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(BOPOMOFO_PARTY_GAME_ID)
   const [round, setRound] = useState<BopomofoRound>(() =>
     drawBopomofoRound({
@@ -372,7 +372,7 @@ export function BopomofoPartyApp({
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}
-          popupBlocked={popupBlocked}
+          windowNotice={windowNotice}
         />
 
         {mode === 'topic' && (

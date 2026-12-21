@@ -207,7 +207,7 @@ export function TextDisassembleApp({
     ? 'full'
     : 'reduced'
   const [isProjecting, setIsProjecting] = useState(false)
-  const { popupBlocked, openProjector: handleOpenProjector } =
+  const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(TEXT_DISASSEMBLE_GAME_ID)
 
   const syncChannelRef = useRef<SyncChannel<TextDisassembleProjectorState> | null>(
@@ -753,7 +753,7 @@ export function TextDisassembleApp({
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}
-          popupBlocked={popupBlocked}
+          windowNotice={windowNotice}
         />
 
         {/* Difficulty presets + 4 independent switches */}

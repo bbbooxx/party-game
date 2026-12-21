@@ -114,7 +114,7 @@ describe('ProjectorControlCard', () => {
         isFullscreen={false}
         onToggleFullscreen={noop}
         onOpenProjector={noop}
-        popupBlocked={false}
+        windowNotice={null}
       />,
     )
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
@@ -140,7 +140,7 @@ describe('ProjectorControlCard', () => {
         isFullscreen={false}
         onToggleFullscreen={noop}
         onOpenProjector={noop}
-        popupBlocked={false}
+        windowNotice={null}
       />,
     )
     expect(screen.getByTestId('projector-status-badge')).toHaveTextContent(
@@ -166,7 +166,7 @@ describe('ProjectorControlCard', () => {
         isFullscreen={false}
         onToggleFullscreen={onFullscreen}
         onOpenProjector={onOpen}
-        popupBlocked
+        windowNotice={{ result: 'blocked', label: '投影視窗' }}
       />,
     )
 

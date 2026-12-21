@@ -6,6 +6,7 @@ import {
   installMockBroadcastChannel,
   MockBroadcastChannel,
 } from './test/mockBroadcastChannel'
+import { fakePopup } from './test/fakePopup'
 
 let restoreBroadcastChannel: (() => void) | null = null
 let postedMessages: Array<{ channel: string; data: unknown }> = []
@@ -67,13 +68,14 @@ describe('Dual-window sync and projector mode', () => {
 
   it('opens a projector window with ?mode=projector when clicking 開啟投影視窗', async () => {
     const user = userEvent.setup()
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const popup = fakePopup()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(popup)
 
     render(<App mode="host" />)
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
 
     expect(openSpy).toHaveBeenCalledTimes(1)
-    const openedUrl = String(openSpy.mock.calls[0][0])
+    const openedUrl = popup.location.href
     expect(openedUrl).toContain('mode=projector')
     expect(openedUrl).toContain('game=text-disassemble')
   })

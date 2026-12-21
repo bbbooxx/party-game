@@ -209,7 +209,7 @@ describe('EnglishScrambleApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
     expect(openSpy).toHaveBeenCalledWith(
-      expect.stringContaining('mode=projector'),
+      '',
       'party-game-projector',
       'popup=yes,width=1280,height=800',
     )

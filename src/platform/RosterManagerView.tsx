@@ -30,7 +30,6 @@ import type { RoomStatus, RosterCommand } from './roomSync'
 import { ScreenLinkPanel } from './ScreenLinkPanel'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
-import { openRoomProjectorWindow } from './useProjectorWindow'
 
 export interface RosterManagerViewProps {
   roomId: string
@@ -101,9 +100,6 @@ export function RosterManagerView({
     )
   }
 
-  const handleOpenProjectorWindow = () => {
-    openRoomProjectorWindow(roomId)
-  }
 
   const statusMeta = ROOM_STATUS_META[roomStatus]
 
@@ -292,7 +288,7 @@ export function RosterManagerView({
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
         <header className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-normal tracking-[0.2em] sm:text-3xl">
-            組別與分數管理
+            主控台
           </h1>
           <p
             className="flex flex-wrap items-center justify-center gap-2 text-sm tracking-wider"
@@ -420,7 +416,7 @@ export function RosterManagerView({
             </div>
           </div>
 
-          <ScreenLinkPanel roomId={roomId} onOpenWindow={handleOpenProjectorWindow} />
+          <ScreenLinkPanel roomId={roomId} />
         </section>
 
         {/* Section 2: 戰績頒獎 & 隨機抽人 (side by side on desktop) */}

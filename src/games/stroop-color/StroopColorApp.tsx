@@ -73,7 +73,7 @@ export function StroopColorApp({
   }, [card])
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
-  const { popupBlocked, openProjector } =
+  const { windowNotice, openProjector } =
     useProjectorWindow(STROOP_COLOR_GAME_ID)
 
   const clearAutoTimer = useCallback(() => {
@@ -369,7 +369,7 @@ export function StroopColorApp({
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={openProjector}
-        popupBlocked={popupBlocked}
+        windowNotice={windowNotice}
       />
 
       {/* Game settings card */}

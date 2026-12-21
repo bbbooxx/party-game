@@ -124,7 +124,7 @@ export function FlashMathApp({
   const [playRunId, setPlayRunId] = useState(0)
   const [isProjecting, setIsProjecting] = useState(false)
   const [showAnswerPreview, setShowAnswerPreview] = useState(false)
-  const { popupBlocked, openProjector: handleOpenProjector } =
+  const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(FLASH_MATH_GAME_ID)
 
   const timerRef = useRef<number | null>(null)
@@ -420,7 +420,7 @@ export function FlashMathApp({
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={handleOpenProjector}
-        popupBlocked={popupBlocked}
+        windowNotice={windowNotice}
       />
 
       {/* Game Configuration Panel */}

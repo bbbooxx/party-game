@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FlashMathApp } from './FlashMathApp'
+import { fakePopup } from '../../test/fakePopup'
 
 beforeEach(() => {
   window.history.replaceState({}, '', '/')
@@ -94,9 +95,8 @@ describe('FlashMathApp', () => {
   })
 
   it('opens projector popup with popup=yes,width=1280,height=800 without noopener', async () => {
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue({
-      focus: vi.fn(),
-    } as unknown as Window)
+    const popup = fakePopup()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(popup)
 
     window.history.replaceState({}, '', '/?game=flash-math&mode=host')
     const user = userEvent.setup()
@@ -104,9 +104,9 @@ describe('FlashMathApp', () => {
 
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
     expect(openSpy).toHaveBeenCalledTimes(1)
-    const [url, target, features] = openSpy.mock.calls[0]
-    expect(url).toContain('game=flash-math')
-    expect(url).toContain('mode=projector')
+    const [, target, features] = openSpy.mock.calls[0]
+    expect(popup.location.href).toContain('game=flash-math')
+    expect(popup.location.href).toContain('mode=projector')
     expect(target).toBe('party-game-projector')
     expect(features).toBe('popup=yes,width=1280,height=800')
     expect(features).not.toContain('noopener')

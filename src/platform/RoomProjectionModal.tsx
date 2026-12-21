@@ -8,6 +8,8 @@ import {
   buildRoomRosterUrl,
   type RoomStatus,
 } from './roomSync'
+import { openNamedWindow, useWindowNotice } from './openNamedWindow'
+import { WindowNoticeText } from './WindowNoticeText'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 import { openRoomProjectorWindow } from './useProjectorWindow'
@@ -52,6 +54,7 @@ export function RoomProjectionModal({
   const [teamCount, setTeamCount] = useState<TeamCount>(2)
   const [rawNamesText, setRawNamesText] = useState('')
   const [confirmingClose, setConfirmingClose] = useState(false)
+  const { notice: windowNotice, report: reportWindow } = useWindowNotice()
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
 
@@ -103,27 +106,23 @@ export function RoomProjectionModal({
 
   const handleOpenQrWindow = () => {
     if (!roomId) return
-    const popup = window.open(
-      buildRoomQrWindowUrl(roomId),
-      'party-game-qr',
-      'popup=yes,width=640,height=720',
+    reportWindow(
+      openNamedWindow(buildRoomQrWindowUrl(roomId), 'party-game-qr', 'popup=yes,width=640,height=720'),
+      'QR 視窗',
     )
-    popup?.focus?.()
   }
 
   const handleOpenRosterWindow = () => {
     if (!roomId) return
-    const popup = window.open(
-      buildRoomRosterUrl(roomId),
-      'party-game-roster',
-      'popup=yes,width=1400,height=860',
+    reportWindow(
+      openNamedWindow(buildRoomRosterUrl(roomId), 'party-game-roster', 'popup=yes,width=1400,height=860'),
+      '主控台',
     )
-    popup?.focus?.()
   }
 
   const handleOpenProjectorWindow = () => {
     if (!roomId) return
-    openRoomProjectorWindow(roomId)
+    reportWindow(openRoomProjectorWindow(roomId), '投影視窗')
   }
 
   const normalizedJoinCode = joinCode
@@ -372,7 +371,7 @@ export function RoomProjectionModal({
               {visibleQrDataUrl ? (
                 <img
                   src={visibleQrDataUrl}
-                  alt={`房間 ${roomId} 投影 QR Code`}
+                  alt={`房間 ${roomId} 加入 QR Code`}
                   className="h-full w-full rounded-lg"
                 />
               ) : (
@@ -394,7 +393,7 @@ export function RoomProjectionModal({
                 }}
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                另開 QR 視窗
+                開啟 QR 視窗
               </button>
               <button
                 type="button"
@@ -413,7 +412,7 @@ export function RoomProjectionModal({
                 ) : (
                   <>
                     <Copy className="h-4 w-4" aria-hidden="true" />
-                    複製連結
+                    複製加入連結
                   </>
                 )}
               </button>
@@ -431,7 +430,7 @@ export function RoomProjectionModal({
                 }}
               >
                 <Users className="h-4 w-4" aria-hidden="true" />
-                開啟組別與分數管理
+                開啟主控台
               </button>
               <button
                 type="button"
@@ -447,6 +446,8 @@ export function RoomProjectionModal({
                 開啟投影視窗
               </button>
             </div>
+
+            <WindowNoticeText notice={windowNotice} />
 
             {confirmingClose ? (
               <div

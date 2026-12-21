@@ -50,7 +50,7 @@ export function LiveVoteApp({
   const roundSeqRef = useRef(0)
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
-  const { popupBlocked, openProjector } = useProjectorWindow(LIVE_VOTE_GAME_ID)
+  const { windowNotice, openProjector } = useProjectorWindow(LIVE_VOTE_GAME_ID)
 
   const broadcastState = useCallback((next: LiveVoteProjectorState) => {
     stageStateRef.current = next
@@ -310,7 +310,7 @@ export function LiveVoteApp({
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={openProjector}
-        popupBlocked={popupBlocked}
+        windowNotice={windowNotice}
       />
 
       {/* Custom question, 2-4 options, winner rule & public voter toggle */}

@@ -8,6 +8,7 @@ import {
   type RoomTransport,
 } from './platform/roomSync'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
+import { fakePopup } from './test/fakePopup'
 
 let restoreBroadcastChannel: (() => void) | null = null
 
@@ -87,16 +88,14 @@ describe('Remote QR room projection and buzz ordering', () => {
     )
     expect(within(dialog).getByText(/房號：/)).toBeInTheDocument()
 
-    // 另開 QR 視窗 opens standalone ?mode=qr&room= popup
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    // 開啟 QR 視窗 opens standalone ?mode=qr&room= popup
+    const qrPopup = fakePopup()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(qrPopup)
     await user.click(
-      within(dialog).getByRole('button', { name: '另開 QR 視窗' }),
+      within(dialog).getByRole('button', { name: '開啟 QR 視窗' }),
     )
-    expect(openSpy).toHaveBeenCalledWith(
-      expect.stringContaining('mode=qr'),
-      'party-game-qr',
-      'popup=yes,width=640,height=720',
-    )
+    expect(openSpy).toHaveBeenCalledWith('', 'party-game-qr', 'popup=yes,width=640,height=720')
+    expect(qrPopup.location.href).toContain('mode=qr')
     openSpy.mockRestore()
 
     await user.click(within(dialog).getByRole('button', { name: '關閉視窗' }))

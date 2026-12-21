@@ -44,7 +44,7 @@ export function EnglishWordCueApp({
   const [includeAllLetters, setIncludeAllLetters] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState<string>(RANDOM_TOPIC_OPTION)
   const [customTopic, setCustomTopic] = useState('')
-  const { popupBlocked, openProjector: handleOpenProjector } =
+  const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(ENGLISH_WORD_CUE_GAME_ID)
   const [round, setRound] = useState<WordCueRound>(() =>
     drawWordCueRound({
@@ -376,7 +376,7 @@ export function EnglishWordCueApp({
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}
-          popupBlocked={popupBlocked}
+          windowNotice={windowNotice}
         />
 
         {mode === 'topic' && (

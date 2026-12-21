@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
+import { fakePopup } from '../test/fakePopup'
 import { installMockBroadcastChannel } from '../test/mockBroadcastChannel'
 import { createMockRoomHub } from './roomSync'
 import { ScreenLinkPanel } from './ScreenLinkPanel'
@@ -22,18 +23,23 @@ afterEach(() => {
 })
 
 describe('ScreenLinkPanel', () => {
-  it('copies the view=screen link and opens the screen window', async () => {
+  it('copies the 投影連結 and opens the 投影視窗, reporting when it is already open', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    const onOpenWindow = vi.fn()
-    render(<ScreenLinkPanel roomId="ROOM01" onOpenWindow={onOpenWindow} />)
-    expect(await screen.findByRole('img', { name: /大螢幕專用 QR Code/ })).toBeInTheDocument()
+    render(<ScreenLinkPanel roomId="ROOM01" />)
+    expect(await screen.findByRole('img', { name: /投影 QR Code/ })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '開啟視窗' }))
-    expect(onOpenWindow).toHaveBeenCalledTimes(1)
-    await user.click(screen.getByRole('button', { name: '複製連結' }))
+    const popup = fakePopup()
+    vi.spyOn(window, 'open').mockReturnValue(popup)
+    await user.click(screen.getByRole('button', { name: '開啟投影視窗' }))
+    expect(popup.location.href).toContain('view=screen')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '開啟投影視窗' }))
+    expect(screen.getByRole('status')).toHaveTextContent('投影視窗已開啟')
+
+    await user.click(screen.getByRole('button', { name: '複製投影連結' }))
     const copied = String(writeText.mock.calls[0][0])
     expect(copied).toContain('room=ROOM01')
     expect(copied).toContain('mode=projector')
@@ -58,7 +64,7 @@ describe('ScreenLinkPanel', () => {
     const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
     await user.click(within(dialog).getByRole('button', { name: '建立互動房間' }))
     // Screen link lives only in the roster manager, never next to the audience QR
-    expect(within(dialog).queryByRole('region', { name: '大螢幕專用連結' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('region', { name: '投影裝置' })).not.toBeInTheDocument()
 
     window.history.replaceState({}, '', '/?room=ROOM01&mode=projector&view=screen')
     rerender(

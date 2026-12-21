@@ -6,6 +6,7 @@ import {
   DEFAULT_TOPICS,
   RANDOM_TOPIC_OPTION,
 } from './englishWordCueEngine'
+import { fakePopup } from '../../test/fakePopup'
 
 describe('EnglishWordCueApp', () => {
   beforeEach(() => {
@@ -168,16 +169,22 @@ describe('EnglishWordCueApp', () => {
 
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
     expect(openSpy).toHaveBeenCalledWith(
-      expect.stringContaining('game=english-word-cue'),
+      '',
       'party-game-projector',
       'popup=yes,width=1280,height=800',
     )
     expect(screen.getByRole('alert')).toHaveTextContent(/阻擋/)
 
-    const focusSpy = vi.fn()
-    openSpy.mockReturnValue({ focus: focusSpy } as unknown as Window)
+    const popup = fakePopup()
+    openSpy.mockReturnValue(popup)
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
-    expect(focusSpy).toHaveBeenCalled()
+    expect(popup.focus).toHaveBeenCalled()
+    expect(popup.location.href).toContain('game=english-word-cue')
+
+    // A second click finds the window already open: no reload, explain instead
+    popup.location.href = 'http://localhost/?mode=projector&game=english-word-cue'
+    await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('投影視窗已開啟')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

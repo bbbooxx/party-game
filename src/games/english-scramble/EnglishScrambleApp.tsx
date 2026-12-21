@@ -222,7 +222,7 @@ export function EnglishScrambleApp({
     : 'reduced'
 
   const [isProjecting, setIsProjecting] = useState(false)
-  const { popupBlocked, openProjector: handleOpenProjector } =
+  const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(ENGLISH_SCRAMBLE_GAME_ID)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
@@ -746,7 +746,7 @@ export function EnglishScrambleApp({
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={handleOpenProjector}
-          popupBlocked={popupBlocked}
+          windowNotice={windowNotice}
         />
 
         {/* Layout mode & Case mode controls */}

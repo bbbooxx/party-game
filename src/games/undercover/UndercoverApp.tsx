@@ -157,7 +157,7 @@ export function UndercoverApp({
   const [isProjecting, setIsProjecting] = useState(false)
   const isProjectingRef = useRef(isProjecting)
   const syncChannelRef = useRef<SyncChannel<UndercoverProjectorState> | null>(null)
-  const { popupBlocked, openProjector } = useProjectorWindow(UNDERCOVER_GAME_ID)
+  const { windowNotice, openProjector } = useProjectorWindow(UNDERCOVER_GAME_ID)
   const { isFullscreen, toggleFullscreen } = useFullscreen(false)
 
   const publicState = useMemo(() => toPublicState(game), [game])
@@ -438,7 +438,7 @@ export function UndercoverApp({
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={() => void openProjector()}
-        popupBlocked={popupBlocked}
+        windowNotice={windowNotice}
       />
 
       {/* Layer 5: Role config & players */}

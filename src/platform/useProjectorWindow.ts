@@ -1,4 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
+import {
+  openNamedWindow,
+  useWindowNotice,
+  type WindowNotice,
+  type WindowOpenResult,
+} from './openNamedWindow'
 import { buildProjectorUrl } from './projectorUrl'
 import { buildRoomScreenUrl } from './roomSync'
 
@@ -8,40 +14,34 @@ export function setActiveHostRoomId(roomId: string | null): void {
   activeHostRoomId = roomId
 }
 
-export function openRoomProjectorWindow(roomId: string): Window | null {
-  const opened = window.open(
+const PROJECTOR_FEATURES = 'popup=yes,width=1280,height=800'
+
+export function openRoomProjectorWindow(roomId: string): WindowOpenResult {
+  return openNamedWindow(
     buildRoomScreenUrl(roomId),
     'party-game-room-projector',
-    'popup=yes,width=1280,height=800',
+    PROJECTOR_FEATURES,
   )
-  opened?.focus?.()
-  return opened
 }
 
 export interface ProjectorWindowState {
-  popupBlocked: boolean
-  openProjector: () => Window | null
+  windowNotice: WindowNotice | null
+  openProjector: () => void
 }
 
 export function useProjectorWindow(gameId: string): ProjectorWindowState {
-  const [popupBlocked, setPopupBlocked] = useState(false)
+  const { notice, report } = useWindowNotice()
 
-  const openProjector = useCallback((): Window | null => {
-    const opened = activeHostRoomId
+  const openProjector = useCallback(() => {
+    const result = activeHostRoomId
       ? openRoomProjectorWindow(activeHostRoomId)
-      : window.open(
+      : openNamedWindow(
           buildProjectorUrl(undefined, gameId),
           'party-game-projector',
-          'popup=yes,width=1280,height=800',
+          PROJECTOR_FEATURES,
         )
-    if (!opened) {
-      setPopupBlocked(true)
-      return null
-    }
-    setPopupBlocked(false)
-    opened.focus?.()
-    return opened
-  }, [gameId])
+    report(result, '投影視窗')
+  }, [gameId, report])
 
-  return { popupBlocked, openProjector }
+  return { windowNotice: notice, openProjector }
 }

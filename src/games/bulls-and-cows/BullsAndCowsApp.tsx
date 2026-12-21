@@ -115,7 +115,7 @@ export function BullsAndCowsApp({
   const syncChannelRef = useRef<SyncChannel<BullsAndCowsProjectorState> | null>(
     null,
   )
-  const { popupBlocked, openProjector } = useProjectorWindow(
+  const { windowNotice, openProjector } = useProjectorWindow(
     BULLS_AND_COWS_GAME_ID,
   )
   const { isFullscreen, toggleFullscreen } = useFullscreen(false)
@@ -680,7 +680,7 @@ export function BullsAndCowsApp({
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={() => void openProjector()}
-        popupBlocked={popupBlocked}
+        windowNotice={windowNotice}
       />
 
       {/* Layer 5: Game settings */}

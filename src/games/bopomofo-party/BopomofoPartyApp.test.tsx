@@ -7,6 +7,7 @@ import {
   INITIAL_BOPOMOFO_POOL,
 } from './bopomofoEngine'
 import { BopomofoPartyApp } from './BopomofoPartyApp'
+import { fakePopup } from '../../test/fakePopup'
 
 function getDisplayedSymbols(): string[] {
   const stage = screen.getByRole('region', { name: '注音搶答舞台' })
@@ -197,9 +198,7 @@ describe('BopomofoPartyApp', () => {
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
 
     expect(openSpy).toHaveBeenCalledTimes(1)
-    const [openedUrl, windowName, features] = openSpy.mock.calls[0]
-    expect(String(openedUrl)).toContain('game=bopomofo-party')
-    expect(String(openedUrl)).toContain('mode=projector')
+    const [, windowName, features] = openSpy.mock.calls[0]
     expect(windowName).toBe('party-game-projector')
     expect(String(features)).toContain('popup=yes')
     expect(String(features)).not.toContain('noopener')
@@ -207,10 +206,12 @@ describe('BopomofoPartyApp', () => {
       '瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。',
     )
 
-    const mockFocus = vi.fn()
-    openSpy.mockReturnValue({ focus: mockFocus } as unknown as Window)
+    const popup = fakePopup()
+    openSpy.mockReturnValue(popup)
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
-    expect(mockFocus).toHaveBeenCalledTimes(1)
+    expect(popup.location.href).toContain('game=bopomofo-party')
+    expect(popup.location.href).toContain('mode=projector')
+    expect(popup.focus).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
+import type { WindowNotice } from './openNamedWindow'
+import { WindowNoticeText } from './WindowNoticeText'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 
@@ -12,7 +14,8 @@ export interface ProjectorControlCardProps {
   isFullscreen: boolean
   onToggleFullscreen: () => void
   onOpenProjector: () => void
-  popupBlocked: boolean
+  /** Result of the last 開啟投影視窗 attempt (blocked / already open) */
+  windowNotice: WindowNotice | null
 }
 
 /**
@@ -27,7 +30,7 @@ export function ProjectorControlCard({
   isFullscreen,
   onToggleFullscreen,
   onOpenProjector,
-  popupBlocked,
+  windowNotice,
 }: ProjectorControlCardProps) {
   const pillLabel = statusLabel ?? (isProjecting ? '投影中' : '待機中')
   const isBadgeActive = isProjecting && pillLabel !== '待機中'
@@ -114,19 +117,7 @@ export function ProjectorControlCard({
         </div>
       </div>
 
-      {popupBlocked && (
-        <p
-          role="alert"
-          className="rounded-xl border px-3 py-2 text-xs tracking-wider"
-          style={{
-            backgroundColor: '#FFF5F0',
-            borderColor: '#C87556',
-            color: '#8C3E26',
-          }}
-        >
-          瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
-        </p>
-      )}
+      <WindowNoticeText notice={windowNotice} />
     </section>
   )
 }

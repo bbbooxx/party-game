@@ -308,7 +308,7 @@ function RosterWindowRouter({
           fontFamily: PAPER_THEME.fontFamily,
         }}
       >
-        <p className="text-base tracking-wider">房間已關閉，請關閉此管理視窗。</p>
+        <p className="text-base tracking-wider">房間已關閉，請關閉主控台。</p>
       </div>
     )
   }

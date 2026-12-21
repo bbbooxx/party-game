@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JI_TOP_LEFT_RADICAL, LIU_TOP_LEFT_RADICAL } from './data/radicalSvgs'
 import { TextDisassembleApp } from './TextDisassembleApp'
+import { fakePopup } from '../../test/fakePopup'
 
 function mockReducedMotion(matches: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -576,10 +577,11 @@ describe('TextDisassembleApp', () => {
       '瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。',
     )
 
-    const mockFocus = vi.fn()
-    openSpy.mockReturnValue({ focus: mockFocus } as unknown as Window)
+    const popup = fakePopup()
+    openSpy.mockReturnValue(popup)
     await user.click(screen.getByRole('button', { name: /開啟投影視窗/ }))
-    expect(mockFocus).toHaveBeenCalledTimes(1)
+    expect(popup.focus).toHaveBeenCalledTimes(1)
+    expect(popup.location.href).toContain('mode=projector')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

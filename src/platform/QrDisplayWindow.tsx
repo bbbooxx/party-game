@@ -42,7 +42,7 @@ export function QrDisplayWindow({ roomId }: QrDisplayWindowProps) {
   return (
     <div
       role="region"
-      aria-label="QR Code 投影視窗"
+      aria-label="QR 視窗"
       className="relative flex min-h-screen w-full flex-col items-center justify-center p-6 sm:p-10"
       style={{
         backgroundColor: PAPER_THEME.pageBackground,
@@ -75,7 +75,7 @@ export function QrDisplayWindow({ roomId }: QrDisplayWindowProps) {
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt={`房間 ${roomId} 投影 QR Code`}
+              alt={`房間 ${roomId} 加入 QR Code`}
               className="h-full w-full rounded-lg"
             />
           ) : (
