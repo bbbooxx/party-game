@@ -862,20 +862,23 @@ export function EnglishScrambleApp({
 
         {/* Device projection controls (Host only) */}
         {viewMode === 'host' && (
-          <ProjectorControlCard
-            isProjecting={isProjecting}
-            onToggleProjecting={handleToggleProjecting}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={() => void toggleFullscreen()}
-            onOpenProjector={handleOpenProjector}
-            popupBlocked={popupBlocked}
-          >
-            {/* Host-only answer preview */}
-            <div
+          <>
+            <ProjectorControlCard
+              isProjecting={isProjecting}
+              onToggleProjecting={handleToggleProjecting}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={() => void toggleFullscreen()}
+              onOpenProjector={handleOpenProjector}
+              popupBlocked={popupBlocked}
+            />
+
+            {/* Host-only answer preview (separate from projection controls) */}
+            <section
+              aria-label="主持人答案預覽"
               data-testid="host-answer-preview"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+              className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 text-xs shadow-sm"
               style={{
-                backgroundColor: PAPER_THEME.pageBackground,
+                backgroundColor: PAPER_THEME.canvasBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
@@ -890,8 +893,8 @@ export function EnglishScrambleApp({
                   提示：{activeHintText}
                 </span>
               )}
-            </div>
-          </ProjectorControlCard>
+            </section>
+          </>
         )}
 
         {/* Layout mode & Case mode controls */}

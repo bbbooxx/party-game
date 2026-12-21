@@ -1,5 +1,4 @@
 import { ExternalLink } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { FullscreenButton } from './FullscreenButton'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
@@ -14,12 +13,12 @@ export interface ProjectorControlCardProps {
   onToggleFullscreen: () => void
   onOpenProjector: () => void
   popupBlocked: boolean
-  children?: ReactNode
 }
 
 /**
- * Shared device projection control card used across all 7 games (ADR 0003).
+ * Shared compact single-row device projection control card used across all 7 games (ADR 0003).
  * Provides a single 同步投影 switch: ON mirrors host live; OFF keeps viewers on standby.
+ * Host-only answer previews and game hints MUST live in their own separate cards.
  */
 export function ProjectorControlCard({
   isProjecting,
@@ -29,14 +28,13 @@ export function ProjectorControlCard({
   onToggleFullscreen,
   onOpenProjector,
   popupBlocked,
-  children,
 }: ProjectorControlCardProps) {
   const pillLabel = statusLabel ?? (isProjecting ? '投影中' : '待機中')
 
   return (
     <section
       aria-label="裝置投影控制"
-      className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+      className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
       style={{
         backgroundColor: PAPER_THEME.canvasBackground,
         borderColor: PAPER_THEME.frameInnerGold,
@@ -45,7 +43,7 @@ export function ProjectorControlCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
-            className="text-xs tracking-wider"
+            className="text-xs tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             裝置投影
@@ -75,7 +73,25 @@ export function ProjectorControlCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            <span>同步投影</span>
+            <input
+              type="checkbox"
+              aria-label="同步投影"
+              checked={isProjecting}
+              onChange={onToggleProjecting}
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={isProjecting} />
+          </label>
           <button
             type="button"
             onClick={onOpenProjector}
@@ -97,33 +113,6 @@ export function ProjectorControlCard({
         </div>
       </div>
 
-      <label
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
-        style={{
-          backgroundColor: PAPER_THEME.pageBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-          color: PAPER_THEME.inkDefault,
-        }}
-      >
-        <span>
-          同步投影
-          <span
-            className="ml-2 text-xs"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            {isProjecting ? '與主持人即時一致' : '觀眾端待機中'}
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          aria-label="同步投影"
-          checked={isProjecting}
-          onChange={onToggleProjecting}
-          className="peer sr-only"
-        />
-        <SwitchTrack checked={isProjecting} />
-      </label>
-
       {popupBlocked && (
         <p
           role="alert"
@@ -137,8 +126,6 @@ export function ProjectorControlCard({
           瀏覽器阻擋了彈出視窗，請允許此網站開啟新視窗後再試一次。
         </p>
       )}
-
-      {children}
     </section>
   )
 }

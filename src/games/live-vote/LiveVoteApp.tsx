@@ -311,14 +311,7 @@ export function LiveVoteApp({
         onToggleFullscreen={() => void toggleFullscreen()}
         onOpenProjector={openProjector}
         popupBlocked={popupBlocked}
-      >
-        <p
-          className="text-xs leading-relaxed tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          提示：請開啟頁首「裝置互動」房間讓觀眾掃描 QR Code，開放投票後觀眾即可在手機輸入暱稱投票。
-        </p>
-      </ProjectorControlCard>
+      />
 
       {/* Custom question, 2-4 options, winner rule & public voter toggle */}
       <section

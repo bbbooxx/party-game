@@ -409,19 +409,23 @@ export function StroopColorApp({
 
       {/* Device projection controls (Host Console only) */}
       {viewMode === 'host' && (
-        <ProjectorControlCard
-          isProjecting={isProjecting}
-          onToggleProjecting={handleToggleProjecting}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => void toggleFullscreen()}
-          onOpenProjector={openProjector}
-          popupBlocked={popupBlocked}
-        >
-          <div
+        <>
+          <ProjectorControlCard
+            isProjecting={isProjecting}
+            onToggleProjecting={handleToggleProjecting}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => void toggleFullscreen()}
+            onOpenProjector={openProjector}
+            popupBlocked={popupBlocked}
+          />
+
+          {/* Host-only answer preview (separate from projection controls) */}
+          <section
+            aria-label="主持人答案預覽"
             data-testid="stroop-host-answer"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 text-xs shadow-sm"
             style={{
-              backgroundColor: PAPER_THEME.pageBackground,
+              backgroundColor: PAPER_THEME.canvasBackground,
               borderColor: PAPER_THEME.frameInnerGold,
             }}
           >
@@ -436,8 +440,8 @@ export function StroopColorApp({
             <span style={{ color: PAPER_THEME.inkMuted }}>
               字面：{card.displayText}
             </span>
-          </div>
-        </ProjectorControlCard>
+          </section>
+        </>
       )}
 
       {/* Game settings card */}
