@@ -155,12 +155,11 @@ describe('Bopomofo party game switching and dual-window sync', () => {
     await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getSymbols(projector)).toEqual(getSymbols(host))
 
-    // Next round -> covered again, then flip open
+    // Next round -> draws immediately and stays uncovered on projector
     await user.click(host.getByRole('button', { name: /下一題/ }))
     expect(
       projector.getByRole('region', { name: '注音搶答舞台' }),
-    ).toHaveAttribute('data-covered', 'true')
-    await user.click(host.getByRole('button', { name: /翻開題目/ }))
+    ).toHaveAttribute('data-covered', 'false')
     expect(getSymbols(projector)).toEqual(getSymbols(host))
 
     // Reroll left

@@ -1,4 +1,4 @@
-import { Dices, Eye, Pause, Play } from 'lucide-react'
+import { Dices, Eye, Monitor, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { STROOP_COLOR_GAME_ID } from '../../platform/games'
@@ -13,6 +13,7 @@ import {
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import {
   type AppViewMode,
   resolveInitialViewMode,
@@ -175,28 +176,39 @@ export function StroopColorApp({
       setAutoPlaying(false)
       setViewMode(nextMode)
       viewModeRef.current = nextMode
-      setIsCovered(true)
       if (nextMode === 'solo') {
+        setIsCovered(true)
         setIsDraftSynced(false)
+      } else {
+        setIsCovered(false)
       }
     },
     [clearAutoTimer, viewMode],
   )
 
-  const handleNextRound = useCallback(() => {
+  const handleDrawDraft = useCallback(() => {
     clearAutoTimer()
     setAutoPlaying(false)
     const nextCard = drawStroopCard(configRef.current, cardRef.current)
     cardRef.current = nextCard
     setCard(nextCard)
-    setIsCovered(true)
+    setIsCovered(false)
     setIsDraftSynced(false)
-    if (
-      viewModeRef.current === 'host' &&
-      projectedRef.current.mode === 'playing'
-    ) {
-      broadcastProjected({ mode: 'standby' })
-    }
+  }, [clearAutoTimer])
+
+  const handleNextAndPush = useCallback(() => {
+    clearAutoTimer()
+    setAutoPlaying(false)
+    const nextCard = drawStroopCard(configRef.current, cardRef.current)
+    cardRef.current = nextCard
+    setCard(nextCard)
+    setIsCovered(false)
+    setIsDraftSynced(true)
+    broadcastProjected({
+      mode: 'playing',
+      card: toSafeStroopCard(nextCard),
+      autoPlaying: false,
+    })
   }, [broadcastProjected, clearAutoTimer])
 
   const startAutoPlay = useCallback(() => {
@@ -270,6 +282,30 @@ export function StroopColorApp({
     [autoPlaying, broadcastProjected, clearAutoTimer],
   )
 
+  const isStageCovered = viewMode === 'solo' && isCovered
+  const isHostUnsynced =
+    viewMode === 'host' && (!isDraftSynced || projectedMode === 'standby')
+
+  useSpaceShortcut(() => {
+    if (autoPlaying) {
+      stopAutoPlay()
+      return
+    }
+    if (isStageCovered) {
+      setIsCovered(false)
+      return
+    }
+    if (viewMode === 'host') {
+      if (isHostUnsynced) {
+        handlePushToProjector()
+      } else {
+        handleNextAndPush()
+      }
+      return
+    }
+    handleDrawDraft()
+  })
+
   return (
     <GamePageLayout
       title="不可以色色"
@@ -279,48 +315,134 @@ export function StroopColorApp({
 
       <StroopStage
         card={toSafeStroopCard(card)}
-        covered={isCovered}
+        covered={isStageCovered}
         autoPlaying={autoPlaying}
         variant="host"
       />
 
-      {/* Primary action bar */}
+      {/* Primary action bar (1-click flow + Space shortcut) */}
       <div className="flex flex-wrap items-center justify-center gap-2">
-        {isCovered && (
+        {isStageCovered ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsCovered(false)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.frameOuter,
+                color: PAPER_THEME.canvasBackground,
+              }}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>翻開題目</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDrawDraft}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Dices className="h-4 w-4" aria-hidden="true" />
+              <span>下一題</span>
+            </button>
+          </>
+        ) : viewMode === 'host' ? (
+          <>
+            {isHostUnsynced ? (
+              <button
+                type="button"
+                onClick={handlePushToProjector}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Monitor className="h-4 w-4" aria-hidden="true" />
+                <span>推送題目</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleNextAndPush}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.frameOuter,
+                  color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                <span>下一題並推送</span>
+              </button>
+            )}
+
+            {isHostUnsynced && (
+              <button
+                type="button"
+                onClick={handleNextAndPush}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                <span>下一題並推送</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDrawDraft}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Dices className="h-4 w-4" aria-hidden="true" />
+              <span>抽草稿</span>
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            onClick={() => setIsCovered(false)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 ${
-              viewMode === 'host' ? 'border' : ''
-            }`}
-            style={
-              viewMode === 'host'
-                ? {
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }
-                : {
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }
-            }
+            onClick={handleDrawDraft}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+            style={{
+              backgroundColor: PAPER_THEME.frameOuter,
+              color: PAPER_THEME.canvasBackground,
+            }}
           >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-            <span>{viewMode === 'host' ? '預覽題目' : '翻開題目'}</span>
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            <span>下一題</span>
           </button>
         )}
 
         <button
           type="button"
           onClick={autoPlaying ? stopAutoPlay : startAutoPlay}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-          style={{
-            backgroundColor: autoPlaying
-              ? '#B91C1C'
-              : PAPER_THEME.frameOuter,
-            color: PAPER_THEME.canvasBackground,
-          }}
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 ${
+            autoPlaying ? '' : 'border'
+          }`}
+          style={
+            autoPlaying
+              ? {
+                  backgroundColor: '#B91C1C',
+                  color: PAPER_THEME.canvasBackground,
+                }
+              : {
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }
+          }
         >
           {autoPlaying ? (
             <>
@@ -334,20 +456,6 @@ export function StroopColorApp({
             </>
           )}
         </button>
-
-        <button
-          type="button"
-          onClick={handleNextRound}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        >
-          <Dices className="h-4 w-4" aria-hidden="true" />
-          <span>下一題</span>
-        </button>
       </div>
 
       {/* Dual-window projector controls (Host Console only) */}
@@ -358,7 +466,6 @@ export function StroopColorApp({
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onOpenProjector={openProjector}
-          onPushToProjector={handlePushToProjector}
           onSetStandby={handleSetStandby}
           popupBlocked={popupBlocked}
         >

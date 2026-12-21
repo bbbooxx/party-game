@@ -294,14 +294,10 @@ describe('TextDisassembleApp', () => {
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
 
-    // Switch category to 台灣小吃 and draw a puzzle (solo mode covers first)
+    // Switch category to 台灣小吃 and draw a puzzle directly in solo mode
     await user.selectOptions(categorySelect, '台灣小吃')
     await user.click(drawButton)
 
-    const cover = screen.getByRole('region', { name: '準備畫面' })
-    expect(within(cover).queryAllByRole('button')).toHaveLength(0)
-
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     const revealedCanvas = screen.getByRole('region', { name: '題目畫布' })
     const drawnParts = within(revealedCanvas)
       .getAllByTestId('puzzle-part')
@@ -604,12 +600,11 @@ describe('TextDisassembleApp', () => {
     await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
 
-    // Cover again, then external 下一題 draws a new puzzle and stays covered until 翻開題目
+    // Cover again, then external 下一題 draws a new puzzle immediately (1-click flow)
     await user.click(screen.getByRole('button', { name: /主持人控制台/ }))
     await user.click(screen.getByRole('button', { name: /單機遊玩/ }))
-    await user.click(screen.getByRole('button', { name: /下一題/ }))
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
   })

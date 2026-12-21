@@ -144,12 +144,11 @@ describe('English Word Cue game switching and dual-window sync', () => {
     await user.click(host.getByRole('button', { name: /翻開題目/ }))
     expect(getLetters(projector)).toEqual(getLetters(host))
 
-    // Next round -> covered again, then flip
+    // Next round -> draws immediately and stays uncovered on projector
     await user.click(host.getByRole('button', { name: /下一題/ }))
     expect(
       projector.getByRole('region', { name: '英文聯想搶答舞台' }),
-    ).toHaveAttribute('data-covered', 'true')
-    await user.click(host.getByRole('button', { name: /翻開題目/ }))
+    ).toHaveAttribute('data-covered', 'false')
     expect(getLetters(projector)).toEqual(getLetters(host))
 
     // Reroll start

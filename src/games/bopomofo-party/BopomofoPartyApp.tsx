@@ -22,6 +22,7 @@ import {
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import {
   DEFAULT_TOPICS,
   drawBopomofoRound,
@@ -151,14 +152,22 @@ export function BopomofoPartyApp({
       previousRound: round,
     })
     setRound(nextRound)
-    setCovered(true)
-    broadcastState(nextRound, true)
+    setCovered(false)
+    broadcastState(nextRound, false)
   }
 
   const handleFlipOpen = () => {
     setCovered(false)
     broadcastState(round, false)
   }
+
+  useSpaceShortcut(() => {
+    if (covered) {
+      handleFlipOpen()
+    } else {
+      handleNextRound()
+    }
+  })
 
   const handleRerollSlot = (slotIndex: 0 | 1) => {
     if (round.mode !== 'pair') return
@@ -252,41 +261,21 @@ export function BopomofoPartyApp({
 
       <div className="flex w-full flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {covered && (
-            <button
-              type="button"
-              onClick={handleFlipOpen}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
-            >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              <span>翻開題目</span>
-            </button>
-          )}
           <button
             type="button"
-            onClick={handleNextRound}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 ${
-              covered ? 'border' : ''
-            }`}
-            style={
-              covered
-                ? {
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }
-                : {
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }
-            }
+            onClick={covered ? handleFlipOpen : handleNextRound}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+            style={{
+              backgroundColor: PAPER_THEME.frameOuter,
+              color: PAPER_THEME.canvasBackground,
+            }}
           >
-            <Dices className="h-4 w-4" aria-hidden="true" />
-            <span>下一題</span>
+            {covered ? (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Dices className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{covered ? '翻開題目' : '下一題'}</span>
           </button>
 
           {mode === 'pair' ? (

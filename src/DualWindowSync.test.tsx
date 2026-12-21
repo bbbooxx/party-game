@@ -291,9 +291,15 @@ describe('Dual-window sync and projector mode', () => {
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('松江南京')
     expect(getProjectorPositions()).toEqual(afterPositions)
 
-    // Clicking persistent 下一題 in host mode re-covers host (with 預覽題目) and returns projector to standby
-    await user.click(host.getByRole('button', { name: /下一題/ }))
-    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    // Clicking 下一題並推送 in host mode draws a new puzzle and pushes immediately to projector
+    await user.click(host.getByRole('button', { name: /下一題並推送/ }))
+    expect(projectorCanvas).toHaveAttribute('data-phase', 'scrambled')
+    expect(
+      projector.queryByRole('region', { name: '投影待機畫面' }),
+    ).not.toBeInTheDocument()
+
+    // Clicking 回到待機 returns projector to standby
+    await user.click(host.getByRole('button', { name: /回到待機/ }))
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()

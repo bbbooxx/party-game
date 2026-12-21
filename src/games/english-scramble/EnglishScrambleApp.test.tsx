@@ -173,7 +173,7 @@ describe('EnglishScrambleApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('draws a random preset (covered first in solo) and reshuffles cleanly', () => {
+  it('draws a random preset directly in solo mode and reshuffles cleanly', () => {
     render(
       <EnglishScrambleApp
         initialPreset={TEST_PRESET}
@@ -182,8 +182,7 @@ describe('EnglishScrambleApp', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /隨機抽題/ }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
     expect(screen.getAllByTestId('scramble-letter-card').length).toBeGreaterThan(
       0,
     )
@@ -240,8 +239,6 @@ describe('EnglishScrambleApp', () => {
     fireEvent.click(screen.getByRole('button', { name: /單機遊玩/ }))
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
   })
 })

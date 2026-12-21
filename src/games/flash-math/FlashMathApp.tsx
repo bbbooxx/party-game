@@ -13,6 +13,7 @@ import {
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import {
   type AppViewMode,
   resolveInitialViewMode,
@@ -328,6 +329,16 @@ export function FlashMathApp({
       })
     }
   }
+
+  useSpaceShortcut(() => {
+    if (phase === 'standby') {
+      handleStart()
+    } else if (phase === 'question') {
+      handleReveal()
+    } else if (phase === 'revealed') {
+      handleNextRound(false)
+    }
+  })
 
   const updateConfig = (patch: Partial<FlashMathConfig>) => {
     const nextConfig: FlashMathConfig = { ...config, ...patch }

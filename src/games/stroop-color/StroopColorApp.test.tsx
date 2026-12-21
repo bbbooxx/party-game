@@ -67,7 +67,7 @@ describe('StroopColorApp', () => {
     MockBroadcastChannel.channels.clear()
   })
 
-  it('starts covered in solo mode, flips open on 翻開題目, and re-covers on 下一題', () => {
+  it('starts covered in solo mode, flips open on 翻開題目, and draws directly on 下一題', () => {
     render(<StroopColorApp channelName="stroop-solo-test" startCovered />)
 
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
@@ -75,11 +75,14 @@ describe('StroopColorApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    const stage = screen.getByRole('region', { name: '不可以色色舞台' })
+    const firstId = stage.getAttribute('data-card-id')
     expect(screen.getByTestId('stroop-word')).toBeInTheDocument()
     expect(screen.getByTestId('stroop-prompt-badge')).toHaveTextContent('唸顏色')
 
     fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(stage.getAttribute('data-card-id')).not.toBe(firstId)
   })
 
   it('switches language to 英文 and advances automatically during 自動輪播', () => {
@@ -126,16 +129,15 @@ describe('StroopColorApp', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
-    // Host starts covered with 預覽題目 and sees host-only answer preview
-    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    // Host sees draft immediately (never self-covered) while projector remains standby
+    expect(host.getByTestId('stroop-word')).toBeInTheDocument()
     expect(host.getByTestId('stroop-host-answer')).toBeInTheDocument()
     expect(
       projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
     ).toBeInTheDocument()
 
-    // Pushing uncovers host canvas and displays colored word on projector without answer text
+    // Pushing displays colored word on projector without answer text
     fireEvent.click(host.getByRole('button', { name: /推送題目/ }))
-    expect(host.getByTestId('stroop-word')).toBeInTheDocument()
     expect(projector.getByTestId('stroop-word').textContent).toBe(
       host.getByTestId('stroop-word').textContent,
     )
@@ -143,9 +145,15 @@ describe('StroopColorApp', () => {
       projector.queryByTestId('stroop-host-answer'),
     ).not.toBeInTheDocument()
 
-    // Clicking 下一題 re-covers host and returns projector to standby
-    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
-    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    // Clicking 下一題並推送 advances both host and projector in 1 click
+    const pushedWordBefore = projector.getByRole('region', { name: '不可以色色投影舞台' }).getAttribute('data-card-id')
+    fireEvent.click(host.getByRole('button', { name: /下一題並推送/ }))
+    expect(
+      projector.getByRole('region', { name: '不可以色色投影舞台' }).getAttribute('data-card-id'),
+    ).not.toBe(pushedWordBefore)
+
+    // Clicking 回到待機 returns projector to standby
+    fireEvent.click(host.getByRole('button', { name: /回到待機/ }))
     expect(
       projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
     ).toBeInTheDocument()

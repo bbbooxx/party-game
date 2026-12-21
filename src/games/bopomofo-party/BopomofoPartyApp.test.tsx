@@ -34,9 +34,11 @@ describe('BopomofoPartyApp', () => {
     expect(getDisplayedSymbols()).toHaveLength(2)
     expect(screen.getByRole('button', { name: /換左邊/ })).toBeEnabled()
 
+    const firstSymbols = getDisplayedSymbols()
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(stage).toHaveAttribute('data-covered', 'true')
-    expect(within(stage).queryAllByTestId('bopomofo-symbol')).toHaveLength(0)
+    expect(stage).toHaveAttribute('data-covered', 'false')
+    expect(getDisplayedSymbols()).toHaveLength(2)
+    expect(getDisplayedSymbols().join('')).not.toBe(firstSymbols.join(''))
   })
 
   it('renders pair mode with two distinct Zhuyin symbols from the 24-symbol initial pool and updates on 下一題', async () => {
@@ -55,7 +57,6 @@ describe('BopomofoPartyApp', () => {
     }
 
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     const nextSymbols = getDisplayedSymbols()
     expect(nextSymbols).toHaveLength(2)
     expect(nextSymbols[0]).not.toBe(nextSymbols[1])
@@ -105,7 +106,6 @@ describe('BopomofoPartyApp', () => {
     await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     vi.spyOn(Math, 'random').mockReturnValue(0.999)
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     const symbols = getDisplayedSymbols()
     expect(symbols).toHaveLength(2)
     expect(ALL_BOPOMOFO_POOL).toContain(symbols[0])
@@ -172,7 +172,6 @@ describe('BopomofoPartyApp', () => {
       '辦公室同事',
     )
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(within(stage).getByTestId('bopomofo-topic')).toHaveTextContent(
       '辦公室同事',
     )

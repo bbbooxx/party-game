@@ -31,8 +31,8 @@ describe('EnglishWordCueApp', () => {
     expect(screen.getByRole('button', { name: /換開頭/ })).toBeEnabled()
 
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(stage).toHaveAttribute('data-covered', 'true')
-    expect(within(stage).queryAllByTestId('word-cue-letter')).toHaveLength(0)
+    expect(stage).toHaveAttribute('data-covered', 'false')
+    expect(within(stage).getAllByTestId('word-cue-letter')).toHaveLength(2)
   })
 
   it('renders bookend mode by default with uppercase letters and 開頭/結尾 labels (no case toggle)', async () => {
@@ -119,9 +119,8 @@ describe('EnglishWordCueApp', () => {
       'true',
     )
 
-    // Next round after 換主題 stays on 隨機
+    // Next round after 換主題 stays on 隨機 and opens immediately
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(screen.getByRole('button', { name: RANDOM_TOPIC_OPTION })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -137,7 +136,6 @@ describe('EnglishWordCueApp', () => {
       '電影名稱',
     )
     await user.click(screen.getByRole('button', { name: /下一題/ }))
-    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(within(stage).getByTestId('word-cue-topic')).toHaveTextContent(
       '電影名稱',
     )

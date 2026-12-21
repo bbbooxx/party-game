@@ -4,6 +4,7 @@ import {
   Dices,
   Eye,
   Minus,
+  Monitor,
   Plus,
   RotateCcw,
   Send,
@@ -27,6 +28,7 @@ import {
 import { getCharColor, PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
+import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import {
   type AppViewMode,
   resolveInitialViewMode,
@@ -285,12 +287,14 @@ export function TextDisassembleApp({
   const handleSelectViewMode = useCallback((nextMode: AppViewMode) => {
     if (nextMode === viewMode) return
     setViewMode(nextMode)
-    setIsCovered(true)
     if (nextMode === 'solo') {
+      setIsCovered(true)
       setIsTweakExpanded(false)
       // Decouple solo play from projector / 裝置互動 pushes
       isDraftSyncedRef.current = false
       setIsDraftSynced(false)
+    } else {
+      setIsCovered(false)
     }
   }, [viewMode])
 
@@ -519,7 +523,7 @@ export function TextDisassembleApp({
       depth: settings.fineDecompose ? 'fine' : 'standard',
     })
     markDraftUnsynced()
-    setIsCovered(true)
+    setIsCovered(false)
     setPhase('scrambled')
     setActiveWord(picked.answer)
     setActivePresetId(picked.id)
@@ -537,12 +541,78 @@ export function TextDisassembleApp({
     settings.fineDecompose,
   ])
 
-  const handleNextRound = useCallback(() => {
-    handleDrawRandomPreset()
-    if (viewMode === 'host' && projectedRef.current.mode === 'playing') {
-      handleSetStandby()
+  const handleNextAndPush = useCallback(() => {
+    const picked = pickRandomPreset({
+      category: selectedCategory,
+      excludeId: activePresetId ?? undefined,
+    })
+    const result = decomposeWord(picked.answer, {
+      depth: settings.fineDecompose ? 'fine' : 'standard',
+    })
+    const nextLayout = layoutParts(result.parts, {
+      enableTransform: settings.enableTransform,
+    })
+    const nextChars = Array.from(picked.answer)
+    const nextCharCount =
+      result.chars.length > 0 ? result.chars.length : nextChars.length
+
+    setIsCovered(false)
+    setPhase('scrambled')
+    setActiveWord(picked.answer)
+    setActivePresetId(picked.id)
+    setPuzzleBoard({ trees: result.chars, layout: nextLayout })
+    isDraftSyncedRef.current = true
+    setIsDraftSynced(true)
+    broadcastProjected({
+      mode: 'playing',
+      answerChars: nextChars,
+      layout: nextLayout,
+      colorByChar: settings.colorByChar,
+      showCharCount: settings.showCharCount,
+      charCount: nextCharCount,
+      phase: 'scrambled',
+      revealRunId,
+      skipColorPhase,
+      motionPreference,
+    })
+  }, [
+    activePresetId,
+    broadcastProjected,
+    motionPreference,
+    revealRunId,
+    selectedCategory,
+    settings.colorByChar,
+    settings.enableTransform,
+    settings.fineDecompose,
+    settings.showCharCount,
+    skipColorPhase,
+  ])
+
+  const isStageCovered = viewMode === 'solo' && isCovered
+  const isHostUnsynced =
+    viewMode === 'host' && (!isDraftSynced || projectedMode === 'standby')
+
+  useSpaceShortcut(() => {
+    if (isStageCovered) {
+      setIsCovered(false)
+      return
     }
-  }, [handleDrawRandomPreset, handleSetStandby, viewMode])
+    if (viewMode === 'host') {
+      if (isHostUnsynced) {
+        handlePushToProjector()
+      } else if (phase === 'scrambled') {
+        handleReveal()
+      } else {
+        handleNextAndPush()
+      }
+      return
+    }
+    if (phase === 'scrambled') {
+      handleReveal()
+    } else {
+      handleDrawRandomPreset()
+    }
+  })
 
   return (
     <GamePageLayout
@@ -552,7 +622,7 @@ export function TextDisassembleApp({
       {/* Top segmented mode toggle: Solo (spoiler-free) vs Host Console */}
       <SoloHostModeToggle value={viewMode} onChange={handleSelectViewMode} />
 
-        {isCovered ? (
+        {isStageCovered ? (
           <StageFrame variant="host">
             <ReadyCover title="文字解體" subtitle="準備好拼字了嗎？" />
           </StageFrame>
@@ -570,28 +640,14 @@ export function TextDisassembleApp({
           />
         )}
 
-        {/* Primary action bar directly below stage (matches all other games) */}
+        {/* Primary action bar directly below stage (1-click flow + Space shortcut) */}
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {isCovered ? (
-            viewMode === 'host' ? (
+          {isStageCovered ? (
+            <>
               <button
                 type="button"
                 onClick={() => setIsCovered(false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Eye className="h-4 w-4" aria-hidden="true" />
-                預覽題目
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsCovered(false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
                   color: PAPER_THEME.canvasBackground,
@@ -600,13 +656,161 @@ export function TextDisassembleApp({
                 <Eye className="h-4 w-4" aria-hidden="true" />
                 翻開題目
               </button>
-            )
+              <button
+                type="button"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                下一題
+              </button>
+            </>
+          ) : viewMode === 'host' ? (
+            <>
+              {isHostUnsynced ? (
+                <button
+                  type="button"
+                  onClick={handlePushToProjector}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Monitor className="h-4 w-4" aria-hidden="true" />
+                  推送題目
+                </button>
+              ) : phase === 'scrambled' ? (
+                <button
+                  type="button"
+                  onClick={handleReveal}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  公布解答
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleNextAndPush}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Dices className="h-4 w-4" aria-hidden="true" />
+                  下一題並推送
+                </button>
+              )}
+
+              {phase === 'scrambled' ? (
+                <>
+                  {isHostUnsynced && (
+                    <button
+                      type="button"
+                      onClick={handleReveal}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                      style={{
+                        backgroundColor: PAPER_THEME.canvasBackground,
+                        borderColor: PAPER_THEME.frameInnerGold,
+                        color: PAPER_THEME.inkDefault,
+                      }}
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      公布解答
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleReshuffle}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    <Shuffle className="h-4 w-4" aria-hidden="true" />
+                    重新打亂
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleReveal}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    重播組裝動畫
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestoreScrambled}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                    一鍵復原打亂
+                  </button>
+                </>
+              )}
+
+              {(isHostUnsynced || phase === 'scrambled') && (
+                <button
+                  type="button"
+                  onClick={handleNextAndPush}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  style={{
+                    backgroundColor: PAPER_THEME.canvasBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: PAPER_THEME.inkDefault,
+                  }}
+                >
+                  <Dices className="h-4 w-4" aria-hidden="true" />
+                  下一題並推送
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                抽草稿
+              </button>
+            </>
           ) : phase === 'scrambled' ? (
             <>
               <button
                 type="button"
                 onClick={handleReveal}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
                   color: PAPER_THEME.canvasBackground,
@@ -618,7 +822,7 @@ export function TextDisassembleApp({
               <button
                 type="button"
                 onClick={handleReshuffle}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -628,16 +832,42 @@ export function TextDisassembleApp({
                 <Shuffle className="h-4 w-4" aria-hidden="true" />
                 重新打亂
               </button>
+              <button
+                type="button"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                下一題
+              </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={handleReveal}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                onClick={handleDrawRandomPreset}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.frameOuter,
                   color: PAPER_THEME.canvasBackground,
+                }}
+              >
+                <Dices className="h-4 w-4" aria-hidden="true" />
+                下一題
+              </button>
+              <button
+                type="button"
+                onClick={handleReveal}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
                 }}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -646,7 +876,7 @@ export function TextDisassembleApp({
               <button
                 type="button"
                 onClick={handleRestoreScrambled}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
@@ -658,19 +888,6 @@ export function TextDisassembleApp({
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={handleNextRound}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            <Dices className="h-4 w-4" aria-hidden="true" />
-            下一題
-          </button>
           <label
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90"
             style={{
@@ -690,7 +907,7 @@ export function TextDisassembleApp({
           </label>
         </div>
 
-        {/* Dual-window projector controls (Host Console only, placed below canvas to prevent layout shift) */}
+        {/* Dual-window projector controls (Host Console only, room/window level actions) */}
         {viewMode === 'host' && (
           <ProjectorControlCard
             projectedMode={projectedMode}
@@ -698,7 +915,6 @@ export function TextDisassembleApp({
             isFullscreen={isFullscreen}
             onToggleFullscreen={() => void toggleFullscreen()}
             onOpenProjector={handleOpenProjector}
-            onPushToProjector={handlePushToProjector}
             onSetStandby={handleSetStandby}
             popupBlocked={popupBlocked}
           />

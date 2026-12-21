@@ -216,9 +216,14 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
       projector.getByRole('region', { name: '瞎拼英文舞台' }),
     ).toHaveAttribute('data-phase', 'scrambled')
 
-    // Clicking persistent 下一題 while projecting re-covers host (with 預覽題目) and returns projector to standby
-    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
-    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    // Clicking 下一題並推送 draws a new puzzle and pushes immediately to projector
+    fireEvent.click(host.getByRole('button', { name: /下一題並推送/ }))
+    expect(
+      projector.getByRole('region', { name: '瞎拼英文舞台' }),
+    ).toHaveAttribute('data-phase', 'scrambled')
+
+    // Clicking 回到待機 returns projector to standby
+    fireEvent.click(host.getByRole('button', { name: /回到待機/ }))
     expect(
       projector.getByRole('region', { name: '瞎拼英文投影待機畫面' }),
     ).toBeInTheDocument()
