@@ -5,12 +5,14 @@ export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble' as const
 export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue' as const
 export const STROOP_COLOR_GAME_ID = 'stroop-color' as const
 export const LIVE_VOTE_GAME_ID = 'live-vote' as const
+export const BULLS_AND_COWS_GAME_ID = 'bulls-and-cows' as const
 
 export type PartyGameId =
   | typeof TEXT_DISASSEMBLE_GAME_ID
   | typeof ENGLISH_SCRAMBLE_GAME_ID
   | typeof FLASH_MATH_GAME_ID
   | typeof STROOP_COLOR_GAME_ID
+  | typeof BULLS_AND_COWS_GAME_ID
   | typeof BOPOMOFO_PARTY_GAME_ID
   | typeof ENGLISH_WORD_CUE_GAME_ID
   | typeof LIVE_VOTE_GAME_ID
@@ -55,6 +57,12 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   {
     id: STROOP_COLOR_GAME_ID,
     name: '不可以色色',
+    category: 'puzzle',
+    status: 'active',
+  },
+  {
+    id: BULLS_AND_COWS_GAME_ID,
+    name: '1A2B',
     category: 'puzzle',
     status: 'active',
   },

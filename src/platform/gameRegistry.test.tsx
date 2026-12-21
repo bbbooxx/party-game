@@ -14,6 +14,7 @@ describe('Platform game registry & grouped navigation', () => {
       '瞎拼英文',
       '算什麼東西',
       '不可以色色',
+      '1A2B',
       '詞擅團體',
       '頭尾拼字',
       '現場投票',
@@ -21,6 +22,7 @@ describe('Platform game registry & grouped navigation', () => {
 
     const categories = PARTY_GAMES.map((g) => g.category)
     expect(categories).toEqual([
+      'puzzle',
       'puzzle',
       'puzzle',
       'puzzle',
@@ -57,6 +59,7 @@ describe('Platform game registry & grouped navigation', () => {
       '瞎拼英文',
       '算什麼東西',
       '不可以色色',
+      '1A2B',
       '詞擅團體',
       '頭尾拼字',
       '現場投票',

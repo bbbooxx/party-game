@@ -2,6 +2,9 @@ import type { ReactNode } from 'react'
 import { BopomofoPartyApp } from '../games/bopomofo-party/BopomofoPartyApp'
 import { BopomofoPartyProjector } from '../games/bopomofo-party/BopomofoPartyProjector'
 import type { BopomofoProjectorState } from '../games/bopomofo-party/types'
+import { BullsAndCowsApp } from '../games/bulls-and-cows/BullsAndCowsApp'
+import { BullsAndCowsProjector } from '../games/bulls-and-cows/BullsAndCowsProjector'
+import type { BullsAndCowsProjectorState } from '../games/bulls-and-cows/types'
 import { EnglishScrambleApp } from '../games/english-scramble/EnglishScrambleApp'
 import { EnglishScrambleProjector } from '../games/english-scramble/EnglishScrambleProjector'
 import type { EnglishScrambleProjectorState } from '../games/english-scramble/types'
@@ -22,6 +25,7 @@ import { TextDisassembleProjector } from '../games/text-disassemble/TextDisassem
 import type { TextDisassembleProjectorState } from '../games/text-disassemble/types'
 import {
   BOPOMOFO_PARTY_GAME_ID,
+  BULLS_AND_COWS_GAME_ID,
   ENGLISH_SCRAMBLE_GAME_ID,
   ENGLISH_WORD_CUE_GAME_ID,
   FLASH_MATH_GAME_ID,
@@ -83,6 +87,19 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         channelName={channelName}
         initialState={
           (initialState as StroopProjectorState | undefined) ?? null
+        }
+      />
+    ),
+  },
+  [BULLS_AND_COWS_GAME_ID]: {
+    renderHost: (channelName) => (
+      <BullsAndCowsApp channelName={channelName} startCovered />
+    ),
+    renderProjector: (channelName, initialState) => (
+      <BullsAndCowsProjector
+        channelName={channelName}
+        initialState={
+          (initialState as BullsAndCowsProjectorState | undefined) ?? null
         }
       />
     ),
