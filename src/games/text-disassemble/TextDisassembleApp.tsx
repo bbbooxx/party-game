@@ -442,6 +442,7 @@ export function TextDisassembleApp({
           enableTransform: settings.enableTransform,
         }),
       })
+      setRawInput('')
     },
     [
       markDraftUnsynced,
@@ -572,24 +573,44 @@ export function TextDisassembleApp({
   ])
 
   const handleNextAndPush = useCallback(() => {
-    const picked = pickRandomPreset({
-      category: selectedCategory,
-      excludeId: activePresetId ?? undefined,
-    })
-    const result = decomposeWord(picked.answer, {
-      depth: settings.fineDecompose ? 'fine' : 'standard',
-    })
+    const customResult = rawInput.trim()
+      ? decomposeWord(rawInput, {
+          depth: settings.fineDecompose ? 'fine' : 'standard',
+        })
+      : null
+
+    let result
+    let nextWord: string
+    let nextPresetId: string | null
+
+    if (customResult && customResult.parts.length > 0) {
+      result = customResult
+      nextWord = customResult.sanitized
+      nextPresetId = null
+      setRawInput('')
+    } else {
+      const picked = pickRandomPreset({
+        category: selectedCategory,
+        excludeId: activePresetId ?? undefined,
+      })
+      result = decomposeWord(picked.answer, {
+        depth: settings.fineDecompose ? 'fine' : 'standard',
+      })
+      nextWord = picked.answer
+      nextPresetId = picked.id
+    }
+
     const nextLayout = layoutParts(result.parts, {
       enableTransform: settings.enableTransform,
     })
-    const nextChars = Array.from(picked.answer)
+    const nextChars = Array.from(nextWord)
     const nextCharCount =
       result.chars.length > 0 ? result.chars.length : nextChars.length
 
     setIsCovered(false)
     setPhase('scrambled')
-    setActiveWord(picked.answer)
-    setActivePresetId(picked.id)
+    setActiveWord(nextWord)
+    setActivePresetId(nextPresetId)
     setPuzzleBoard({ trees: result.chars, layout: nextLayout })
     broadcastProjected({
       mode: 'playing',
@@ -607,6 +628,7 @@ export function TextDisassembleApp({
     activePresetId,
     broadcastProjected,
     motionPreference,
+    rawInput,
     revealRunId,
     selectedCategory,
     settings.colorByChar,
@@ -967,39 +989,49 @@ export function TextDisassembleApp({
           {viewMode === 'host' && (
             <form
               onSubmit={handleSubmit}
-              className="flex w-full items-center gap-2 rounded-2xl border p-4 shadow-sm"
+              className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
               style={{
                 backgroundColor: PAPER_THEME.canvasBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              <input
-                type="text"
-                aria-label="題目詞彙"
-                value={rawInput}
-                onChange={(e) => setRawInput(e.target.value)}
-                placeholder="輸入 1～6 個中文字即時出題（自動過濾標點）"
-                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base outline-none"
-                style={{ color: PAPER_THEME.inkDefault }}
-              />
-              <span
-                className="shrink-0 text-xs tabular-nums"
-                style={{ color: PAPER_THEME.inkMuted }}
-              >
-                {inputCharCount} / {MAX_PUZZLE_CHARS}
-              </span>
-              <button
-                type="submit"
-                disabled={inputCharCount === 0}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                出題
-              </button>
+              <div className="flex w-full items-center gap-2">
+                <input
+                  type="text"
+                  aria-label="題目詞彙"
+                  value={rawInput}
+                  onChange={(e) => setRawInput(e.target.value)}
+                  placeholder="輸入 1～6 個中文字即時出題（自動過濾標點）"
+                  className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base outline-none"
+                  style={{ color: PAPER_THEME.inkDefault }}
+                />
+                <span
+                  className="shrink-0 text-xs tabular-nums"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  {inputCharCount} / {MAX_PUZZLE_CHARS}
+                </span>
+                <button
+                  type="submit"
+                  disabled={inputCharCount === 0}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{
+                    backgroundColor: PAPER_THEME.frameOuter,
+                    color: PAPER_THEME.canvasBackground,
+                  }}
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  出題
+                </button>
+              </div>
+              {inputCharCount > 0 && (
+                <p
+                  className="text-xs tracking-wider"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  尚有未送出的自訂題目：按「出題」或「下一題」都會載入此題並清空輸入框。
+                </p>
+              )}
             </form>
           )}
 
