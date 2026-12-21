@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
-import { getOrCreateClientId } from '../../platform/roomSync'
+import {
+  getOrCreateClientId,
+  loadSavedNickname,
+  saveNickname,
+} from '../../platform/roomSync'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -24,6 +28,7 @@ export function LiveVoteProjector({
   const [projectorState, setProjectorState] = useState<LiveVoteProjectorState>(
     () => initialState ?? { mode: 'standby' },
   )
+  const [voterName, setVoterName] = useState<string>(loadSavedNickname)
   const [votedRound, setVotedRound] = useState<{
     roundId: number
     optionIndex: number
@@ -59,19 +64,27 @@ export function LiveVoteProjector({
     }
   }, [channelName])
 
+  const handleVoterNameChange = useCallback((nextName: string) => {
+    setVoterName(nextName)
+    saveNickname(nextName)
+  }, [])
+
   const handleCastVote = useCallback(
     (optionIndex: number) => {
       if (projectorState.mode !== 'voting') return
+      const cleanName = voterName.trim()
+      if (!cleanName) return
       setVotedRound({ roundId: projectorState.roundId, optionIndex })
       channelRef.current?.postMessage({
         type: 'VOTE_CAST',
         gameId: LIVE_VOTE_GAME_ID,
         clientId: clientIdRef.current,
+        name: cleanName,
         roundId: projectorState.roundId,
         optionIndex,
       })
     },
-    [projectorState],
+    [projectorState, voterName],
   )
 
   const selectedOptionIndex =
@@ -92,6 +105,8 @@ export function LiveVoteProjector({
       <LiveVoteStage
         state={projectorState}
         variant="projector"
+        voterName={voterName}
+        onVoterNameChange={handleVoterNameChange}
         selectedOptionIndex={selectedOptionIndex}
         onCastVote={handleCastVote}
       />

@@ -1,12 +1,18 @@
-export type VoteRule = 'majority' | 'minority'
+export type VoteRule = 'none' | 'majority' | 'minority'
 
 export type LiveVotePhase = 'standby' | 'voting' | 'revealed'
+
+export interface VoterRecord {
+  optionIndex: number
+  name: string
+}
 
 export interface VoteTallyResult {
   counts: number[]
   percentages: number[]
   totalVotes: number
   winnerIndices: number[]
+  votersByOption: string[][]
 }
 
 export type LiveVoteProjectorState =
@@ -29,4 +35,6 @@ export type LiveVoteProjectorState =
       percentages: number[]
       totalVotes: number
       winnerIndices: number[]
+      /** Present only when host enables 公開投票名單 */
+      votersByOption?: string[][]
     }

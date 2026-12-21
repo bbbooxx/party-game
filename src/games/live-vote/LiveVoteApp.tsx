@@ -2,8 +2,8 @@ import { Dices, Plus, Sparkles, Trash2, Vote } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
-import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
+import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -13,7 +13,7 @@ import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { LiveVoteStage } from './components/LiveVoteStage'
-import type { LiveVoteProjectorState, VoteRule } from './types'
+import type { LiveVoteProjectorState, VoterRecord, VoteRule } from './types'
 import {
   canStartVote,
   MAX_VOTE_OPTIONS,
@@ -22,6 +22,8 @@ import {
   sanitizeOptions,
   tallyVotes,
   VOTE_OPTION_LABELS,
+  VOTE_RULE_LABELS,
+  VOTE_RULE_ORDER,
 } from './voteEngine'
 
 export interface LiveVoteAppProps {
@@ -31,7 +33,8 @@ export interface LiveVoteAppProps {
 export function LiveVoteApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: LiveVoteAppProps) {
-  const [rule, setRule] = useState<VoteRule>('majority')
+  const [rule, setRule] = useState<VoteRule>('none')
+  const [showVoterNames, setShowVoterNames] = useState(false)
   const [question, setQuestion] = useState('')
   const [rawOptions, setRawOptions] = useState<string[]>(['', ''])
   const [stageState, setStageState] = useState<LiveVoteProjectorState>({
@@ -40,7 +43,8 @@ export function LiveVoteApp({
 
   const channelRef = useRef<SyncChannel<LiveVoteProjectorState> | null>(null)
   const stageStateRef = useRef<LiveVoteProjectorState>(stageState)
-  const votesByClientRef = useRef<Record<string, number>>({})
+  const votesByClientRef = useRef<Record<string, VoterRecord>>({})
+  const showVoterNamesRef = useRef<boolean>(showVoterNames)
   const roundSeqRef = useRef(0)
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
@@ -90,6 +94,7 @@ export function LiveVoteApp({
         const nextVotes = recordClientVote(
           votesByClientRef.current,
           message.clientId,
+          message.name,
           message.optionIndex,
           current.options.length,
         )
@@ -112,6 +117,37 @@ export function LiveVoteApp({
     }
   }, [broadcastState, channelName])
 
+  const buildRevealedState = useCallback(
+    (
+      base: {
+        roundId: number
+        question: string
+        options: string[]
+      },
+      targetRule: VoteRule,
+      includeVoters: boolean,
+    ): LiveVoteProjectorState => {
+      const result = tallyVotes(
+        votesByClientRef.current,
+        base.options.length,
+        targetRule,
+      )
+      return {
+        mode: 'revealed',
+        roundId: base.roundId,
+        rule: targetRule,
+        question: base.question,
+        options: base.options,
+        counts: result.counts,
+        percentages: result.percentages,
+        totalVotes: result.totalVotes,
+        winnerIndices: result.winnerIndices,
+        ...(includeVoters ? { votersByOption: result.votersByOption } : {}),
+      }
+    },
+    [],
+  )
+
   const handleOpenVote = useCallback(() => {
     const cleanedOptions = sanitizeOptions(rawOptions)
     if (cleanedOptions.length < MIN_VOTE_OPTIONS) return
@@ -130,23 +166,10 @@ export function LiveVoteApp({
   const handleRevealVote = useCallback(() => {
     const current = stageStateRef.current
     if (current.mode !== 'voting') return
-    const result = tallyVotes(
-      votesByClientRef.current,
-      current.options.length,
-      current.rule,
+    broadcastState(
+      buildRevealedState(current, current.rule, showVoterNamesRef.current),
     )
-    broadcastState({
-      mode: 'revealed',
-      roundId: current.roundId,
-      rule: current.rule,
-      question: current.question,
-      options: current.options,
-      counts: result.counts,
-      percentages: result.percentages,
-      totalVotes: result.totalVotes,
-      winnerIndices: result.winnerIndices,
-    })
-  }, [broadcastState])
+  }, [broadcastState, buildRevealedState])
 
   const handleResetStandby = useCallback(() => {
     votesByClientRef.current = {}
@@ -156,13 +179,27 @@ export function LiveVoteApp({
   const handleRuleChange = useCallback(
     (nextRule: VoteRule) => {
       setRule(nextRule)
-      if (stageStateRef.current.mode !== 'standby') {
-        votesByClientRef.current = {}
-        broadcastState({ mode: 'standby' })
+      const current = stageStateRef.current
+      if (current.mode === 'voting') {
+        broadcastState({ ...current, rule: nextRule })
+      } else if (current.mode === 'revealed') {
+        broadcastState(
+          buildRevealedState(current, nextRule, showVoterNamesRef.current),
+        )
       }
     },
-    [broadcastState],
+    [broadcastState, buildRevealedState],
   )
+
+  const handleToggleShowVoterNames = useCallback(() => {
+    const nextShow = !showVoterNamesRef.current
+    showVoterNamesRef.current = nextShow
+    setShowVoterNames(nextShow)
+    const current = stageStateRef.current
+    if (current.mode === 'revealed') {
+      broadcastState(buildRevealedState(current, current.rule, nextShow))
+    }
+  }, [broadcastState, buildRevealedState])
 
   const handleOptionChange = (index: number, value: string) => {
     setRawOptions((prev) => prev.map((item, i) => (i === index ? value : item)))
@@ -189,16 +226,6 @@ export function LiveVoteApp({
       title="現場投票"
       subtitle="主持人自訂 2～4 個選項，觀眾用「裝置互動」手機即時投票揭曉比例"
     >
-      <ModeToggleBar
-        ariaLabel="勝負規則"
-        value={rule}
-        onChange={handleRuleChange}
-        options={[
-          { value: 'majority', label: '多數派勝出' },
-          { value: 'minority', label: '少數派勝出' },
-        ]}
-      />
-
       <LiveVoteStage state={stageState} variant="host" />
 
       {/* Primary action bar */}
@@ -266,19 +293,80 @@ export function LiveVoteApp({
           className="text-xs leading-relaxed tracking-wider"
           style={{ color: PAPER_THEME.inkMuted }}
         >
-          提示：請開啟頁首「裝置互動」房間讓觀眾掃描 QR Code，開放投票後觀眾即可直接在手機上點選選項。
+          提示：請開啟頁首「裝置互動」房間讓觀眾掃描 QR Code，開放投票後觀眾即可在手機輸入暱稱投票。
         </p>
       </ProjectorControlCard>
 
-      {/* Custom question & 2-4 options editor */}
+      {/* Custom question, 2-4 options, winner rule & public voter toggle */}
       <section
-        aria-label="自訂投票題目與選項"
+        aria-label="自訂投票題目與設定"
         className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
         style={{
           backgroundColor: PAPER_THEME.canvasBackground,
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
+        {/* Result mode (純統計 / 多數派勝出 / 少數派勝出) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="text-xs tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
+          >
+            揭曉標記
+          </span>
+          <div
+            role="group"
+            aria-label="揭曉標記"
+            className="inline-flex items-center gap-1 rounded-xl border p-0.5"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            {VOTE_RULE_ORDER.map((item) => {
+              const isSelected = rule === item
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleRuleChange(item)}
+                  className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
+                  style={{
+                    backgroundColor: isSelected
+                      ? PAPER_THEME.frameOuter
+                      : 'transparent',
+                    color: isSelected
+                      ? PAPER_THEME.canvasBackground
+                      : PAPER_THEME.inkDefault,
+                  }}
+                >
+                  {VOTE_RULE_LABELS[item]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Public voter names toggle */}
+        <label
+          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <span>揭曉時公開誰投什麼</span>
+          <input
+            type="checkbox"
+            checked={showVoterNames}
+            onChange={handleToggleShowVoterNames}
+            className="peer sr-only"
+          />
+          <SwitchTrack checked={showVoterNames} />
+        </label>
+
+        {/* Question input */}
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="live-vote-question-input"
@@ -304,6 +392,7 @@ export function LiveVoteApp({
           />
         </div>
 
+        {/* 2-4 custom options */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <span

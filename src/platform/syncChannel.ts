@@ -22,6 +22,7 @@ export type SyncMessage<TState = unknown> =
       type: 'VOTE_CAST'
       gameId: string
       clientId: string
+      name: string
       roundId: number
       optionIndex: number
     }
@@ -49,6 +50,7 @@ function isSyncMessage<TState>(value: unknown): value is SyncMessage<TState> {
   if (record.type === 'VOTE_CAST') {
     return (
       typeof record.clientId === 'string' &&
+      typeof record.name === 'string' &&
       typeof record.roundId === 'number' &&
       typeof record.optionIndex === 'number'
     )

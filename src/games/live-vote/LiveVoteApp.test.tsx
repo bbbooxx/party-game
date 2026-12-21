@@ -53,6 +53,7 @@ describe('LiveVoteApp & remote room voting', () => {
   const originalBC = globalThis.BroadcastChannel
 
   beforeEach(() => {
+    window.localStorage.clear()
     MockBroadcastChannel.channels.clear()
     ;(
       globalThis as unknown as { BroadcastChannel: typeof MockBroadcastChannel }
@@ -67,9 +68,13 @@ describe('LiveVoteApp & remote room voting', () => {
     MockBroadcastChannel.channels.clear()
   })
 
-  it('defaults to 2 custom options, allows adding up to 4 and removing back to 2, and guards empty options', () => {
+  it('defaults to 純統計 with 2 custom options, allows adding up to 4 and removing back to 2', () => {
     render(<LiveVoteApp channelName="live-vote-options-test" />)
 
+    expect(screen.getByRole('button', { name: '純統計' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(screen.getByRole('button', { name: /開放投票/ })).toBeDisabled()
     expect(screen.getByLabelText('選項 A')).toBeInTheDocument()
     expect(screen.getByLabelText('選項 B')).toBeInTheDocument()
@@ -99,7 +104,7 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(screen.getByRole('button', { name: /開放投票/ })).toBeEnabled()
   })
 
-  it('collects deduplicated votes over the remote room bridge and reveals minority winner accurately', () => {
+  it('requires nickname to vote, reveals anonymous by default, and toggles public voter names live', () => {
     window.history.replaceState({}, '', '/?game=live-vote')
     const hub = createMockRoomHub()
 
@@ -132,7 +137,7 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /建立互動房間/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
 
-    // Switch to 少數派勝出 and configure 2 options
+    // Select 少數派勝出 in settings card and configure 2 options
     fireEvent.click(host.getByRole('button', { name: '少數派勝出' }))
     fireEvent.change(host.getByLabelText('投票題目'), {
       target: { value: '宵夜吃什麼？' },
@@ -145,11 +150,12 @@ describe('LiveVoteApp & remote room voting', () => {
     })
     fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
 
-    // Viewer sees question and clickable option buttons (no per-option counts yet)
-    expect(viewer.getByTestId('live-vote-question')).toHaveTextContent(
-      '宵夜吃什麼？',
-    )
-    expect(viewer.queryByTestId('vote-result-0')).not.toBeInTheDocument()
+    // Viewer option buttons are disabled until nickname is entered
+    expect(viewer.getByTestId('vote-option-btn-1')).toBeDisabled()
+    fireEvent.change(viewer.getByLabelText('投票暱稱'), {
+      target: { value: '小華' },
+    })
+    expect(viewer.getByTestId('vote-option-btn-1')).toBeEnabled()
 
     // Viewer casts vote for option B (index 1)
     fireEvent.click(viewer.getByTestId('vote-option-btn-1'))
@@ -163,6 +169,7 @@ describe('LiveVoteApp & remote room voting', () => {
         kind: 'vote_cast',
         gameId: LIVE_VOTE_GAME_ID,
         clientId: 'voter-1',
+        name: '阿明',
         roundId: 1,
         optionIndex: 0,
       })
@@ -170,23 +177,36 @@ describe('LiveVoteApp & remote room voting', () => {
         kind: 'vote_cast',
         gameId: LIVE_VOTE_GAME_ID,
         clientId: 'voter-2',
+        name: '小美',
         roundId: 1,
         optionIndex: 0,
       })
     })
     expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 3 票')
 
-    // Host reveals -> option B (1 vote, 33%) wins under 少數派勝出
+    // Host reveals -> anonymous by default (no voter names shown)
     fireEvent.click(host.getByRole('button', { name: /截止並揭曉/ }))
     expect(viewer.getByTestId('vote-result-0')).toHaveTextContent('2 票 (67%)')
-    expect(viewer.getByTestId('vote-result-0')).toHaveAttribute(
-      'data-winner',
-      'false',
-    )
     expect(viewer.getByTestId('vote-result-1')).toHaveTextContent('1 票 (33%)')
     expect(viewer.getByTestId('vote-result-1')).toHaveAttribute(
       'data-winner',
       'true',
+    )
+    expect(viewer.queryByTestId('vote-voters-0')).not.toBeInTheDocument()
+    expect(host.queryByTestId('vote-voters-0')).not.toBeInTheDocument()
+
+    // Toggle on 揭曉時公開誰投什麼 -> voter names immediately appear on both host and viewer
+    fireEvent.click(host.getByRole('checkbox', { name: '揭曉時公開誰投什麼' }))
+    expect(viewer.getByTestId('vote-voters-0')).toHaveTextContent('阿明')
+    expect(viewer.getByTestId('vote-voters-0')).toHaveTextContent('小美')
+    expect(viewer.getByTestId('vote-voters-1')).toHaveTextContent('小華')
+    expect(host.getByTestId('vote-voters-1')).toHaveTextContent('小華')
+
+    // Switch rule to 純統計 live -> winner highlights disappear
+    fireEvent.click(host.getByRole('button', { name: '純統計' }))
+    expect(viewer.getByTestId('vote-result-1')).toHaveAttribute(
+      'data-winner',
+      'false',
     )
 
     // Clicking 下一題 returns both host and viewer to standby

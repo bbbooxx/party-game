@@ -137,6 +137,7 @@ function ProjectorRouter({
           kind: 'vote_cast',
           gameId: message.gameId,
           clientId: message.clientId,
+          name: message.name,
           roundId: message.roundId,
           optionIndex: message.optionIndex,
         })
@@ -404,6 +405,7 @@ function App({
           type: 'VOTE_CAST',
           gameId: msg.gameId,
           clientId: msg.clientId,
+          name: msg.name,
           roundId: msg.roundId,
           optionIndex: msg.optionIndex,
         })

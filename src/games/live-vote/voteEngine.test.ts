@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { VoterRecord } from './types'
 import {
   canStartVote,
   recordClientVote,
@@ -19,23 +20,36 @@ describe('voteEngine', () => {
     ])
   })
 
-  it('deduplicates votes by clientId, allows changing vote before reveal, and ignores out-of-range options', () => {
-    let votes: Record<string, number> = {}
-    votes = recordClientVote(votes, 'c1', 0, 2)
-    votes = recordClientVote(votes, 'c2', 1, 2)
-    votes = recordClientVote(votes, 'c1', 1, 2) // c1 changes vote to option 1
-    votes = recordClientVote(votes, 'c3', 5, 2) // out of bounds -> ignored
+  it('deduplicates votes by clientId, requires non-blank name, allows changing vote, and ignores out-of-range options', () => {
+    let votes: Record<string, VoterRecord> = {}
+    votes = recordClientVote(votes, 'c1', '阿明', 0, 2)
+    votes = recordClientVote(votes, 'c2', '小美', 1, 2)
+    votes = recordClientVote(votes, 'c1', '阿明', 1, 2) // c1 changes vote to option 1
+    votes = recordClientVote(votes, 'c3', '   ', 0, 2) // blank name -> ignored
+    votes = recordClientVote(votes, 'c4', '凱文', 5, 2) // out of bounds -> ignored
 
-    expect(votes).toEqual({ c1: 1, c2: 1 })
+    expect(votes).toEqual({
+      c1: { optionIndex: 1, name: '阿明' },
+      c2: { optionIndex: 1, name: '小美' },
+    })
   })
 
-  it('computes majority and minority winners (excluding 0-vote options for minority)', () => {
-    const votes = { c1: 0, c2: 0, c3: 0, c4: 1 }
+  it('computes none (pure tally), majority, and minority winners with voter names', () => {
+    const votes: Record<string, VoterRecord> = {
+      c1: { optionIndex: 0, name: '阿明' },
+      c2: { optionIndex: 0, name: '小美' },
+      c3: { optionIndex: 0, name: '凱文' },
+      c4: { optionIndex: 1, name: '小華' },
+    }
+
+    const pure = tallyVotes(votes, 3, 'none')
+    expect(pure.counts).toEqual([3, 1, 0])
+    expect(pure.percentages).toEqual([75, 25, 0])
+    expect(pure.totalVotes).toBe(4)
+    expect(pure.winnerIndices).toEqual([])
+    expect(pure.votersByOption).toEqual([['阿明', '小美', '凱文'], ['小華'], []])
 
     const maj = tallyVotes(votes, 3, 'majority')
-    expect(maj.counts).toEqual([3, 1, 0])
-    expect(maj.percentages).toEqual([75, 25, 0])
-    expect(maj.totalVotes).toBe(4)
     expect(maj.winnerIndices).toEqual([0])
 
     const min = tallyVotes(votes, 3, 'minority')
@@ -44,8 +58,15 @@ describe('voteEngine', () => {
 
   it('supports tied winners and empty votes cleanly', () => {
     expect(tallyVotes({}, 2, 'majority').winnerIndices).toEqual([])
-    expect(tallyVotes({ c1: 0, c2: 1 }, 2, 'minority').winnerIndices).toEqual([
-      0, 1,
-    ])
+    expect(
+      tallyVotes(
+        {
+          c1: { optionIndex: 0, name: 'A' },
+          c2: { optionIndex: 1, name: 'B' },
+        },
+        2,
+        'minority',
+      ).winnerIndices,
+    ).toEqual([0, 1])
   })
 })

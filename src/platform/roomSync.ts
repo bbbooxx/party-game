@@ -36,6 +36,7 @@ export type RoomMessage =
       kind: 'vote_cast'
       gameId: string
       clientId: string
+      name: string
       roundId: number
       optionIndex: number
     }
@@ -163,6 +164,7 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
     return (
       typeof record.gameId === 'string' &&
       typeof record.clientId === 'string' &&
+      typeof record.name === 'string' &&
       typeof record.roundId === 'number' &&
       typeof record.optionIndex === 'number'
     )
