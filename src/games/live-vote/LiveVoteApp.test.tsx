@@ -104,11 +104,11 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(screen.getByRole('button', { name: /開放投票/ })).toBeEnabled()
   })
 
-  it('requires nickname to vote, reveals anonymous by default, and toggles public voter names live', () => {
+  it('requires a room identity to vote, reveals anonymous by default, and toggles public voter names live', () => {
     window.history.replaceState({}, '', '/?game=live-vote')
     const hub = createMockRoomHub()
 
-    render(
+    const { rerender } = render(
       <div>
         <div data-testid="host-pane">
           <App
@@ -117,19 +117,10 @@ describe('LiveVoteApp & remote room voting', () => {
             createRoomTransport={(_roomId, role) => hub.connect(role)}
           />
         </div>
-        <div data-testid="viewer-pane">
-          <App
-            mode="projector"
-            roomId="ROOM01"
-            channelName="live-vote-viewer-ch"
-            createRoomTransport={(_roomId, role) => hub.connect(role)}
-          />
-        </div>
       </div>,
     )
 
     const host = within(screen.getByTestId('host-pane'))
-    const viewer = within(screen.getByTestId('viewer-pane'))
 
     // Open remote room on host
     fireEvent.click(host.getByRole('button', { name: /裝置互動/ }))
@@ -150,11 +141,33 @@ describe('LiveVoteApp & remote room voting', () => {
     })
     fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
 
-    // Viewer option buttons are disabled until shared bottom nickname bar is filled
-    expect(viewer.getByTestId('vote-option-btn-1')).toBeDisabled()
-    fireEvent.change(viewer.getByLabelText('你的暱稱'), {
+    // Viewer scans in after the room opens and must join via the identity gate;
+    // the claimed name becomes the voter name (no separate nickname field)
+    rerender(
+      <div>
+        <div data-testid="host-pane">
+          <App
+            mode="host"
+            channelName="live-vote-host-ch"
+            createRoomTransport={(_roomId, role) => hub.connect(role)}
+          />
+        </div>
+        <div data-testid="viewer-pane">
+          <App
+            mode="projector"
+            roomId="ROOM01"
+            channelName="live-vote-viewer-ch"
+            createRoomTransport={(_roomId, role) => hub.connect(role)}
+          />
+        </div>
+      </div>,
+    )
+    const viewer = within(screen.getByTestId('viewer-pane'))
+    expect(viewer.queryByTestId('vote-option-btn-1')).not.toBeInTheDocument()
+    fireEvent.change(viewer.getByRole('textbox', { name: /輸入你的名稱/ }), {
       target: { value: '小華' },
     })
+    fireEvent.click(viewer.getByRole('button', { name: '加入房間' }))
     expect(viewer.getByTestId('vote-option-btn-1')).toBeEnabled()
 
     // Viewer casts vote for option B (index 1)

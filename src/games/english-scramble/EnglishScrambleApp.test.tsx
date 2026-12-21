@@ -211,7 +211,7 @@ describe('EnglishScrambleApp', () => {
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining('mode=projector'),
       'party-game-projector',
-      'popup=yes,width=1280,height=720',
+      'popup=yes,width=1280,height=800',
     )
     expect(screen.getByRole('alert')).toHaveTextContent('阻擋了彈出視窗')
   })

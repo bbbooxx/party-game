@@ -93,7 +93,7 @@ describe('FlashMathApp', () => {
     expect(screen.getAllByTestId('running-total').length).toBeGreaterThan(0)
   })
 
-  it('opens projector popup with popup=yes,width=1280,height=720 without noopener', async () => {
+  it('opens projector popup with popup=yes,width=1280,height=800 without noopener', async () => {
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({
       focus: vi.fn(),
     } as unknown as Window)
@@ -108,7 +108,7 @@ describe('FlashMathApp', () => {
     expect(url).toContain('game=flash-math')
     expect(url).toContain('mode=projector')
     expect(target).toBe('party-game-projector')
-    expect(features).toBe('popup=yes,width=1280,height=720')
+    expect(features).toBe('popup=yes,width=1280,height=800')
     expect(features).not.toContain('noopener')
   })
 

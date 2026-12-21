@@ -170,7 +170,7 @@ describe('EnglishWordCueApp', () => {
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining('game=english-word-cue'),
       'party-game-projector',
-      'popup=yes,width=1280,height=720',
+      'popup=yes,width=1280,height=800',
     )
     expect(screen.getByRole('alert')).toHaveTextContent(/阻擋/)
 
