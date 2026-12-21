@@ -193,10 +193,14 @@ describe('Remote QR room projection and buzz ordering', () => {
       viewer.getByRole('button', { name: '等待主持人開放…' }),
     ).toBeDisabled()
 
-    // Host closes room -> viewer is kicked out to room closed screen
+    // Host closes room -> requires second confirmation when members are present
     await user.click(host.getByRole('button', { name: /·/ }))
     const closeDialog = screen.getByRole('dialog', { name: '裝置互動房間' })
     await user.click(within(closeDialog).getByRole('button', { name: '關閉房間' }))
+    expect(
+      within(closeDialog).getByRole('alertdialog', { name: '確認關閉房間' }),
+    ).toBeInTheDocument()
+    await user.click(within(closeDialog).getByRole('button', { name: '確定關閉' }))
     expect(
       viewer.getByRole('region', { name: '房間已關閉' }),
     ).toBeInTheDocument()

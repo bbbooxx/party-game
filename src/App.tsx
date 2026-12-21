@@ -575,6 +575,7 @@ function App({
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
+  const [claimedCount, setClaimedCount] = useState(0)
   const rosterRef = useRef<RosterState | null>(null)
 
   const roomTransportRef = useRef<RoomTransport | null>(null)
@@ -585,6 +586,9 @@ function App({
 
   const broadcastRoster = useCallback((nextRoster: RosterState) => {
     rosterRef.current = nextRoster
+    setClaimedCount(
+      nextRoster.members.filter((m) => Boolean(m.claimedByClientId)).length,
+    )
     roomTransportRef.current?.send({
       kind: 'roster_sync',
       hostToken: hostTokenRef.current,
@@ -790,6 +794,7 @@ function App({
     roomTransportRef.current = null
     hostTokenRef.current = ''
     rosterRef.current = null
+    setClaimedCount(0)
     setHostRoomId(null)
     setRoomStatus('idle')
     setViewerCount(0)
@@ -972,6 +977,7 @@ function App({
         roomId={hostRoomId}
         status={roomStatus}
         viewerCount={viewerCount}
+        claimedCount={claimedCount}
         isConfigured={isRemoteConfigured}
         onOpenRoom={handleOpenRoom}
         onCloseRoom={handleCloseRoom}

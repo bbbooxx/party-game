@@ -81,13 +81,27 @@ function makeMemberId(prefix = 'm'): string {
   return `${prefix}-${Date.now().toString(36)}-${rand}`
 }
 
+const NUMERIC_TEAM_MAP: Record<string, TeamId> = {
+  '1': 'A',
+  '2': 'B',
+  '3': 'C',
+  '4': 'D',
+  '5': 'E',
+}
+
 export function normalizeTeamId(
   raw: string | undefined | null,
   allowedTeams: readonly TeamId[],
 ): TeamId | null {
   if (!raw) return null
-  const upper = raw.trim().toUpperCase().replace(/組$/, '')
-  return allowedTeams.includes(upper as TeamId) ? (upper as TeamId) : null
+  // Convert full-width digits (１-５) and uppercase letters; strip trailing 「組」
+  const cleaned = raw
+    .trim()
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .toUpperCase()
+    .replace(/組$/, '')
+  const mapped = NUMERIC_TEAM_MAP[cleaned] ?? cleaned
+  return allowedTeams.includes(mapped as TeamId) ? (mapped as TeamId) : null
 }
 
 /**

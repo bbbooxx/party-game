@@ -14,12 +14,16 @@ import {
 } from './roomRoster'
 
 describe('roomRoster', () => {
-  it('parses preset member lines with optional team codes and deduplicates names', () => {
+  it('parses preset member lines with letter or numeric team codes (a/A/1/１) and deduplicates names', () => {
     const parsed = parsePresetMemberLines(
       `
-      王小明,A
+      王小明,a
       李小華，b
+      張三,1
+      趙四，２
+      孫五,3組
       陳大文
+      越界者,4
       王小明,C
       `,
       ['A', 'B', 'C'],
@@ -27,7 +31,11 @@ describe('roomRoster', () => {
     expect(parsed).toEqual([
       { name: '王小明', teamId: 'A' },
       { name: '李小華', teamId: 'B' },
+      { name: '張三', teamId: 'A' },
+      { name: '趙四', teamId: 'B' },
+      { name: '孫五', teamId: 'C' },
       { name: '陳大文', teamId: null },
+      { name: '越界者', teamId: null },
     ])
   })
 

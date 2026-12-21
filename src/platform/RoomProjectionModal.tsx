@@ -19,6 +19,8 @@ export interface RoomProjectionModalProps {
   roomId: string | null
   status: RoomStatus
   viewerCount: number
+  /** Count of currently claimed roster members (used with viewerCount to guard close-room) */
+  claimedCount?: number
   isConfigured: boolean
   onOpenRoom: (config: RosterConfig) => void
   onCloseRoom: () => void
@@ -37,6 +39,7 @@ export function RoomProjectionModal({
   roomId,
   status,
   viewerCount,
+  claimedCount = 0,
   isConfigured,
   onOpenRoom,
   onCloseRoom,
@@ -47,6 +50,7 @@ export function RoomProjectionModal({
   const [teamsEnabled, setTeamsEnabled] = useState(false)
   const [teamCount, setTeamCount] = useState<TeamCount>(2)
   const [rawNamesText, setRawNamesText] = useState('')
+  const [confirmingClose, setConfirmingClose] = useState(false)
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
 
@@ -244,14 +248,14 @@ export function RoomProjectionModal({
                   className="text-xs tracking-wider"
                   style={{ color: PAPER_THEME.inkMuted }}
                 >
-                  預建名單（選填，一行一個，可寫「王小明,A」）
+                  預建名單（選填，一行一個，可寫「王小明,a」或「,1」）
                 </label>
                 <textarea
                   id="room-preset-names"
                   rows={3}
                   value={rawNamesText}
                   onChange={(e) => setRawNamesText(e.target.value)}
-                  placeholder={'王小明,A\n李小華,B\n陳大文'}
+                  placeholder={'王小明,A\n李小華,2\n陳大文'}
                   className="w-full resize-none rounded-lg border bg-white px-2.5 py-1.5 text-xs outline-none"
                   style={{
                     borderColor: PAPER_THEME.frameInnerGold,
@@ -419,18 +423,65 @@ export function RoomProjectionModal({
               開啟組別與分數管理
             </button>
 
-            <button
-              type="button"
-              onClick={onCloseRoom}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
-              style={{
-                borderColor: '#C53030',
-                color: '#C53030',
-              }}
-            >
-              <Power className="h-4 w-4" aria-hidden="true" />
-              關閉房間
-            </button>
+            {confirmingClose ? (
+              <div
+                role="alertdialog"
+                aria-label="確認關閉房間"
+                className="flex w-full flex-col gap-2 rounded-xl border p-3 text-center"
+                style={{
+                  backgroundColor: '#FFF5F0',
+                  borderColor: '#C53030',
+                }}
+              >
+                <p className="text-xs tracking-wider" style={{ color: '#8C3E26' }}>
+                  目前房內已有 {Math.max(viewerCount, claimedCount)} 人，確定要關閉房間並中斷連線嗎？
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingClose(false)}
+                    className="flex-1 cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
+                    }}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingClose(false)
+                      onCloseRoom()
+                    }}
+                    className="flex-1 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90"
+                    style={{ backgroundColor: '#C53030' }}
+                  >
+                    確定關閉
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewerCount > 0 || claimedCount > 0) {
+                    setConfirmingClose(true)
+                  } else {
+                    onCloseRoom()
+                  }
+                }}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
+                style={{
+                  borderColor: '#C53030',
+                  color: '#C53030',
+                }}
+              >
+                <Power className="h-4 w-4" aria-hidden="true" />
+                關閉房間
+              </button>
+            )}
           </div>
         )}
       </div>
