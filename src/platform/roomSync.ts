@@ -33,6 +33,7 @@ export type RoomMessage =
       hostToken: string
       enabled: boolean
       open?: boolean
+      count?: number
     }
   | {
       kind: 'buzz'

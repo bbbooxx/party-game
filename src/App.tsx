@@ -119,6 +119,7 @@ function RosterWindowRouter({
   const [roster, setRoster] = useState<RosterState | null>(null)
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
+  const [buzzCount, setBuzzCount] = useState(0)
   const [roomClosed, setRoomClosed] = useState(false)
   const transportRef = useRef<RoomTransport | null>(null)
 
@@ -134,6 +135,13 @@ function RosterWindowRouter({
       } else if (msg.kind === 'buzz_config') {
         setBuzzEnabled(msg.enabled)
         setBuzzOpen(msg.open ?? false)
+        if (typeof msg.count === 'number') {
+          setBuzzCount(msg.count)
+        } else if (!msg.enabled) {
+          setBuzzCount(0)
+        }
+      } else if (msg.kind === 'reset_buzz') {
+        setBuzzCount(0)
       } else if (msg.kind === 'room_closed') {
         setRoomClosed(true)
       }
@@ -197,6 +205,7 @@ function RosterWindowRouter({
       roster={roster}
       buzzEnabled={buzzEnabled}
       buzzOpen={buzzOpen}
+      buzzCount={buzzCount}
       onToggleBuzz={(enabled) =>
         handleCommand({ action: 'set_buzz_enabled', enabled })
       }
@@ -575,8 +584,13 @@ function App({
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
+  const buzzEntriesRef = useRef<BuzzEntry[]>(buzzEntries)
   const [claimedCount, setClaimedCount] = useState(0)
   const rosterRef = useRef<RosterState | null>(null)
+
+  useEffect(() => {
+    buzzEntriesRef.current = buzzEntries
+  }, [buzzEntries])
 
   const roomTransportRef = useRef<RoomTransport | null>(null)
   const hostTokenRef = useRef<string>('')
@@ -772,7 +786,19 @@ function App({
           buzzEnabledRef.current &&
           buzzOpenRef.current
         ) {
-          setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
+          const prev = buzzEntriesRef.current
+          const next = appendBuzzEntry(prev, msg.clientId, msg.name)
+          if (next.length !== prev.length) {
+            buzzEntriesRef.current = next
+            setBuzzEntries(next)
+            transport.send({
+              kind: 'buzz_config',
+              hostToken: hostTokenRef.current,
+              enabled: buzzEnabledRef.current,
+              open: buzzOpenRef.current,
+              count: next.length,
+            })
+          }
         } else if (msg.kind === 'vote_cast') {
           syncChannelRef.current?.postMessage({
             type: 'VOTE_CAST',

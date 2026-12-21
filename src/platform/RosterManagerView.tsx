@@ -266,15 +266,15 @@ export function RosterManagerView({
         </div>
 
         {onToggleBuzz && (
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm tracking-wider">
-              <Hand className="h-4 w-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>開放舉手搶答</span>
               <input
                 type="checkbox"
@@ -286,20 +286,18 @@ export function RosterManagerView({
               <SwitchTrack checked={buzzEnabled} />
             </label>
             {buzzEnabled && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {onToggleBuzzOpen && (
                   <button
                     type="button"
                     onClick={onToggleBuzzOpen}
-                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tracking-wider transition hover:opacity-90"
+                    className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
                     style={{
                       backgroundColor: buzzOpen
-                        ? PAPER_THEME.frameOuter
-                        : PAPER_THEME.canvasBackground,
+                        ? '#B91C1C'
+                        : PAPER_THEME.frameOuter,
                       borderColor: PAPER_THEME.frameInnerGold,
-                      color: buzzOpen
-                        ? PAPER_THEME.canvasBackground
-                        : PAPER_THEME.inkDefault,
+                      color: '#FFFFFF',
                     }}
                   >
                     {buzzOpen ? '鎖定搶答' : '開放搶答'}
@@ -310,10 +308,11 @@ export function RosterManagerView({
                     type="button"
                     disabled={buzzCount === 0}
                     onClick={onClearBuzz}
-                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                     style={{
-                      backgroundColor: PAPER_THEME.canvasBackground,
+                      backgroundColor: PAPER_THEME.pageBackground,
                       borderColor: PAPER_THEME.frameInnerGold,
+                      color: PAPER_THEME.inkDefault,
                     }}
                   >
                     清空順序（{buzzCount}）
