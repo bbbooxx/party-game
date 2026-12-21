@@ -28,6 +28,7 @@ import {
   type TeamId,
 } from './roomRoster'
 import type { RoomStatus, RosterCommand } from './roomSync'
+import { ScreenLinkPanel } from './ScreenLinkPanel'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
 import { openRoomProjectorWindow } from './useProjectorWindow'
@@ -433,6 +434,8 @@ export function RosterManagerView({
               </>
             )}
           </div>
+
+          <ScreenLinkPanel roomId={roomId} />
         </section>
 
         {/* Section 2: 戰績頒獎 & 隨機抽人 (side by side on desktop) */}

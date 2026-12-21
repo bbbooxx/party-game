@@ -1,0 +1,78 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
+import { installMockBroadcastChannel } from '../test/mockBroadcastChannel'
+import { createMockRoomHub } from './roomSync'
+import { ScreenLinkPanel } from './ScreenLinkPanel'
+
+let restoreBroadcastChannel: (() => void) | null = null
+
+beforeEach(() => {
+  restoreBroadcastChannel = installMockBroadcastChannel()
+  window.localStorage.clear()
+  window.history.replaceState({}, '', '/')
+})
+
+afterEach(() => {
+  restoreBroadcastChannel?.()
+  restoreBroadcastChannel = null
+  window.history.replaceState({}, '', '/')
+  vi.restoreAllMocks()
+})
+
+describe('ScreenLinkPanel', () => {
+  it('starts collapsed when collapsible and copies the view=screen link', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    render(<ScreenLinkPanel roomId="ROOM01" collapsible />)
+    const toggle = screen.getByRole('button', { name: '大螢幕專用連結' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: '複製大螢幕連結' })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: '複製大螢幕連結' }))
+    const copied = String(writeText.mock.calls[0][0])
+    expect(copied).toContain('room=ROOM01')
+    expect(copied).toContain('mode=projector')
+    expect(copied).toContain('view=screen')
+    expect(await screen.findByText('已複製')).toBeInTheDocument()
+  })
+
+  it('a screen-link device skips the identity gate and is not counted as a viewer or member', async () => {
+    const user = userEvent.setup()
+    const hub = createMockRoomHub()
+    const factory = (_roomId: string, role: Parameters<typeof hub.connect>[0]) => hub.connect(role)
+
+    const { rerender } = render(
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="screen-host" createRoomTransport={factory} />
+        </div>
+      </div>,
+    )
+    const host = within(screen.getByTestId('host-pane'))
+    await user.click(host.getByRole('button', { name: '裝置互動' }))
+    const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
+    await user.click(within(dialog).getByRole('button', { name: '建立互動房間' }))
+    expect(within(dialog).getByRole('region', { name: '大螢幕專用連結' })).toBeInTheDocument()
+
+    window.history.replaceState({}, '', '/?room=ROOM01&mode=projector&view=screen')
+    rerender(
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="screen-host" createRoomTransport={factory} />
+        </div>
+        <div data-testid="screen-pane">
+          <App mode="projector" channelName="screen-tv" roomId="ROOM01" createRoomTransport={factory} />
+        </div>
+      </div>,
+    )
+    const tv = within(screen.getByTestId('screen-pane'))
+    expect(tv.queryByRole('region', { name: '加入房間身分選擇' })).not.toBeInTheDocument()
+    expect(tv.queryByRole('region', { name: '我的身分列' })).not.toBeInTheDocument()
+    expect(await within(dialog).findByText(/0 台連線/)).toBeInTheDocument()
+  })
+})
