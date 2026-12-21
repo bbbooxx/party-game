@@ -37,13 +37,17 @@ export interface RosterConfig {
   rawNamesText?: string
 }
 
+export type PodiumViewMode = 'teams' | 'individuals'
+
 export interface RosterState {
   teamsEnabled: boolean
   teamCount: TeamCount
+  /** Bonus/penalty applied directly to the whole team (total = bonus + sum of member scores) */
   teamScores: Record<TeamId, number>
   members: RosterMember[]
   showScores: boolean
   showPodium: boolean
+  podiumView?: PodiumViewMode
   updatedAt: number
 }
 
@@ -149,6 +153,7 @@ export function createInitialRosterState(config: RosterConfig): RosterState {
     })),
     showScores: false,
     showPodium: false,
+    podiumView: config.teamsEnabled ? 'teams' : 'individuals',
     updatedAt: Date.now(),
   }
 }
@@ -163,7 +168,13 @@ export function claimRosterMember(
     : null
 
   if (state.teamsEnabled && !resolvedTeam) {
-    return { ok: false, reason: '請先選擇組別' }
+    // Allow preset member with an existing assigned team to proceed without requiring req.teamId
+    const presetTarget = req.memberId
+      ? state.members.find((m) => m.id === req.memberId)
+      : undefined
+    if (!presetTarget?.teamId) {
+      return { ok: false, reason: '請先選擇組別' }
+    }
   }
 
   // Idempotent reclaim by the same clientId on their own preset/manual record
@@ -176,12 +187,20 @@ export function claimRosterMember(
       return { ok: false, reason: '此名稱剛被其他人認領了，請改選其他名稱' }
     }
 
+    // Lock team when a preset member already has an assigned team so claiming cannot scramble rosters
+    const finalTeam = state.teamsEnabled
+      ? (target.teamId ?? resolvedTeam)
+      : null
+
+    if (state.teamsEnabled && !finalTeam) {
+      return { ok: false, reason: '請先選擇組別' }
+    }
+
     const updatedMember: RosterMember = {
       ...target,
-      teamId: state.teamsEnabled ? (resolvedTeam ?? target.teamId) : null,
+      teamId: finalTeam,
       claimedByClientId: req.clientId,
-      isCaptain:
-        target.teamId === resolvedTeam ? target.isCaptain : false,
+      isCaptain: target.teamId === finalTeam ? target.isCaptain : false,
     }
     const nextMembers = state.members.map((m) => {
       if (m.id === updatedMember.id) return updatedMember
@@ -391,41 +410,73 @@ export function adjustMemberScore(
   }
 }
 
+export function getTeamMembersScoreSum(
+  state: RosterState,
+  teamId: TeamId,
+): number {
+  return state.members
+    .filter((m) => m.teamId === teamId)
+    .reduce((sum, m) => sum + m.score, 0)
+}
+
+export function getTeamTotalScore(
+  state: RosterState,
+  teamId: TeamId,
+): number {
+  return (state.teamScores[teamId] ?? 0) + getTeamMembersScoreSum(state, teamId)
+}
+
 export function getMemberDisplayScore(
   state: RosterState,
   member: RosterMember,
 ): number {
   if (state.teamsEnabled && member.teamId) {
-    return state.teamScores[member.teamId] ?? 0
+    return getTeamTotalScore(state, member.teamId)
   }
   return member.score
 }
 
-export function buildPodiumRankings(state: RosterState): PodiumEntry[] {
-  const raw: Array<Omit<PodiumEntry, 'rank'>> = state.teamsEnabled
-    ? getActiveTeamIds(state.teamCount).map((teamId) => {
-        const meta = TEAM_META[teamId]
-        const teamMembers = state.members.filter((m) => m.teamId === teamId)
-        const captain = teamMembers.find((m) => m.isCaptain)
-        return {
-          id: teamId,
-          name: meta.label,
-          score: state.teamScores[teamId] ?? 0,
-          color: meta.color,
-          softBg: meta.softBg,
-          subtitle: captain
-            ? `隊長：${captain.name} · ${teamMembers.length} 人`
-            : `${teamMembers.length} 人`,
-        }
-      })
-    : state.members.map((m) => ({
-        id: m.id,
-        name: m.name,
-        score: m.score,
-        color: TEAM_META.A.color,
-        softBg: TEAM_META.A.softBg,
-        subtitle: m.isManual ? '臨時加入' : undefined,
-      }))
+export function buildPodiumRankings(
+  state: RosterState,
+  viewMode?: PodiumViewMode,
+): PodiumEntry[] {
+  const effectiveView: PodiumViewMode =
+    !state.teamsEnabled
+      ? 'individuals'
+      : (viewMode ?? state.podiumView ?? 'teams')
+
+  const raw: Array<Omit<PodiumEntry, 'rank'>> =
+    effectiveView === 'teams'
+      ? getActiveTeamIds(state.teamCount).map((teamId) => {
+          const meta = TEAM_META[teamId]
+          const teamMembers = state.members.filter((m) => m.teamId === teamId)
+          const captain = teamMembers.find((m) => m.isCaptain)
+          return {
+            id: teamId,
+            name: meta.label,
+            score: getTeamTotalScore(state, teamId),
+            color: meta.color,
+            softBg: meta.softBg,
+            subtitle: captain
+              ? `隊長：${captain.name} · ${teamMembers.length} 人`
+              : `${teamMembers.length} 人`,
+          }
+        })
+      : state.members.map((m) => {
+          const meta = state.teamsEnabled && m.teamId ? TEAM_META[m.teamId] : null
+          const parts: string[] = []
+          if (meta) parts.push(meta.label)
+          if (m.isCaptain) parts.push('隊長')
+          if (m.isManual) parts.push('臨時加入')
+          return {
+            id: m.id,
+            name: m.name,
+            score: m.score,
+            color: meta?.color ?? TEAM_META.A.color,
+            softBg: meta?.softBg ?? TEAM_META.A.softBg,
+            subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
+          }
+        })
 
   raw.sort((a, b) => b.score - a.score)
 

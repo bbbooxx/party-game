@@ -47,6 +47,7 @@ describe('roomRoster', () => {
     })
     const mingId = state.members[0].id
 
+    // Claiming a preset member locks their pre-assigned team (ignores override attempt to B)
     const first = claimRosterMember(state, {
       clientId: 'c1',
       memberId: mingId,
@@ -55,7 +56,7 @@ describe('roomRoster', () => {
     expect(first.ok).toBe(true)
     if (!first.ok) return
     state = first.state
-    expect(first.member.teamId).toBe('B')
+    expect(first.member.teamId).toBe('A')
     expect(first.member.isManual).toBe(false)
 
     // Second client tries to claim the same preset member -> rejected
@@ -133,10 +134,20 @@ describe('roomRoster', () => {
     teamState = adjustTeamScore(teamState, 'A', 2)
     teamState = adjustTeamScore(teamState, 'B', 2)
     teamState = adjustTeamScore(teamState, 'C', 1)
-    expect(buildPodiumRankings(teamState).map((r) => [r.id, r.rank, r.score])).toEqual([
-      ['A', 1, 2],
-      ['B', 1, 2],
+    // Add individual contribution score to A1 -> team A total becomes 2 + 1 = 3
+    teamState = adjustMemberScore(teamState, teamState.members[0].id, 1)
+    expect(buildPodiumRankings(teamState, 'teams').map((r) => [r.id, r.rank, r.score])).toEqual([
+      ['A', 1, 3],
+      ['B', 2, 2],
       ['C', 3, 1],
+    ])
+    // Switching podium to individuals ranks only personal contribution scores (excluding team bonus)
+    expect(
+      buildPodiumRankings(teamState, 'individuals').map((r) => [r.name, r.rank, r.score]),
+    ).toEqual([
+      ['A1', 1, 1],
+      ['B1', 2, 0],
+      ['C1', 2, 0],
     ])
 
     let soloState = createInitialRosterState({

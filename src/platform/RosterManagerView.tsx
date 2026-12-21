@@ -1,8 +1,9 @@
 import { Crown, Hand, Plus, Trophy, UserMinus } from 'lucide-react'
 import { useState } from 'react'
-import { GamePageLayout } from './GamePageLayout'
 import {
   getActiveTeamIds,
+  getTeamTotalScore,
+  type PodiumViewMode,
   type RosterMember,
   type RosterState,
   SCORE_DELTAS,
@@ -27,7 +28,7 @@ export interface RosterManagerViewProps {
 
 /**
  * Standalone host roster & scoring page (`?room=XXXXXX&mode=roster`).
- * Reuses GamePageLayout, SwitchTrack, and PAPER_THEME tokens.
+ * Uses a wide multi-column grid on desktop so 3-5 teams × 10 members stay scannable.
  */
 export function RosterManagerView({
   roomId,
@@ -44,6 +45,9 @@ export function RosterManagerView({
   const [newTeamId, setNewTeamId] = useState<TeamId | ''>('A')
 
   const activeTeams = roster.teamsEnabled ? getActiveTeamIds(roster.teamCount) : []
+  const podiumView: PodiumViewMode = !roster.teamsEnabled
+    ? 'individuals'
+    : (roster.podiumView ?? 'teams')
 
   const handleAddMember = (event: React.FormEvent) => {
     event.preventDefault()
@@ -52,20 +56,26 @@ export function RosterManagerView({
     onCommand({
       action: 'add_member',
       name: trimmed,
-      teamId: roster.teamsEnabled ? (newTeamId || null) : null,
+      teamId: roster.teamsEnabled ? newTeamId || null : null,
     })
     setNewName('')
   }
 
-  const renderScoreButtons = (onAdjust: (delta: number) => void, label: string) => (
-    <div className="flex flex-wrap items-center gap-1.5">
+  const renderScoreButtons = (
+    onAdjust: (delta: number) => void,
+    label: string,
+    compact = false,
+  ) => (
+    <div className="flex flex-wrap items-center gap-1">
       {SCORE_DELTAS.map((delta) => (
         <button
           key={delta}
           type="button"
           aria-label={`${label} ${delta > 0 ? `+${delta}` : delta} 分`}
           onClick={() => onAdjust(delta)}
-          className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition hover:opacity-85 active:scale-95"
+          className={`cursor-pointer rounded-lg border font-medium tabular-nums transition hover:opacity-85 active:scale-95 ${
+            compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+          }`}
           style={{
             backgroundColor: PAPER_THEME.pageBackground,
             borderColor: PAPER_THEME.frameInnerGold,
@@ -83,189 +93,166 @@ export function RosterManagerView({
     return (
       <div
         key={member.id}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm"
+        className="flex flex-col gap-1.5 rounded-xl border px-2.5 py-2 text-xs"
         style={{
           backgroundColor: PAPER_THEME.pageBackground,
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="font-medium">{member.name}</span>
-          {member.isManual && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium">{member.name}</span>
+            {member.isManual && (
+              <span
+                className="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px]"
+                style={{
+                  borderColor: '#C87556',
+                  color: '#8C3E26',
+                  backgroundColor: '#FFF5F0',
+                }}
+              >
+                臨時
+              </span>
+            )}
             <span
-              className="rounded-full border px-2 py-0.5 text-[10px]"
+              className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px]"
               style={{
-                borderColor: '#C87556',
-                color: '#8C3E26',
-                backgroundColor: '#FFF5F0',
+                backgroundColor: isClaimed ? '#ECF7F1' : '#EDF0F5',
+                color: isClaimed ? '#166534' : PAPER_THEME.inkMuted,
               }}
             >
-              臨時加入
+              {isClaimed ? '在房' : '未領'}
             </span>
-          )}
-          <span
-            className="rounded-full px-2 py-0.5 text-[10px]"
-            style={{
-              backgroundColor: isClaimed ? '#ECF7F1' : '#EDF0F5',
-              color: isClaimed ? '#166534' : PAPER_THEME.inkMuted,
-            }}
-          >
-            {isClaimed ? '已認領' : '未認領'}
+          </div>
+
+          <span className="shrink-0 text-xs font-semibold tabular-nums">
+            {member.score} 分
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {!roster.teamsEnabled && (
-            <>
-              <span className="mr-1 text-sm font-semibold tabular-nums">
-                {member.score} 分
-              </span>
-              {renderScoreButtons(
-                (delta) =>
-                  onCommand({
-                    action: 'adjust_member_score',
-                    memberId: member.id,
-                    delta,
-                  }),
-                member.name,
-              )}
-            </>
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          {renderScoreButtons(
+            (delta) =>
+              onCommand({
+                action: 'adjust_member_score',
+                memberId: member.id,
+                delta,
+              }),
+            member.name,
+            true,
           )}
 
-          {roster.teamsEnabled && (
-            <>
-              {member.teamId && (
-                <button
-                  type="button"
-                  aria-pressed={member.isCaptain}
-                  onClick={() =>
-                    onCommand({ action: 'toggle_captain', memberId: member.id })
+          <div className="flex items-center gap-1">
+            {roster.teamsEnabled && (
+              <>
+                {member.teamId && (
+                  <button
+                    type="button"
+                    aria-label={`${member.name} 設為隊長`}
+                    aria-pressed={member.isCaptain}
+                    onClick={() =>
+                      onCommand({
+                        action: 'toggle_captain',
+                        memberId: member.id,
+                      })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[11px] transition"
+                    style={{
+                      backgroundColor: member.isCaptain
+                        ? '#FAF3E6'
+                        : PAPER_THEME.canvasBackground,
+                      borderColor: member.isCaptain
+                        ? '#B7791F'
+                        : PAPER_THEME.frameInnerGold,
+                      color: member.isCaptain
+                        ? '#B7791F'
+                        : PAPER_THEME.inkMuted,
+                    }}
+                  >
+                    <Crown className="h-3 w-3" aria-hidden="true" />
+                    隊長
+                  </button>
+                )}
+                <select
+                  aria-label={`調整 ${member.name} 組別`}
+                  value={member.teamId ?? ''}
+                  onChange={(e) =>
+                    onCommand({
+                      action: 'update_member_team',
+                      memberId: member.id,
+                      teamId: (e.target.value || null) as TeamId | null,
+                    })
                   }
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition"
+                  className="cursor-pointer rounded-lg border px-1.5 py-0.5 text-[11px] outline-none"
                   style={{
-                    backgroundColor: member.isCaptain
-                      ? '#FAF3E6'
-                      : PAPER_THEME.canvasBackground,
-                    borderColor: member.isCaptain
-                      ? '#B7791F'
-                      : PAPER_THEME.frameInnerGold,
-                    color: member.isCaptain ? '#B7791F' : PAPER_THEME.inkMuted,
+                    backgroundColor: PAPER_THEME.canvasBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: PAPER_THEME.inkDefault,
                   }}
                 >
-                  <Crown className="h-3 w-3" aria-hidden="true" />
-                  隊長
-                </button>
-              )}
-              <select
-                aria-label={`調整 ${member.name} 組別`}
-                value={member.teamId ?? ''}
-                onChange={(e) =>
-                  onCommand({
-                    action: 'update_member_team',
-                    memberId: member.id,
-                    teamId: (e.target.value || null) as TeamId | null,
-                  })
-                }
-                className="cursor-pointer rounded-lg border px-2 py-1 text-xs outline-none"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <option value="">未分組</option>
-                {activeTeams.map((t) => (
-                  <option key={t} value={t}>
-                    {TEAM_META[t].label}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
+                  <option value="">未分組</option>
+                  {activeTeams.map((t) => (
+                    <option key={t} value={t}>
+                      {TEAM_META[t].label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
 
-          <button
-            type="button"
-            aria-label={`釋出或踢出 ${member.name}`}
-            onClick={() =>
-              onCommand({ action: 'kick_member', memberId: member.id })
-            }
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-80"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: '#9B2C2C',
-            }}
-          >
-            <UserMinus className="h-3 w-3" aria-hidden="true" />
-            {member.isManual ? '移除' : '釋出'}
-          </button>
+            <button
+              type="button"
+              aria-label={`釋出或踢出 ${member.name}`}
+              onClick={() =>
+                onCommand({ action: 'kick_member', memberId: member.id })
+              }
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[11px] transition hover:opacity-80"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: '#9B2C2C',
+              }}
+            >
+              <UserMinus className="h-3 w-3" aria-hidden="true" />
+              {member.isManual ? '移除' : '釋出'}
+            </button>
+          </div>
         </div>
       </div>
     )
   }
 
   return (
-    <GamePageLayout
-      title="組別與分數管理"
-      subtitle={`房間 ${roomId} · 分數與名單即時同步至投影與觀眾手機`}
+    <div
+      className="min-h-screen px-4 py-6 sm:px-6"
+      style={{
+        backgroundColor: PAPER_THEME.pageBackground,
+        color: PAPER_THEME.inkDefault,
+        fontFamily: PAPER_THEME.fontFamily,
+      }}
     >
-      {/* Top global display controls */}
-      <section
-        aria-label="分數與頒獎控制"
-        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+        <header className="flex flex-col items-center gap-1 text-center">
+          <h1 className="text-2xl font-normal tracking-[0.2em] sm:text-3xl">
+            組別與分數管理
+          </h1>
+          <p
+            className="text-sm tracking-wider"
+            style={{ color: PAPER_THEME.inkMuted }}
           >
-            <span>觀眾端顯示分數</span>
-            <input
-              type="checkbox"
-              aria-label="觀眾端顯示分數"
-              checked={roster.showScores}
-              onChange={() =>
-                onCommand({
-                  action: 'set_show_scores',
-                  showScores: !roster.showScores,
-                })
-              }
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={roster.showScores} />
-          </label>
+            房間 {roomId} · 分數與名單即時同步至投影與觀眾手機
+          </p>
+        </header>
 
-          <button
-            type="button"
-            aria-pressed={roster.showPodium}
-            onClick={() =>
-              onCommand({
-                action: 'set_show_podium',
-                showPodium: !roster.showPodium,
-              })
-            }
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
-            style={{
-              backgroundColor: roster.showPodium
-                ? '#B7791F'
-                : PAPER_THEME.frameOuter,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: '#FFFFFF',
-            }}
-          >
-            <Trophy className="h-4 w-4" aria-hidden="true" />
-            {roster.showPodium ? '結束頒獎台' : '投影頒獎台'}
-          </button>
-        </div>
-
-        {onToggleBuzz && (
+        {/* Top global display & buzz controls */}
+        <section
+          aria-label="分數與頒獎控制"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
@@ -274,207 +261,328 @@ export function RosterManagerView({
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>開放舉手搶答</span>
+              <span>觀眾端顯示分數</span>
               <input
                 type="checkbox"
-                aria-label="開放舉手搶答"
-                checked={buzzEnabled}
-                onChange={(e) => onToggleBuzz(e.target.checked)}
+                aria-label="觀眾端顯示分數"
+                checked={roster.showScores}
+                onChange={() =>
+                  onCommand({
+                    action: 'set_show_scores',
+                    showScores: !roster.showScores,
+                  })
+                }
                 className="peer sr-only"
               />
-              <SwitchTrack checked={buzzEnabled} />
+              <SwitchTrack checked={roster.showScores} />
             </label>
-            {buzzEnabled && (
-              <div className="flex flex-wrap items-center gap-2">
-                {onToggleBuzzOpen && (
-                  <button
-                    type="button"
-                    onClick={onToggleBuzzOpen}
-                    className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
-                    style={{
-                      backgroundColor: buzzOpen
-                        ? '#B91C1C'
-                        : PAPER_THEME.frameOuter,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {buzzOpen ? '鎖定搶答' : '開放搶答'}
-                  </button>
-                )}
-                {onClearBuzz && (
-                  <button
-                    type="button"
-                    disabled={buzzCount === 0}
-                    onClick={onClearBuzz}
-                    className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{
-                      backgroundColor: PAPER_THEME.pageBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: PAPER_THEME.inkDefault,
-                    }}
-                  >
-                    清空順序（{buzzCount}）
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
 
-      {/* Add new preset member */}
-      <form
-        onSubmit={handleAddMember}
-        className="flex w-full flex-wrap items-center gap-2 rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <input
-          type="text"
-          aria-label="新增名單成員"
-          maxLength={16}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="新增預建名單名稱"
-          className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-sm outline-none"
-          style={{
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        />
-        {roster.teamsEnabled && (
-          <select
-            aria-label="新增成員預設組別"
-            value={newTeamId}
-            onChange={(e) => setNewTeamId(e.target.value as TeamId | '')}
-            className="cursor-pointer rounded-xl border px-2.5 py-1.5 text-sm outline-none"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            <option value="">未分組</option>
-            {activeTeams.map((t) => (
-              <option key={t} value={t}>
-                {TEAM_META[t].label}
-              </option>
-            ))}
-          </select>
-        )}
-        <button
-          type="submit"
-          disabled={!newName.trim()}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-          style={{
-            backgroundColor: PAPER_THEME.frameOuter,
-            color: PAPER_THEME.canvasBackground,
-          }}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          新增
-        </button>
-      </form>
+            <div className="flex flex-wrap items-center gap-2">
+              {roster.teamsEnabled && (
+                <div
+                  role="group"
+                  aria-label="戰績顯示模式"
+                  className="inline-flex items-center rounded-xl border p-0.5"
+                  style={{
+                    backgroundColor: PAPER_THEME.pageBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                  }}
+                >
+                  {(
+                    [
+                      { value: 'teams', label: '組別排行' },
+                      { value: 'individuals', label: '個人貢獻' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = podiumView === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onCommand({
+                            action: 'set_podium_view',
+                            podiumView: opt.value,
+                          })
+                        }
+                        className="cursor-pointer rounded-lg px-3 py-1.5 text-xs tracking-wider transition"
+                        style={{
+                          backgroundColor: active
+                            ? PAPER_THEME.frameOuter
+                            : 'transparent',
+                          color: active
+                            ? PAPER_THEME.canvasBackground
+                            : PAPER_THEME.inkDefault,
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
-      {/* Team cards or individual list */}
-      {roster.teamsEnabled ? (
-        <div className="flex w-full flex-col gap-4">
-          {activeTeams.map((teamId) => {
-            const meta = TEAM_META[teamId]
-            const members = roster.members.filter((m) => m.teamId === teamId)
-            const score = roster.teamScores[teamId] ?? 0
-            return (
-              <section
-                key={teamId}
-                aria-label={meta.label}
-                className="flex w-full flex-col gap-3 rounded-2xl border-2 p-4 shadow-sm"
+              <button
+                type="button"
+                aria-pressed={roster.showPodium}
+                onClick={() =>
+                  onCommand({
+                    action: 'set_show_podium',
+                    showPodium: !roster.showPodium,
+                  })
+                }
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
                 style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: meta.color,
+                  backgroundColor: roster.showPodium
+                    ? '#B7791F'
+                    : PAPER_THEME.frameOuter,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: '#FFFFFF',
                 }}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="rounded-full px-3 py-0.5 text-sm font-medium text-white"
-                      style={{ backgroundColor: meta.color }}
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+                {roster.showPodium ? '結束投影戰績' : '投影戰績／頒獎台'}
+              </button>
+            </div>
+          </div>
+
+          {onToggleBuzz && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>開放舉手搶答</span>
+                <input
+                  type="checkbox"
+                  aria-label="開放舉手搶答"
+                  checked={buzzEnabled}
+                  onChange={(e) => onToggleBuzz(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <SwitchTrack checked={buzzEnabled} />
+              </label>
+              {buzzEnabled && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {onToggleBuzzOpen && (
+                    <button
+                      type="button"
+                      onClick={onToggleBuzzOpen}
+                      className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
+                      style={{
+                        backgroundColor: buzzOpen
+                          ? '#B91C1C'
+                          : PAPER_THEME.frameOuter,
+                        borderColor: PAPER_THEME.frameInnerGold,
+                        color: '#FFFFFF',
+                      }}
                     >
-                      {meta.label}
-                    </span>
-                    <span
-                      className="text-xl font-semibold tabular-nums"
-                      style={{ color: meta.color }}
+                      {buzzOpen ? '鎖定搶答' : '開放搶答'}
+                    </button>
+                  )}
+                  {onClearBuzz && (
+                    <button
+                      type="button"
+                      disabled={buzzCount === 0}
+                      onClick={onClearBuzz}
+                      className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      style={{
+                        backgroundColor: PAPER_THEME.pageBackground,
+                        borderColor: PAPER_THEME.frameInnerGold,
+                        color: PAPER_THEME.inkDefault,
+                      }}
                     >
-                      {score} 分
-                    </span>
-                  </div>
-                  {renderScoreButtons(
-                    (delta) =>
-                      onCommand({
-                        action: 'adjust_team_score',
-                        teamId,
-                        delta,
-                      }),
-                    meta.label,
+                      清空順序（{buzzCount}）
+                    </button>
                   )}
                 </div>
-
-                {members.length === 0 ? (
-                  <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-                    目前尚無組員
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {members.map(renderMemberRow)}
-                  </div>
-                )}
-              </section>
-            )
-          })}
-
-          {roster.members.some((m) => !m.teamId) && (
-            <section
-              aria-label="未分組名單"
-              className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <span
-                className="text-xs tracking-wider"
-                style={{ color: PAPER_THEME.inkMuted }}
-              >
-                未分組（待觀眾選組或主持人分配）
-              </span>
-              {roster.members
-                .filter((m) => !m.teamId)
-                .map(renderMemberRow)}
-            </section>
+              )}
+            </div>
           )}
-        </div>
-      ) : (
-        <section
-          aria-label="個人名單與分數"
-          className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+        </section>
+
+        {/* Add new preset member */}
+        <form
+          onSubmit={handleAddMember}
+          className="flex w-full flex-wrap items-center gap-2 rounded-2xl border p-4 shadow-sm"
           style={{
             backgroundColor: PAPER_THEME.canvasBackground,
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          {roster.members.length === 0 ? (
-            <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-              目前尚無名單，可在上方新增或等待觀眾自行加入。
-            </p>
-          ) : (
-            roster.members.map(renderMemberRow)
+          <input
+            type="text"
+            aria-label="新增名單成員"
+            maxLength={16}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="新增預建名單名稱"
+            className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-sm outline-none"
+            style={{
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          />
+          {roster.teamsEnabled && (
+            <select
+              aria-label="新增成員預設組別"
+              value={newTeamId}
+              onChange={(e) => setNewTeamId(e.target.value as TeamId | '')}
+              className="cursor-pointer rounded-xl border px-2.5 py-1.5 text-sm outline-none"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <option value="">未分組</option>
+              {activeTeams.map((t) => (
+                <option key={t} value={t}>
+                  {TEAM_META[t].label}
+                </option>
+              ))}
+            </select>
           )}
-        </section>
-      )}
-    </GamePageLayout>
+          <button
+            type="submit"
+            disabled={!newName.trim()}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            style={{
+              backgroundColor: PAPER_THEME.frameOuter,
+              color: PAPER_THEME.canvasBackground,
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            新增
+          </button>
+        </form>
+
+        {/* Multi-column team grid or individual grid */}
+        {roster.teamsEnabled ? (
+          <>
+            <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {activeTeams.map((teamId) => {
+                const meta = TEAM_META[teamId]
+                const members = roster.members.filter((m) => m.teamId === teamId)
+                const bonus = roster.teamScores[teamId] ?? 0
+                const total = getTeamTotalScore(roster, teamId)
+                return (
+                  <section
+                    key={teamId}
+                    aria-label={meta.label}
+                    className="flex w-full flex-col gap-3 rounded-2xl border-2 p-4 shadow-sm"
+                    style={{
+                      backgroundColor: PAPER_THEME.canvasBackground,
+                      borderColor: meta.color,
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="rounded-full px-3 py-0.5 text-sm font-medium text-white"
+                          style={{ backgroundColor: meta.color }}
+                        >
+                          {meta.label}
+                        </span>
+                        <span
+                          className="text-xl font-semibold tabular-nums"
+                          style={{ color: meta.color }}
+                        >
+                          {total} 分
+                        </span>
+                      </div>
+                      <span
+                        className="text-[11px] tabular-nums"
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        整組：{bonus >= 0 ? `+${bonus}` : bonus}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="text-xs"
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        整組加減分
+                      </span>
+                      {renderScoreButtons(
+                        (delta) =>
+                          onCommand({
+                            action: 'adjust_team_score',
+                            teamId,
+                            delta,
+                          }),
+                        `${meta.label} 整組`,
+                      )}
+                    </div>
+
+                    {members.length === 0 ? (
+                      <p
+                        className="text-xs"
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        目前尚無組員
+                      </p>
+                    ) : (
+                      <div className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto pr-0.5">
+                        {members.map(renderMemberRow)}
+                      </div>
+                    )}
+                  </section>
+                )
+              })}
+            </div>
+
+            {roster.members.some((m) => !m.teamId) && (
+              <section
+                aria-label="未分組名單"
+                className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <span
+                  className="text-xs tracking-wider"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  未分組（待觀眾選組或主持人分配）
+                </span>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                  {roster.members
+                    .filter((m) => !m.teamId)
+                    .map(renderMemberRow)}
+                </div>
+              </section>
+            )}
+          </>
+        ) : (
+          <section
+            aria-label="個人名單與分數"
+            className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            {roster.members.length === 0 ? (
+              <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+                目前尚無名單，可在上方新增或等待觀眾自行加入。
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                {roster.members.map(renderMemberRow)}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
   )
 }

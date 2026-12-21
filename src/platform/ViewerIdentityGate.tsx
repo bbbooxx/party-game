@@ -41,15 +41,21 @@ export function ViewerIdentityGate({
   const selectedPreset = selectedMemberId
     ? roster.members.find((m) => m.id === selectedMemberId) ?? null
     : null
+  const isTeamLockedByPreset = Boolean(
+    roster.teamsEnabled && selectedPreset?.teamId,
+  )
+  const effectiveTeamId = isTeamLockedByPreset
+    ? (selectedPreset?.teamId ?? null)
+    : selectedTeamId
   const trimmedManual = manualName.trim()
   const hasIdentity = Boolean(selectedPreset) || trimmedManual.length > 0
-  const hasRequiredTeam = !roster.teamsEnabled || selectedTeamId !== null
+  const hasRequiredTeam = !roster.teamsEnabled || effectiveTeamId !== null
   const canJoin = hasIdentity && hasRequiredTeam && !submitting
 
   const handleSelectPreset = (member: RosterMember) => {
     setSelectedMemberId(member.id)
     setManualName('')
-    if (roster.teamsEnabled && member.teamId) {
+    if (roster.teamsEnabled) {
       setSelectedTeamId(member.teamId)
     }
   }
@@ -66,8 +72,8 @@ export function ViewerIdentityGate({
     if (!canJoin) return
     onClaim(
       selectedPreset
-        ? { memberId: selectedPreset.id, teamId: selectedTeamId }
-        : { manualName: trimmedManual, teamId: selectedTeamId },
+        ? { memberId: selectedPreset.id, teamId: effectiveTeamId }
+        : { manualName: trimmedManual, teamId: effectiveTeamId },
     )
   }
 
@@ -193,19 +199,24 @@ export function ViewerIdentityGate({
               className="text-xs tracking-wider"
               style={{ color: PAPER_THEME.inkMuted }}
             >
-              選擇組別（必填）
+              {isTeamLockedByPreset
+                ? '已依名單固定組別（不可更改）'
+                : '選擇組別（必填）'}
             </span>
             <div className="grid grid-cols-3 gap-2">
               {activeTeams.map((teamId) => {
                 const meta = TEAM_META[teamId]
-                const isSelected = selectedTeamId === teamId
+                const isSelected = effectiveTeamId === teamId
                 return (
                   <button
                     key={teamId}
                     type="button"
+                    disabled={isTeamLockedByPreset && !isSelected}
                     aria-pressed={isSelected}
-                    onClick={() => setSelectedTeamId(teamId)}
-                    className="cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-medium transition"
+                    onClick={() => {
+                      if (!isTeamLockedByPreset) setSelectedTeamId(teamId)
+                    }}
+                    className="cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-35"
                     style={{
                       backgroundColor: isSelected ? meta.color : meta.softBg,
                       borderColor: meta.color,

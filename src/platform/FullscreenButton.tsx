@@ -16,7 +16,7 @@ export function FullscreenButton({
 }: FullscreenButtonProps) {
   const variantClasses =
     variant === 'floating'
-      ? 'fixed top-4 right-4 z-30 rounded-full px-3 py-2 text-xs opacity-50 shadow-sm hover:opacity-100 focus-visible:opacity-100'
+      ? 'fixed right-4 z-30 rounded-full px-3 py-2 text-xs opacity-50 shadow-sm hover:opacity-100 focus-visible:opacity-100'
       : 'rounded-xl px-4 py-2 text-sm shadow-sm hover:opacity-85'
 
   return (
@@ -27,6 +27,9 @@ export function FullscreenButton({
       title="切換全螢幕（快捷鍵 F）"
       className={`inline-flex cursor-pointer items-center gap-1.5 border tracking-wider transition ${variantClasses} ${className}`.trim()}
       style={{
+        ...(variant === 'floating'
+          ? { top: 'calc(0.75rem + var(--viewer-bar-offset, 0px))' }
+          : {}),
         backgroundColor:
           variant === 'floating'
             ? PAPER_THEME.canvasBackground

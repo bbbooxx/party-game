@@ -21,7 +21,9 @@ export function AwardsPodiumView({
   roster,
   variant = 'projector',
 }: AwardsPodiumViewProps) {
-  const rankings = buildPodiumRankings(roster)
+  const effectiveView =
+    !roster.teamsEnabled ? 'individuals' : (roster.podiumView ?? 'teams')
+  const rankings = buildPodiumRankings(roster, effectiveView)
   const topThree = rankings.slice(0, 3)
 
   return (
@@ -42,7 +44,11 @@ export function AwardsPodiumView({
               aria-hidden="true"
             />
             <h1 className="text-xl tracking-[0.25em] sm:text-2xl">
-              {roster.teamsEnabled ? '最終組別排行' : '最終個人排行'}
+              {effectiveView === 'teams'
+                ? '組別戰績排行'
+                : roster.teamsEnabled
+                  ? '個人貢獻排行'
+                  : '個人戰績排行'}
             </h1>
           </div>
 

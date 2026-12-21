@@ -104,6 +104,8 @@ function applyRosterCommand(
       return { ...state, showScores: command.showScores, updatedAt: Date.now() }
     case 'set_show_podium':
       return { ...state, showPodium: command.showPodium, updatedAt: Date.now() }
+    case 'set_podium_view':
+      return { ...state, podiumView: command.podiumView, updatedAt: Date.now() }
     default:
       return state
   }
@@ -534,7 +536,12 @@ function ProjectorRouter({
     <ViewerContext.Provider value={viewerContextValue}>
       <div
         className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
-        style={{ backgroundColor: PAPER_THEME.pageBackground }}
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          ...(roster && claimedMember
+            ? ({ '--viewer-bar-offset': '48px' } as React.CSSProperties)
+            : {}),
+        }}
       >
         {roster && claimedMember && (
           <ViewerIdentityBar
