@@ -43,6 +43,7 @@ export function RoomProjectionModal({
 }: RoomProjectionModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
+  const [joinCode, setJoinCode] = useState('')
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
 
@@ -100,6 +101,19 @@ export function RoomProjectionModal({
       'popup=yes,width=640,height=720',
     )
     popup?.focus?.()
+  }
+
+  const normalizedJoinCode = joinCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 6)
+
+  const handleJoinRoom = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (normalizedJoinCode.length < 4) return
+    if (typeof window !== 'undefined') {
+      window.location.assign(buildRoomProjectorUrl(normalizedJoinCode))
+    }
   }
 
   return (
@@ -174,6 +188,56 @@ export function RoomProjectionModal({
               <QrCode className="h-4 w-4" aria-hidden="true" />
               建立互動房間
             </button>
+
+            <div className="flex w-full items-center gap-2 pt-1">
+              <span
+                className="h-px flex-1"
+                style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
+              />
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                或輸入房號加入
+              </span>
+              <span
+                className="h-px flex-1"
+                style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
+              />
+            </div>
+
+            <form
+              onSubmit={handleJoinRoom}
+              className="flex w-full items-center gap-2"
+            >
+              <input
+                type="text"
+                aria-label="輸入房間代碼"
+                value={normalizedJoinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="輸入 6 碼房號"
+                maxLength={6}
+                autoCapitalize="characters"
+                className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] uppercase outline-none"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              />
+              <button
+                type="submit"
+                disabled={normalizedJoinCode.length < 4}
+                className="shrink-0 cursor-pointer rounded-xl border px-4 py-2.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                加入房間
+              </button>
+            </form>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">

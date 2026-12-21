@@ -150,9 +150,9 @@ describe('LiveVoteApp & remote room voting', () => {
     })
     fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
 
-    // Viewer option buttons are disabled until nickname is entered
+    // Viewer option buttons are disabled until shared bottom nickname bar is filled
     expect(viewer.getByTestId('vote-option-btn-1')).toBeDisabled()
-    fireEvent.change(viewer.getByLabelText('投票暱稱'), {
+    fireEvent.change(viewer.getByLabelText('你的暱稱'), {
       target: { value: '小華' },
     })
     expect(viewer.getByTestId('vote-option-btn-1')).toBeEnabled()

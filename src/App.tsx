@@ -1,7 +1,11 @@
 import { QrCode } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getRegisteredGame } from './platform/gameRegistry'
-import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './platform/games'
+import {
+  LIVE_VOTE_GAME_ID,
+  PARTY_GAMES,
+  TEXT_DISASSEMBLE_GAME_ID,
+} from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
@@ -13,9 +17,11 @@ import {
   generateRoomId,
   getOrCreateClientId,
   hasSupabaseConfig,
+  loadSavedNickname,
   resolveRoomIdFromUrl,
   type RoomStatus,
   type RoomTransport,
+  saveNickname,
 } from './platform/roomSync'
 import {
   createSyncChannel,
@@ -24,6 +30,7 @@ import {
 } from './platform/syncChannel'
 import { PAPER_THEME } from './platform/theme'
 import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
+import { ViewerContext } from './platform/ViewerContext'
 
 export interface AppProps {
   mode?: 'host' | 'projector'
@@ -84,8 +91,27 @@ function ProjectorRouter({
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzed, setBuzzed] = useState(false)
   const [roomClosed, setRoomClosed] = useState(false)
+  const [viewerNickname, setViewerNickname] = useState<string>(loadSavedNickname)
   const transportRef = useRef<RoomTransport | null>(null)
   const clientIdRef = useRef<string>(getOrCreateClientId())
+  const activeGameIdRef = useRef<string>(routerState.activeGameId)
+
+  useEffect(() => {
+    activeGameIdRef.current = routerState.activeGameId
+  }, [routerState.activeGameId])
+
+  const handleViewerNicknameChange = useCallback((nextName: string) => {
+    setViewerNickname(nextName)
+    saveNickname(nextName)
+  }, [])
+
+  const viewerContextValue = useMemo(
+    () => ({
+      nickname: viewerNickname,
+      setNickname: handleViewerNicknameChange,
+    }),
+    [handleViewerNicknameChange, viewerNickname],
+  )
 
   useEffect(() => {
     const channel = createSyncChannel(channelName)
@@ -183,13 +209,23 @@ function ProjectorRouter({
       }
     })
 
-    // Announce viewer readiness immediately for the initial game
-    transport.send({
-      kind: 'game_sync',
-      message: { type: 'PROJECTOR_READY', gameId: resolveInitialGameId() },
+    // Announce viewer readiness both immediately (mock/sync hubs) and whenever
+    // Supabase Realtime transitions to SUBSCRIBED (late-join / reconnect)
+    const announceReady = () => {
+      transport.send({
+        kind: 'game_sync',
+        message: { type: 'PROJECTOR_READY', gameId: activeGameIdRef.current },
+      })
+    }
+    const unsubStatus = transport.onStatusChange?.((status) => {
+      if (status === 'connected') {
+        announceReady()
+      }
     })
+    announceReady()
 
     return () => {
+      unsubStatus?.()
       unsubRemote()
       unsubLocal()
       localBridge.close()
@@ -263,20 +299,25 @@ function ProjectorRouter({
   }
 
   return (
-    <div
-      className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
-      style={{ backgroundColor: PAPER_THEME.pageBackground }}
-    >
-      <div className="min-h-0 w-full flex-1 overflow-hidden">
-        {renderStage()}
+    <ViewerContext.Provider value={viewerContextValue}>
+      <div
+        className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
+        style={{ backgroundColor: PAPER_THEME.pageBackground }}
+      >
+        <div className="min-h-0 w-full flex-1 overflow-hidden">
+          {renderStage()}
+        </div>
+        <ViewerBuzzPanel
+          enabled={buzzEnabled}
+          showNicknameOnly={projectedGameId === LIVE_VOTE_GAME_ID}
+          open={buzzOpen}
+          buzzed={buzzed}
+          nickname={viewerNickname}
+          onNicknameChange={handleViewerNicknameChange}
+          onBuzz={handleBuzz}
+        />
       </div>
-      <ViewerBuzzPanel
-        enabled={buzzEnabled}
-        open={buzzOpen}
-        buzzed={buzzed}
-        onBuzz={handleBuzz}
-      />
-    </div>
+    </ViewerContext.Provider>
   )
 }
 

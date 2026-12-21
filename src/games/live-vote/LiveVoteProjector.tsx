@@ -4,7 +4,6 @@ import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import {
   getOrCreateClientId,
   loadSavedNickname,
-  saveNickname,
 } from '../../platform/roomSync'
 import {
   createSyncChannel,
@@ -13,6 +12,7 @@ import {
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
+import { useViewerContext } from '../../platform/ViewerContext'
 import { LiveVoteStage } from './components/LiveVoteStage'
 import type { LiveVoteProjectorState } from './types'
 
@@ -28,7 +28,9 @@ export function LiveVoteProjector({
   const [projectorState, setProjectorState] = useState<LiveVoteProjectorState>(
     () => initialState ?? { mode: 'standby' },
   )
-  const [voterName, setVoterName] = useState<string>(loadSavedNickname)
+  const viewerCtx = useViewerContext()
+  const [fallbackName] = useState<string>(loadSavedNickname)
+  const voterName = viewerCtx ? viewerCtx.nickname : fallbackName
   const [votedRound, setVotedRound] = useState<{
     roundId: number
     optionIndex: number
@@ -63,11 +65,6 @@ export function LiveVoteProjector({
       }
     }
   }, [channelName])
-
-  const handleVoterNameChange = useCallback((nextName: string) => {
-    setVoterName(nextName)
-    saveNickname(nextName)
-  }, [])
 
   const handleCastVote = useCallback(
     (optionIndex: number) => {
@@ -106,7 +103,6 @@ export function LiveVoteProjector({
         state={projectorState}
         variant="projector"
         voterName={voterName}
-        onVoterNameChange={handleVoterNameChange}
         selectedOptionIndex={selectedOptionIndex}
         onCastVote={handleCastVote}
       />

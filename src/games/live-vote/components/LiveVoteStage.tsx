@@ -8,9 +8,8 @@ import { VOTE_OPTION_LABELS, VOTE_RULE_LABELS } from '../voteEngine'
 export interface LiveVoteStageProps {
   state: LiveVoteProjectorState
   variant?: 'host' | 'projector'
-  /** Provided on viewer/projector devices so audience can cast or change their vote */
+  /** Shared viewer nickname from ViewerContext / bottom bar */
   voterName?: string
-  onVoterNameChange?: (name: string) => void
   selectedOptionIndex?: number | null
   onCastVote?: (optionIndex: number) => void
 }
@@ -19,7 +18,6 @@ export function LiveVoteStage({
   state,
   variant = 'host',
   voterName = '',
-  onVoterNameChange,
   selectedOptionIndex = null,
   onCastVote,
 }: LiveVoteStageProps) {
@@ -92,28 +90,6 @@ export function LiveVoteStage({
           >
             {state.question}
           </h2>
-        )}
-
-        {/* Viewer required nickname input during voting */}
-        {canInteract && onVoterNameChange && (
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              aria-label="投票暱稱"
-              value={voterName}
-              onChange={(e) => onVoterNameChange(e.target.value)}
-              placeholder="請先輸入你的暱稱才能投票"
-              maxLength={16}
-              className="w-full rounded-xl border px-3 py-1.5 text-sm outline-none"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: hasVoterName
-                  ? PAPER_THEME.frameInnerGold
-                  : '#C87556',
-                color: PAPER_THEME.inkDefault,
-              }}
-            />
-          </div>
         )}
 
         {/* Options list / voting buttons / reveal bars */}
@@ -290,7 +266,7 @@ export function LiveVoteStage({
                 : '投票結果已揭曉（匿名）'
             : canInteract
               ? !hasVoterName
-                ? '請先輸入暱稱即可點擊投票'
+                ? '請先在下方輸入暱稱即可點擊投票'
                 : selectedOptionIndex !== null
                   ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}（截止前可點擊改選）`
                   : '點擊上方選項投票'

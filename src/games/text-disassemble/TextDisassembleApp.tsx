@@ -676,7 +676,7 @@ export function TextDisassembleApp({
                 <button
                   type="button"
                   onClick={handlePushToProjector}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.frameOuter,
                     color: PAPER_THEME.canvasBackground,
@@ -689,7 +689,7 @@ export function TextDisassembleApp({
                 <button
                   type="button"
                   onClick={handleReveal}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.frameOuter,
                     color: PAPER_THEME.canvasBackground,
@@ -702,7 +702,7 @@ export function TextDisassembleApp({
                 <button
                   type="button"
                   onClick={handleNextAndPush}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.frameOuter,
                     color: PAPER_THEME.canvasBackground,
@@ -779,7 +779,7 @@ export function TextDisassembleApp({
                 <button
                   type="button"
                   onClick={handleNextAndPush}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
+                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
                   style={{
                     backgroundColor: PAPER_THEME.canvasBackground,
                     borderColor: PAPER_THEME.frameInnerGold,
@@ -790,20 +790,6 @@ export function TextDisassembleApp({
                   下一題並推送
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={handleDrawRandomPreset}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                <Dices className="h-4 w-4" aria-hidden="true" />
-                抽草稿
-              </button>
             </>
           ) : phase === 'scrambled' ? (
             <>
