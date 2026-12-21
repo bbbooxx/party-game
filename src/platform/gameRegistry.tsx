@@ -11,6 +11,9 @@ import type { WordCueProjectorState } from '../games/english-word-cue/types'
 import { FlashMathApp } from '../games/flash-math/FlashMathApp'
 import { FlashMathProjector } from '../games/flash-math/FlashMathProjector'
 import type { FlashMathProjectorState } from '../games/flash-math/types'
+import { StroopColorApp } from '../games/stroop-color/StroopColorApp'
+import { StroopColorProjector } from '../games/stroop-color/StroopColorProjector'
+import type { StroopProjectorState } from '../games/stroop-color/types'
 import { TextDisassembleApp } from '../games/text-disassemble/TextDisassembleApp'
 import { TextDisassembleProjector } from '../games/text-disassemble/TextDisassembleProjector'
 import type { TextDisassembleProjectorState } from '../games/text-disassemble/types'
@@ -20,6 +23,7 @@ import {
   ENGLISH_WORD_CUE_GAME_ID,
   FLASH_MATH_GAME_ID,
   type PartyGameId,
+  STROOP_COLOR_GAME_ID,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './games'
 
@@ -62,6 +66,19 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         channelName={channelName}
         initialState={
           (initialState as FlashMathProjectorState | undefined) ?? null
+        }
+      />
+    ),
+  },
+  [STROOP_COLOR_GAME_ID]: {
+    renderHost: (channelName) => (
+      <StroopColorApp channelName={channelName} startCovered />
+    ),
+    renderProjector: (channelName, initialState) => (
+      <StroopColorProjector
+        channelName={channelName}
+        initialState={
+          (initialState as StroopProjectorState | undefined) ?? null
         }
       />
     ),

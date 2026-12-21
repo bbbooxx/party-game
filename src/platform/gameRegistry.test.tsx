@@ -13,12 +13,20 @@ describe('Platform game registry & grouped navigation', () => {
       '文字解體',
       '瞎拼英文',
       '算什麼東西',
+      '不可以色色',
       '詞擅團體',
       '頭尾拼字',
     ])
 
     const categories = PARTY_GAMES.map((g) => g.category)
-    expect(categories).toEqual(['puzzle', 'puzzle', 'puzzle', 'prompt', 'prompt'])
+    expect(categories).toEqual([
+      'puzzle',
+      'puzzle',
+      'puzzle',
+      'puzzle',
+      'prompt',
+      'prompt',
+    ])
 
     for (const game of PARTY_GAMES) {
       expect(isRegisteredGameId(game.id)).toBe(true)
@@ -46,6 +54,7 @@ describe('Platform game registry & grouped navigation', () => {
       '文字解體',
       '瞎拼英文',
       '算什麼東西',
+      '不可以色色',
       '詞擅團體',
       '頭尾拼字',
     ])

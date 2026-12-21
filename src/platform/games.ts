@@ -3,11 +3,13 @@ export const BOPOMOFO_PARTY_GAME_ID = 'bopomofo-party' as const
 export const FLASH_MATH_GAME_ID = 'flash-math' as const
 export const ENGLISH_SCRAMBLE_GAME_ID = 'english-scramble' as const
 export const ENGLISH_WORD_CUE_GAME_ID = 'english-word-cue' as const
+export const STROOP_COLOR_GAME_ID = 'stroop-color' as const
 
 export type PartyGameId =
   | typeof TEXT_DISASSEMBLE_GAME_ID
   | typeof ENGLISH_SCRAMBLE_GAME_ID
   | typeof FLASH_MATH_GAME_ID
+  | typeof STROOP_COLOR_GAME_ID
   | typeof BOPOMOFO_PARTY_GAME_ID
   | typeof ENGLISH_WORD_CUE_GAME_ID
 
@@ -45,6 +47,12 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   {
     id: FLASH_MATH_GAME_ID,
     name: '算什麼東西',
+    category: 'puzzle',
+    status: 'active',
+  },
+  {
+    id: STROOP_COLOR_GAME_ID,
+    name: '不可以色色',
     category: 'puzzle',
     status: 'active',
   },

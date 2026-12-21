@@ -1,0 +1,153 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../../App'
+import { STROOP_COLORS } from './stroopEngine'
+import { StroopColorApp } from './StroopColorApp'
+
+class MockBroadcastChannel {
+  static channels = new Map<string, Set<MockBroadcastChannel>>()
+  readonly name: string
+  onmessage: ((event: MessageEvent) => void) | null = null
+  private listeners = new Set<(event: MessageEvent) => void>()
+
+  constructor(name: string) {
+    this.name = name
+    let peers = MockBroadcastChannel.channels.get(name)
+    if (!peers) {
+      peers = new Set()
+      MockBroadcastChannel.channels.set(name, peers)
+    }
+    peers.add(this)
+  }
+
+  postMessage(data: unknown): void {
+    const peers = MockBroadcastChannel.channels.get(this.name)
+    if (!peers) return
+    for (const peer of peers) {
+      if (peer === this) continue
+      const event = { data } as MessageEvent
+      peer.onmessage?.(event)
+      for (const listener of peer.listeners) listener(event)
+    }
+  }
+
+  addEventListener(type: string, listener: (event: MessageEvent) => void): void {
+    if (type === 'message') this.listeners.add(listener)
+  }
+
+  removeEventListener(
+    type: string,
+    listener: (event: MessageEvent) => void,
+  ): void {
+    if (type === 'message') this.listeners.delete(listener)
+  }
+
+  close(): void {
+    MockBroadcastChannel.channels.get(this.name)?.delete(this)
+    this.listeners.clear()
+  }
+}
+
+describe('StroopColorApp', () => {
+  const originalBC = globalThis.BroadcastChannel
+
+  beforeEach(() => {
+    MockBroadcastChannel.channels.clear()
+    ;(
+      globalThis as unknown as { BroadcastChannel: typeof MockBroadcastChannel }
+    ).BroadcastChannel = MockBroadcastChannel
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    window.history.replaceState({}, '', '/')
+    ;(
+      globalThis as unknown as { BroadcastChannel: typeof BroadcastChannel }
+    ).BroadcastChannel = originalBC
+    MockBroadcastChannel.channels.clear()
+  })
+
+  it('starts covered in solo mode, flips open on 翻開題目, and re-covers on 下一題', () => {
+    render(<StroopColorApp channelName="stroop-solo-test" startCovered />)
+
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
+    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('stroop-word')).toBeInTheDocument()
+    expect(screen.getByTestId('stroop-prompt-badge')).toHaveTextContent('唸顏色')
+
+    fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+  })
+
+  it('switches language to 英文 and advances automatically during 自動輪播', () => {
+    vi.useFakeTimers()
+    render(<StroopColorApp channelName="stroop-auto-test" startCovered />)
+
+    fireEvent.click(screen.getByRole('button', { name: '英文' }))
+    fireEvent.click(screen.getByRole('button', { name: /自動輪播/ }))
+
+    const enWords = new Set(STROOP_COLORS.map((c) => c.en))
+    const stage = screen.getByRole('region', { name: '不可以色色舞台' })
+    const firstCardId = stage.getAttribute('data-card-id')
+    expect(enWords.has(screen.getByTestId('stroop-word').textContent ?? '')).toBe(
+      true,
+    )
+
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(stage.getAttribute('data-card-id')).not.toBe(firstCardId)
+
+    fireEvent.click(screen.getByRole('button', { name: /暫停輪播/ }))
+    const pausedId = stage.getAttribute('data-card-id')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(stage.getAttribute('data-card-id')).toBe(pausedId)
+  })
+
+  it('syncs host 推送題目 and 下一題 standby cleanly with projector without leaking host answer', () => {
+    window.history.replaceState({}, '', '/?game=stroop-color&mode=host')
+
+    render(
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="stroop-sync-test" />
+        </div>
+        <div data-testid="projector-pane">
+          <App mode="projector" channelName="stroop-sync-test" />
+        </div>
+      </div>,
+    )
+
+    const host = within(screen.getByTestId('host-pane'))
+    const projector = within(screen.getByTestId('projector-pane'))
+
+    // Host starts covered with 預覽題目 and sees host-only answer preview
+    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    expect(host.getByTestId('stroop-host-answer')).toBeInTheDocument()
+    expect(
+      projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
+    ).toBeInTheDocument()
+
+    // Pushing uncovers host canvas and displays colored word on projector without answer text
+    fireEvent.click(host.getByRole('button', { name: /推送題目/ }))
+    expect(host.getByTestId('stroop-word')).toBeInTheDocument()
+    expect(projector.getByTestId('stroop-word').textContent).toBe(
+      host.getByTestId('stroop-word').textContent,
+    )
+    expect(
+      projector.queryByTestId('stroop-host-answer'),
+    ).not.toBeInTheDocument()
+
+    // Clicking 下一題 re-covers host and returns projector to standby
+    fireEvent.click(host.getByRole('button', { name: /下一題/ }))
+    expect(host.getByRole('button', { name: /預覽題目/ })).toBeInTheDocument()
+    expect(
+      projector.getByRole('region', { name: '不可以色色投影待機畫面' }),
+    ).toBeInTheDocument()
+  })
+})
