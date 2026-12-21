@@ -528,6 +528,8 @@ export function EnglishScrambleApp({
       setActiveMeaning('')
       setPhase('scrambled')
       setBoard({ puzzle: nextPuzzle, layout: nextLayout })
+      setRawInput('')
+      setRawHintInput('')
     },
     [caseMode, layoutMode, markDraftUnsynced, rawHintInput, rawInput],
   )
@@ -554,21 +556,42 @@ export function EnglishScrambleApp({
   }, [activePresetId, caseMode, layoutMode, markDraftUnsynced, selectedCategory])
 
   const handleNextAndPush = useCallback(() => {
-    const picked = pickRandomPreset({
-      category: selectedCategory,
-      excludeId: activePresetId ?? undefined,
-    })
+    const customSanitized = sanitizeEnglishInput(rawInput, MAX_ENGLISH_LETTERS)
     const nextKey = `p-${nextPuzzleSeqRef.current++}`
-    const nextPuzzle = createScramblePuzzle(picked.answer, {
+
+    let answerText: string
+    let nextPresetId: string | null
+    let nextHint: string
+    let nextMeaning: string
+
+    if (customSanitized) {
+      answerText = customSanitized
+      nextPresetId = null
+      nextHint = rawHintInput.trim()
+      nextMeaning = ''
+      setRawInput('')
+      setRawHintInput('')
+    } else {
+      const picked = pickRandomPreset({
+        category: selectedCategory,
+        excludeId: activePresetId ?? undefined,
+      })
+      answerText = picked.answer
+      nextPresetId = picked.id
+      nextHint = picked.hint
+      nextMeaning = picked.meaning ?? ''
+    }
+
+    const nextPuzzle = createScramblePuzzle(answerText, {
       puzzleKey: nextKey,
     })
     const nextLayout = computeLetterLayout(nextPuzzle, layoutMode, caseMode)
 
     setIsCovered(false)
     setPuzzleKey(nextKey)
-    setActivePresetId(picked.id)
-    setActiveHintText(picked.hint)
-    setActiveMeaning(picked.meaning ?? '')
+    setActivePresetId(nextPresetId)
+    setActiveHintText(nextHint)
+    setActiveMeaning(nextMeaning)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
     broadcastProjected({
@@ -582,8 +605,8 @@ export function EnglishScrambleApp({
       showWordLengths: true,
       showFirstLetter,
       showHintText,
-      hintText: picked.hint,
-      meaning: picked.meaning ?? '',
+      hintText: nextHint,
+      meaning: nextMeaning,
       phase: 'scrambled',
       revealRunId,
       motionPreference,
@@ -594,6 +617,8 @@ export function EnglishScrambleApp({
     caseMode,
     layoutMode,
     motionPreference,
+    rawHintInput,
+    rawInput,
     revealRunId,
     selectedCategory,
     showFirstLetter,
@@ -1124,6 +1149,14 @@ export function EnglishScrambleApp({
                   color: PAPER_THEME.inkDefault,
                 }}
               />
+              {inputLetterCount > 0 && (
+                <p
+                  className="text-xs tracking-wider"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  尚有未送出的自訂題目：按「出題」或「下一題」都會載入此題並清空輸入框。
+                </p>
+              )}
             </form>
           )}
 

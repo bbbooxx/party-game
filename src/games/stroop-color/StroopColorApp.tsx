@@ -537,57 +537,58 @@ export function StroopColorApp({
           </div>
         </div>
 
-        {/* Auto-play interval slider */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="stroop-interval-slider"
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              自動輪播間隔（{config.intervalSeconds.toFixed(1)} 秒）
-            </label>
-            <span
-              className="text-sm tabular-nums"
-              style={{ color: PAPER_THEME.inkDefault }}
-            >
-              {config.intervalSeconds.toFixed(1)}s
-            </span>
+        {/* Auto-play interval slider + interference switch in one compact row */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-[200px] flex-1 flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="stroop-interval-slider"
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                自動輪播間隔
+              </label>
+              <span
+                className="text-sm tabular-nums"
+                style={{ color: PAPER_THEME.inkDefault }}
+              >
+                {config.intervalSeconds.toFixed(1)}s
+              </span>
+            </div>
+            <input
+              id="stroop-interval-slider"
+              aria-label="自動輪播間隔"
+              type="range"
+              min={MIN_STROOP_INTERVAL}
+              max={MAX_STROOP_INTERVAL}
+              step={0.1}
+              value={config.intervalSeconds}
+              onChange={(e) =>
+                updateConfig({ intervalSeconds: Number(e.target.value) })
+              }
+              className="w-full cursor-pointer accent-[#2F3B52]"
+            />
           </div>
-          <input
-            id="stroop-interval-slider"
-            aria-label="自動輪播間隔"
-            type="range"
-            min={MIN_STROOP_INTERVAL}
-            max={MAX_STROOP_INTERVAL}
-            step={0.1}
-            value={config.intervalSeconds}
-            onChange={(e) =>
-              updateConfig({ intervalSeconds: Number(e.target.value) })
-            }
-            className="w-full cursor-pointer accent-[#2F3B52]"
-          />
-        </div>
 
-        {/* Interference switch */}
-        <label
-          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
-          style={{
-            backgroundColor: PAPER_THEME.pageBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <span>必定色字不符</span>
-          <input
-            type="checkbox"
-            checked={config.forceMismatch}
-            onChange={() =>
-              updateConfig({ forceMismatch: !config.forceMismatch })
-            }
-            className="peer sr-only"
-          />
-          <SwitchTrack checked={config.forceMismatch} />
-        </label>
+          <label
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>必定色字不符</span>
+            <input
+              type="checkbox"
+              checked={config.forceMismatch}
+              onChange={() =>
+                updateConfig({ forceMismatch: !config.forceMismatch })
+              }
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={config.forceMismatch} />
+          </label>
+        </div>
       </section>
     </GamePageLayout>
   )
