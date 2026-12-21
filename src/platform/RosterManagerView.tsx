@@ -1,0 +1,408 @@
+import { Crown, Plus, Trophy, UserMinus } from 'lucide-react'
+import { useState } from 'react'
+import { GamePageLayout } from './GamePageLayout'
+import {
+  getActiveTeamIds,
+  type RosterMember,
+  type RosterState,
+  SCORE_DELTAS,
+  TEAM_META,
+  type TeamId,
+} from './roomRoster'
+import type { RosterCommand } from './roomSync'
+import { SwitchTrack } from './SwitchTrack'
+import { PAPER_THEME } from './theme'
+
+export interface RosterManagerViewProps {
+  roomId: string
+  roster: RosterState
+  onCommand: (command: RosterCommand) => void
+}
+
+/**
+ * Standalone host roster & scoring page (`?room=XXXXXX&mode=roster`).
+ * Reuses GamePageLayout, SwitchTrack, and PAPER_THEME tokens.
+ */
+export function RosterManagerView({
+  roomId,
+  roster,
+  onCommand,
+}: RosterManagerViewProps) {
+  const [newName, setNewName] = useState('')
+  const [newTeamId, setNewTeamId] = useState<TeamId | ''>('A')
+
+  const activeTeams = roster.teamsEnabled ? getActiveTeamIds(roster.teamCount) : []
+
+  const handleAddMember = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = newName.trim()
+    if (!trimmed) return
+    onCommand({
+      action: 'add_member',
+      name: trimmed,
+      teamId: roster.teamsEnabled ? (newTeamId || null) : null,
+    })
+    setNewName('')
+  }
+
+  const renderScoreButtons = (onAdjust: (delta: number) => void, label: string) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {SCORE_DELTAS.map((delta) => (
+        <button
+          key={delta}
+          type="button"
+          aria-label={`${label} ${delta > 0 ? `+${delta}` : delta} 分`}
+          onClick={() => onAdjust(delta)}
+          className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition hover:opacity-85 active:scale-95"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+            color: delta > 0 ? '#166534' : '#9B2C2C',
+          }}
+        >
+          {delta > 0 ? `+${delta}` : delta}
+        </button>
+      ))}
+    </div>
+  )
+
+  const renderMemberRow = (member: RosterMember) => {
+    const isClaimed = Boolean(member.claimedByClientId)
+    return (
+      <div
+        key={member.id}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="font-medium">{member.name}</span>
+          {member.isManual && (
+            <span
+              className="rounded-full border px-2 py-0.5 text-[10px]"
+              style={{
+                borderColor: '#C87556',
+                color: '#8C3E26',
+                backgroundColor: '#FFF5F0',
+              }}
+            >
+              臨時加入
+            </span>
+          )}
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px]"
+            style={{
+              backgroundColor: isClaimed ? '#ECF7F1' : '#EDF0F5',
+              color: isClaimed ? '#166534' : PAPER_THEME.inkMuted,
+            }}
+          >
+            {isClaimed ? '已認領' : '未認領'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!roster.teamsEnabled && (
+            <>
+              <span className="mr-1 text-sm font-semibold tabular-nums">
+                {member.score} 分
+              </span>
+              {renderScoreButtons(
+                (delta) =>
+                  onCommand({
+                    action: 'adjust_member_score',
+                    memberId: member.id,
+                    delta,
+                  }),
+                member.name,
+              )}
+            </>
+          )}
+
+          {roster.teamsEnabled && (
+            <>
+              {member.teamId && (
+                <button
+                  type="button"
+                  aria-pressed={member.isCaptain}
+                  onClick={() =>
+                    onCommand({ action: 'toggle_captain', memberId: member.id })
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition"
+                  style={{
+                    backgroundColor: member.isCaptain
+                      ? '#FAF3E6'
+                      : PAPER_THEME.canvasBackground,
+                    borderColor: member.isCaptain
+                      ? '#B7791F'
+                      : PAPER_THEME.frameInnerGold,
+                    color: member.isCaptain ? '#B7791F' : PAPER_THEME.inkMuted,
+                  }}
+                >
+                  <Crown className="h-3 w-3" aria-hidden="true" />
+                  隊長
+                </button>
+              )}
+              <select
+                aria-label={`調整 ${member.name} 組別`}
+                value={member.teamId ?? ''}
+                onChange={(e) =>
+                  onCommand({
+                    action: 'update_member_team',
+                    memberId: member.id,
+                    teamId: (e.target.value || null) as TeamId | null,
+                  })
+                }
+                className="cursor-pointer rounded-lg border px-2 py-1 text-xs outline-none"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              >
+                <option value="">未分組</option>
+                {activeTeams.map((t) => (
+                  <option key={t} value={t}>
+                    {TEAM_META[t].label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+
+          <button
+            type="button"
+            aria-label={`釋出或踢出 ${member.name}`}
+            onClick={() =>
+              onCommand({ action: 'kick_member', memberId: member.id })
+            }
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs transition hover:opacity-80"
+            style={{
+              backgroundColor: PAPER_THEME.canvasBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: '#9B2C2C',
+            }}
+          >
+            <UserMinus className="h-3 w-3" aria-hidden="true" />
+            {member.isManual ? '移除' : '釋出'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <GamePageLayout
+      title="組別與分數管理"
+      subtitle={`房間 ${roomId} · 單一權威即時同步至投影與觀眾裝置`}
+    >
+      {/* Top global display controls */}
+      <section
+        aria-label="分數與頒獎控制"
+        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <label
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <span>觀眾端顯示分數</span>
+          <input
+            type="checkbox"
+            aria-label="觀眾端顯示分數"
+            checked={roster.showScores}
+            onChange={() =>
+              onCommand({
+                action: 'set_show_scores',
+                showScores: !roster.showScores,
+              })
+            }
+            className="peer sr-only"
+          />
+          <SwitchTrack checked={roster.showScores} />
+        </label>
+
+        <button
+          type="button"
+          aria-pressed={roster.showPodium}
+          onClick={() =>
+            onCommand({
+              action: 'set_show_podium',
+              showPodium: !roster.showPodium,
+            })
+          }
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
+          style={{
+            backgroundColor: roster.showPodium
+              ? '#B7791F'
+              : PAPER_THEME.frameOuter,
+            borderColor: PAPER_THEME.frameInnerGold,
+            color: '#FFFFFF',
+          }}
+        >
+          <Trophy className="h-4 w-4" aria-hidden="true" />
+          {roster.showPodium ? '結束頒獎台' : '投影頒獎台'}
+        </button>
+      </section>
+
+      {/* Add new preset member */}
+      <form
+        onSubmit={handleAddMember}
+        className="flex w-full flex-wrap items-center gap-2 rounded-2xl border p-4 shadow-sm"
+        style={{
+          backgroundColor: PAPER_THEME.canvasBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        <input
+          type="text"
+          aria-label="新增名單成員"
+          maxLength={16}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="新增預建名單名稱"
+          className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-sm outline-none"
+          style={{
+            borderColor: PAPER_THEME.frameInnerGold,
+            color: PAPER_THEME.inkDefault,
+          }}
+        />
+        {roster.teamsEnabled && (
+          <select
+            aria-label="新增成員預設組別"
+            value={newTeamId}
+            onChange={(e) => setNewTeamId(e.target.value as TeamId | '')}
+            className="cursor-pointer rounded-xl border px-2.5 py-1.5 text-sm outline-none"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+              color: PAPER_THEME.inkDefault,
+            }}
+          >
+            <option value="">未分組</option>
+            {activeTeams.map((t) => (
+              <option key={t} value={t}>
+                {TEAM_META[t].label}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          type="submit"
+          disabled={!newName.trim()}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          style={{
+            backgroundColor: PAPER_THEME.frameOuter,
+            color: PAPER_THEME.canvasBackground,
+          }}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          新增
+        </button>
+      </form>
+
+      {/* Team cards or individual list */}
+      {roster.teamsEnabled ? (
+        <div className="flex w-full flex-col gap-4">
+          {activeTeams.map((teamId) => {
+            const meta = TEAM_META[teamId]
+            const members = roster.members.filter((m) => m.teamId === teamId)
+            const score = roster.teamScores[teamId] ?? 0
+            return (
+              <section
+                key={teamId}
+                aria-label={meta.label}
+                className="flex w-full flex-col gap-3 rounded-2xl border-2 p-4 shadow-sm"
+                style={{
+                  backgroundColor: PAPER_THEME.canvasBackground,
+                  borderColor: meta.color,
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="rounded-full px-3 py-0.5 text-sm font-medium text-white"
+                      style={{ backgroundColor: meta.color }}
+                    >
+                      {meta.label}
+                    </span>
+                    <span
+                      className="text-xl font-semibold tabular-nums"
+                      style={{ color: meta.color }}
+                    >
+                      {score} 分
+                    </span>
+                  </div>
+                  {renderScoreButtons(
+                    (delta) =>
+                      onCommand({
+                        action: 'adjust_team_score',
+                        teamId,
+                        delta,
+                      }),
+                    meta.label,
+                  )}
+                </div>
+
+                {members.length === 0 ? (
+                  <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+                    目前尚無組員
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {members.map(renderMemberRow)}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+
+          {roster.members.some((m) => !m.teamId) && (
+            <section
+              aria-label="未分組名單"
+              className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+              style={{
+                backgroundColor: PAPER_THEME.canvasBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <span
+                className="text-xs tracking-wider"
+                style={{ color: PAPER_THEME.inkMuted }}
+              >
+                未分組（待觀眾選組或主持人分配）
+              </span>
+              {roster.members
+                .filter((m) => !m.teamId)
+                .map(renderMemberRow)}
+            </section>
+          )}
+        </div>
+      ) : (
+        <section
+          aria-label="個人名單與分數"
+          className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          {roster.members.length === 0 ? (
+            <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+              目前尚無名單，可在上方新增或等待觀眾自行加入。
+            </p>
+          ) : (
+            roster.members.map(renderMemberRow)
+          )}
+        </section>
+      )}
+    </GamePageLayout>
+  )
+}

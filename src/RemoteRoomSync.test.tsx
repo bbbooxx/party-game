@@ -118,6 +118,19 @@ describe('Remote QR room projection and buzz ordering', () => {
       </div>,
     )
 
+    // Viewer joins via the onboarding identity gate (no duplicate nickname input needed later)
+    expect(
+      viewer.getByRole('region', { name: '加入房間身分選擇' }),
+    ).toBeInTheDocument()
+    await user.type(
+      viewer.getByRole('textbox', { name: /輸入你的名稱/ }),
+      '阿明',
+    )
+    await user.click(viewer.getByRole('button', { name: '加入房間' }))
+    expect(
+      viewer.getByRole('region', { name: '我的身分列' }),
+    ).toHaveTextContent('阿明')
+
     expect(
       viewer.queryByRole('region', { name: '舉手搶答控制列' }),
     ).not.toBeInTheDocument()
@@ -128,7 +141,7 @@ describe('Remote QR room projection and buzz ordering', () => {
       viewer.getByRole('region', { name: '注音搶答舞台' }),
     ).toBeInTheDocument()
 
-    // Host enables 開放舉手搶答 -> viewer sees large buzz button, host shows HostBuzzBar
+    // Host enables 開放舉手搶答 -> viewer sees large buzz button (no duplicate nickname field), host shows HostBuzzBar
     await user.click(host.getByRole('button', { name: /·/ }))
     const reopenedDialog = screen.getByRole('dialog', {
       name: '裝置互動房間',
@@ -144,10 +157,13 @@ describe('Remote QR room projection and buzz ordering', () => {
     expect(
       viewer.getByRole('region', { name: '舉手搶答控制列' }),
     ).toBeInTheDocument()
-
-    // Starts locked until host explicitly clicks 開放搶答 (and blank nickname is disabled)
     expect(
-      viewer.getByRole('button', { name: '請先輸入暱稱' }),
+      viewer.queryByRole('textbox', { name: '你的暱稱' }),
+    ).not.toBeInTheDocument()
+
+    // Starts locked until host explicitly clicks 開放搶答
+    expect(
+      viewer.getByRole('button', { name: '等待主持人開放…' }),
     ).toBeDisabled()
 
     const extraPlayer = hub.connect('viewer')
@@ -156,16 +172,13 @@ describe('Remote QR room projection and buzz ordering', () => {
     })
     expect(buzzBar.textContent).not.toContain('偷跑王')
 
-    // Host opens buzzing -> still blocked until nickname is entered
+    // Host opens buzzing -> viewer can immediately buzz using their claimed room identity
     await user.click(within(buzzBar).getByRole('button', { name: '開放搶答' }))
-    expect(
-      viewer.getByRole('button', { name: '請先輸入暱稱' }),
-    ).toBeDisabled()
+    expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
 
     act(() => {
       extraPlayer.send({ kind: 'buzz', clientId: 'p-first', name: '小美' })
     })
-    await user.type(viewer.getByRole('textbox', { name: '你的暱稱' }), '阿明')
     await user.click(viewer.getByRole('button', { name: '舉手搶答' }))
 
     expect(viewer.getByRole('button', { name: '已舉手' })).toBeDisabled()

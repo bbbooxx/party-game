@@ -1,9 +1,17 @@
 import { Check, Copy, ExternalLink, Hand, Power, QrCode, Users, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
-import { buildRoomProjectorUrl, buildRoomQrWindowUrl, type RoomStatus } from './roomSync'
+import type { RosterConfig, TeamCount } from './roomRoster'
+import {
+  buildRoomProjectorUrl,
+  buildRoomQrWindowUrl,
+  buildRoomRosterUrl,
+  type RoomStatus,
+} from './roomSync'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
+
+const TEAM_COUNT_OPTIONS: readonly TeamCount[] = [2, 3, 4, 5]
 
 export interface RoomProjectionModalProps {
   open: boolean
@@ -14,7 +22,7 @@ export interface RoomProjectionModalProps {
   isConfigured: boolean
   buzzEnabled: boolean
   buzzCount: number
-  onOpenRoom: () => void
+  onOpenRoom: (config: RosterConfig) => void
   onCloseRoom: () => void
   onToggleBuzz: (enabled: boolean) => void
   onClearBuzz: () => void
@@ -44,6 +52,9 @@ export function RoomProjectionModal({
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
   const [joinCode, setJoinCode] = useState('')
+  const [teamsEnabled, setTeamsEnabled] = useState(false)
+  const [teamCount, setTeamCount] = useState<TeamCount>(2)
+  const [rawNamesText, setRawNamesText] = useState('')
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
 
@@ -99,6 +110,16 @@ export function RoomProjectionModal({
       buildRoomQrWindowUrl(roomId),
       'party-game-qr',
       'popup=yes,width=640,height=720',
+    )
+    popup?.focus?.()
+  }
+
+  const handleOpenRosterWindow = () => {
+    if (!roomId) return
+    const popup = window.open(
+      buildRoomRosterUrl(roomId),
+      'party-game-roster',
+      'popup=yes,width=720,height=840',
     )
     popup?.focus?.()
   }
@@ -168,17 +189,99 @@ export function RoomProjectionModal({
         )}
 
         {!roomId ? (
-          <div className="flex flex-col items-center gap-4 py-3 text-center">
+          <div className="flex flex-col items-center gap-3 py-2 text-center">
             <p
-              className="text-sm leading-relaxed tracking-wide"
+              className="text-xs leading-relaxed tracking-wide"
               style={{ color: PAPER_THEME.inkMuted }}
             >
-              開房後會產生 6 碼房號與 QR Code，讓現場平板或大家的手機掃碼同步看題目。換人當主持人只要重新開房即可。
+              開房後產生 6 碼房號與 QR Code，讓現場平板或大家的手機掃碼加入。
             </p>
+
+            {/* Optional team & preset roster setup */}
+            <div
+              className="flex w-full flex-col gap-2.5 rounded-xl border p-3 text-left"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-sm tracking-wider">
+                <span>啟用分組</span>
+                <input
+                  type="checkbox"
+                  aria-label="啟用分組"
+                  checked={teamsEnabled}
+                  onChange={(e) => setTeamsEnabled(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <SwitchTrack checked={teamsEnabled} />
+              </label>
+
+              {teamsEnabled && (
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-xs tracking-wider"
+                    style={{ color: PAPER_THEME.inkMuted }}
+                  >
+                    組數（A～{['A', 'B', 'C', 'D', 'E'][teamCount - 1]}）
+                  </span>
+                  <div className="inline-flex items-center gap-1">
+                    {TEAM_COUNT_OPTIONS.map((count) => {
+                      const active = teamCount === count
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setTeamCount(count)}
+                          className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tabular-nums transition"
+                          style={{
+                            backgroundColor: active
+                              ? PAPER_THEME.frameOuter
+                              : PAPER_THEME.canvasBackground,
+                            borderColor: PAPER_THEME.frameInnerGold,
+                            color: active
+                              ? PAPER_THEME.canvasBackground
+                              : PAPER_THEME.inkDefault,
+                          }}
+                        >
+                          {count}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="room-preset-names"
+                  className="text-xs tracking-wider"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  預建名單（選填，一行一個，可寫「王小明,A」）
+                </label>
+                <textarea
+                  id="room-preset-names"
+                  rows={3}
+                  value={rawNamesText}
+                  onChange={(e) => setRawNamesText(e.target.value)}
+                  placeholder={'王小明,A\n李小華,B\n陳大文'}
+                  className="w-full resize-none rounded-lg border bg-white px-2.5 py-1.5 text-xs outline-none"
+                  style={{
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: PAPER_THEME.inkDefault,
+                  }}
+                />
+              </div>
+            </div>
+
             <button
               type="button"
               disabled={!isConfigured}
-              onClick={onOpenRoom}
+              onClick={() =>
+                onOpenRoom({ teamsEnabled, teamCount, rawNamesText })
+              }
               className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium tracking-widest shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
               style={{
                 backgroundColor: PAPER_THEME.frameOuter,
@@ -316,6 +419,20 @@ export function RoomProjectionModal({
                 )}
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={handleOpenRosterWindow}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium tracking-wider transition hover:opacity-90"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+              開啟組別與分數管理
+            </button>
 
             <button
               type="button"

@@ -1,5 +1,6 @@
 import { QrCode } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import {
   LIVE_VOTE_GAME_ID,
@@ -10,19 +11,38 @@ import { HostBuzzBar } from './platform/HostBuzzBar'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
+  addHostPresetMember,
+  adjustMemberScore,
+  adjustTeamScore,
+  claimRosterMember,
+  createInitialRosterState,
+  kickRosterMember,
+  releaseClientMember,
+  type RosterConfig,
+  type RosterState,
+  type TeamId,
+  toggleMemberCaptain,
+  updateMemberTeam,
+} from './platform/roomRoster'
+import {
   appendBuzzEntry,
   type BuzzEntry,
+  clearViewerSession,
   createSupabaseRoomTransport,
   generateHostToken,
   generateRoomId,
   getOrCreateClientId,
   hasSupabaseConfig,
   loadSavedNickname,
+  loadSavedViewerSession,
   resolveRoomIdFromUrl,
   type RoomStatus,
   type RoomTransport,
+  type RosterCommand,
   saveNickname,
+  saveViewerSession,
 } from './platform/roomSync'
+import { RosterManagerView } from './platform/RosterManagerView'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -31,6 +51,10 @@ import {
 import { PAPER_THEME } from './platform/theme'
 import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
 import { ViewerContext } from './platform/ViewerContext'
+import {
+  ViewerIdentityBar,
+  ViewerIdentityGate,
+} from './platform/ViewerIdentityGate'
 
 export interface AppProps {
   mode?: 'host' | 'projector'
@@ -52,14 +76,125 @@ function isActiveGameId(gameId: string | null | undefined): gameId is string {
 
 function resolveViewMode(
   explicitMode?: 'host' | 'projector',
-): 'host' | 'projector' | 'qr' {
+): 'host' | 'projector' | 'qr' | 'roster' {
   if (explicitMode) return explicitMode
   if (typeof window === 'undefined') return 'host'
   const params = new URLSearchParams(window.location.search)
   const modeParam = params.get('mode')
   if (modeParam === 'projector') return 'projector'
   if (modeParam === 'qr') return 'qr'
+  if (modeParam === 'roster') return 'roster'
   return 'host'
+}
+
+function applyRosterCommand(
+  state: RosterState,
+  command: RosterCommand,
+): RosterState {
+  switch (command.action) {
+    case 'adjust_team_score':
+      return adjustTeamScore(state, command.teamId, command.delta)
+    case 'adjust_member_score':
+      return adjustMemberScore(state, command.memberId, command.delta)
+    case 'update_member_team':
+      return updateMemberTeam(state, command.memberId, command.teamId)
+    case 'toggle_captain':
+      return toggleMemberCaptain(state, command.memberId)
+    case 'kick_member':
+      return kickRosterMember(state, command.memberId)
+    case 'add_member':
+      return addHostPresetMember(state, command.name, command.teamId)
+    case 'set_show_scores':
+      return { ...state, showScores: command.showScores, updatedAt: Date.now() }
+    case 'set_show_podium':
+      return { ...state, showPodium: command.showPodium, updatedAt: Date.now() }
+  }
+}
+
+function RosterWindowRouter({
+  roomId,
+  createRoomTransport,
+}: {
+  roomId: string
+  createRoomTransport?: AppProps['createRoomTransport']
+}) {
+  const [roster, setRoster] = useState<RosterState | null>(null)
+  const [roomClosed, setRoomClosed] = useState(false)
+  const transportRef = useRef<RoomTransport | null>(null)
+
+  useEffect(() => {
+    const factory = createRoomTransport ?? createSupabaseRoomTransport
+    const transport = factory(roomId, 'viewer', `roster-${getOrCreateClientId()}`)
+    if (!transport) return
+    transportRef.current = transport
+
+    const unsubRemote = transport.subscribe((msg) => {
+      if (msg.kind === 'roster_sync') {
+        setRoster(msg.roster)
+      } else if (msg.kind === 'room_closed') {
+        setRoomClosed(true)
+      }
+    })
+
+    const requestSync = () => {
+      transport.send({ kind: 'roster_request' })
+    }
+    const unsubStatus = transport.onStatusChange?.((status) => {
+      if (status === 'connected') requestSync()
+    })
+    requestSync()
+
+    return () => {
+      unsubStatus?.()
+      unsubRemote()
+      transport.close()
+      if (transportRef.current === transport) {
+        transportRef.current = null
+      }
+    }
+  }, [createRoomTransport, roomId])
+
+  const handleCommand = useCallback((command: RosterCommand) => {
+    transportRef.current?.send({ kind: 'roster_command', command })
+  }, [])
+
+  if (roomClosed) {
+    return (
+      <div
+        className="flex h-dvh w-full items-center justify-center p-6 text-center"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          color: PAPER_THEME.inkDefault,
+          fontFamily: PAPER_THEME.fontFamily,
+        }}
+      >
+        <p className="text-base tracking-wider">房間已關閉，請關閉此管理視窗。</p>
+      </div>
+    )
+  }
+
+  if (!roster) {
+    return (
+      <div
+        className="flex h-dvh w-full items-center justify-center p-6 text-center"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          color: PAPER_THEME.inkMuted,
+          fontFamily: PAPER_THEME.fontFamily,
+        }}
+      >
+        <p className="text-sm tracking-wider">正在同步房間 {roomId} 名單與分數…</p>
+      </div>
+    )
+  }
+
+  return (
+    <RosterManagerView
+      roomId={roomId}
+      roster={roster}
+      onCommand={handleCommand}
+    />
+  )
 }
 
 function resolveInitialGameId(): string {
@@ -92,13 +227,30 @@ function ProjectorRouter({
   const [buzzed, setBuzzed] = useState(false)
   const [roomClosed, setRoomClosed] = useState(false)
   const [viewerNickname, setViewerNickname] = useState<string>(loadSavedNickname)
+  const [roster, setRoster] = useState<RosterState | null>(null)
+  const [claimedMemberId, setClaimedMemberId] = useState<string | null>(() =>
+    roomId ? (loadSavedViewerSession(roomId)?.memberId ?? null) : null,
+  )
+  const [claimError, setClaimError] = useState<string | null>(null)
+  const [claimSubmitting, setClaimSubmitting] = useState(false)
+  const [clientId] = useState<string>(getOrCreateClientId)
   const transportRef = useRef<RoomTransport | null>(null)
-  const clientIdRef = useRef<string>(getOrCreateClientId())
   const activeGameIdRef = useRef<string>(routerState.activeGameId)
 
   useEffect(() => {
     activeGameIdRef.current = routerState.activeGameId
   }, [routerState.activeGameId])
+
+  const claimedMember = useMemo(() => {
+    if (!roster || !claimedMemberId) return null
+    return (
+      roster.members.find(
+        (m) => m.id === claimedMemberId && m.claimedByClientId === clientId,
+      ) ?? null
+    )
+  }, [claimedMemberId, clientId, roster])
+
+  const effectiveNickname = claimedMember ? claimedMember.name : viewerNickname
 
   const handleViewerNicknameChange = useCallback((nextName: string) => {
     setViewerNickname(nextName)
@@ -107,10 +259,10 @@ function ProjectorRouter({
 
   const viewerContextValue = useMemo(
     () => ({
-      nickname: viewerNickname,
+      nickname: effectiveNickname,
       setNickname: handleViewerNicknameChange,
     }),
-    [handleViewerNicknameChange, viewerNickname],
+    [effectiveNickname, handleViewerNicknameChange],
   )
 
   useEffect(() => {
@@ -150,7 +302,7 @@ function ProjectorRouter({
   useEffect(() => {
     if (!roomId) return
     const factory = createRoomTransport ?? createSupabaseRoomTransport
-    const transport = factory(roomId, 'viewer', clientIdRef.current)
+    const transport = factory(roomId, 'viewer', clientId)
     if (!transport) return
     transportRef.current = transport
 
@@ -197,11 +349,26 @@ function ProjectorRouter({
         if (!msg.enabled) setBuzzed(false)
       } else if (msg.kind === 'reset_buzz') {
         setBuzzed(false)
+      } else if (msg.kind === 'roster_sync') {
+        setRoster(msg.roster)
+      } else if (msg.kind === 'claim_ack' && msg.clientId === clientId) {
+        setClaimSubmitting(false)
+        setClaimError(null)
+        setClaimedMemberId(msg.memberId)
+        saveViewerSession({ roomId, memberId: msg.memberId })
+      } else if (
+        msg.kind === 'claim_rejected' &&
+        msg.clientId === clientId
+      ) {
+        setClaimSubmitting(false)
+        setClaimError(msg.reason)
       } else if (msg.kind === 'room_closed') {
         setRoomClosed(true)
         setBuzzEnabled(false)
         setBuzzOpen(false)
         setBuzzed(false)
+        clearViewerSession(roomId)
+        setClaimedMemberId(null)
         transport.close()
         if (transportRef.current === transport) {
           transportRef.current = null
@@ -216,6 +383,7 @@ function ProjectorRouter({
         kind: 'game_sync',
         message: { type: 'PROJECTOR_READY', gameId: activeGameIdRef.current },
       })
+      transport.send({ kind: 'roster_request' })
     }
     const unsubStatus = transport.onStatusChange?.((status) => {
       if (status === 'connected') {
@@ -234,16 +402,46 @@ function ProjectorRouter({
         transportRef.current = null
       }
     }
-  }, [channelName, createRoomTransport, roomId])
+  }, [channelName, clientId, createRoomTransport, roomId])
+
+  const handleClaim = useCallback(
+    (payload: {
+      memberId?: string
+      manualName?: string
+      teamId: TeamId | null
+    }) => {
+      setClaimSubmitting(true)
+      setClaimError(null)
+      transportRef.current?.send({
+        kind: 'claim_member',
+        clientId,
+        memberId: payload.memberId,
+        manualName: payload.manualName,
+        teamId: payload.teamId,
+      })
+    },
+    [clientId],
+  )
+
+  const handleLeaveRoom = useCallback(() => {
+    if (roomId) clearViewerSession(roomId)
+    setClaimedMemberId(null)
+    setClaimError(null)
+    setBuzzed(false)
+    transportRef.current?.send({
+      kind: 'leave_room',
+      clientId,
+    })
+  }, [clientId, roomId])
 
   const handleBuzz = useCallback((name: string) => {
     setBuzzed(true)
     transportRef.current?.send({
       kind: 'buzz',
-      clientId: clientIdRef.current,
+      clientId,
       name,
     })
-  }, [])
+  }, [clientId])
 
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
 
@@ -298,24 +496,51 @@ function ProjectorRouter({
     )
   }
 
+  // Require identity gate when connected to a room whose host sent a roster snapshot
+  if (roomId && roster && !claimedMember && !roster.showPodium) {
+    return (
+      <ViewerIdentityGate
+        roomId={roomId}
+        roster={roster}
+        error={claimError}
+        submitting={claimSubmitting}
+        onClaim={handleClaim}
+      />
+    )
+  }
+
   return (
     <ViewerContext.Provider value={viewerContextValue}>
       <div
         className="flex h-dvh w-full flex-col overflow-hidden overscroll-none"
         style={{ backgroundColor: PAPER_THEME.pageBackground }}
       >
+        {roster && claimedMember && (
+          <ViewerIdentityBar
+            roster={roster}
+            member={claimedMember}
+            onLeave={handleLeaveRoom}
+          />
+        )}
         <div className="min-h-0 w-full flex-1 overflow-hidden">
-          {renderStage()}
+          {roster?.showPodium ? (
+            <AwardsPodiumView roster={roster} variant="projector" />
+          ) : (
+            renderStage()
+          )}
         </div>
-        <ViewerBuzzPanel
-          enabled={buzzEnabled}
-          showNicknameOnly={projectedGameId === LIVE_VOTE_GAME_ID}
-          open={buzzOpen}
-          buzzed={buzzed}
-          nickname={viewerNickname}
-          onNicknameChange={handleViewerNicknameChange}
-          onBuzz={handleBuzz}
-        />
+        {!roster?.showPodium && (
+          <ViewerBuzzPanel
+            enabled={buzzEnabled}
+            showNicknameOnly={projectedGameId === LIVE_VOTE_GAME_ID}
+            identityMode={Boolean(claimedMember)}
+            open={buzzOpen}
+            buzzed={buzzed}
+            nickname={effectiveNickname}
+            onNicknameChange={handleViewerNicknameChange}
+            onBuzz={handleBuzz}
+          />
+        )}
       </div>
     </ViewerContext.Provider>
   )
@@ -341,12 +566,22 @@ function App({
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
+  const rosterRef = useRef<RosterState | null>(null)
 
   const roomTransportRef = useRef<RoomTransport | null>(null)
   const hostTokenRef = useRef<string>('')
   const activeGameIdRef = useRef<string>(activeGameId)
   const buzzEnabledRef = useRef<boolean>(buzzEnabled)
   const buzzOpenRef = useRef<boolean>(buzzOpen)
+
+  const broadcastRoster = useCallback((nextRoster: RosterState) => {
+    rosterRef.current = nextRoster
+    roomTransportRef.current?.send({
+      kind: 'roster_sync',
+      hostToken: hostTokenRef.current,
+      roster: nextRoster,
+    })
+  }, [])
 
   const isRemoteConfigured =
     Boolean(createRoomTransport) || hasSupabaseConfig()
@@ -397,68 +632,122 @@ function App({
     }
   }, [])
 
-  const handleOpenRoom = useCallback(() => {
-    if (hostRoomId) return
-    const nextRoomId = generateRoomId(6)
-    const token = generateHostToken()
-    const factory = createRoomTransport ?? createSupabaseRoomTransport
-    const transport = factory(nextRoomId, 'host', `host-${token}`)
-    if (!transport) return
+  const handleOpenRoom = useCallback(
+    (config?: RosterConfig) => {
+      if (hostRoomId) return
+      const nextRoomId = generateRoomId(6)
+      const token = generateHostToken()
+      const factory = createRoomTransport ?? createSupabaseRoomTransport
+      const transport = factory(nextRoomId, 'host', `host-${token}`)
+      if (!transport) return
 
-    hostTokenRef.current = token
-    roomTransportRef.current = transport
-    setHostRoomId(nextRoomId)
-    setBuzzEntries([])
-    setRoomStatus('connecting')
-    setViewerCount(0)
+      const initialRoster = createInitialRosterState(
+        config ?? { teamsEnabled: false, teamCount: 2 },
+      )
+      hostTokenRef.current = token
+      roomTransportRef.current = transport
+      rosterRef.current = initialRoster
+      setHostRoomId(nextRoomId)
+      setBuzzEntries([])
+      setRoomStatus('connecting')
+      setViewerCount(0)
 
-    transport.onStatusChange?.((status, count) => {
-      setRoomStatus(status)
-      setViewerCount(count)
-    })
+      transport.onStatusChange?.((status, count) => {
+        setRoomStatus(status)
+        setViewerCount(count)
+      })
 
-    transport.subscribe((msg) => {
-      if (msg.kind === 'game_sync' && msg.message.type === 'PROJECTOR_READY') {
-        const currentGame = activeGameIdRef.current
-        transport.send({
-          kind: 'game_sync',
-          hostToken: hostTokenRef.current,
-          message: { type: 'SWITCH_GAME', gameId: currentGame },
-        })
-        transport.send({
-          kind: 'buzz_config',
-          hostToken: hostTokenRef.current,
-          enabled: buzzEnabledRef.current,
-          open: buzzOpenRef.current,
-        })
-        syncChannelRef.current?.postMessage({
-          type: 'PROJECTOR_READY',
-          gameId: currentGame,
-        })
-      } else if (
-        msg.kind === 'buzz' &&
-        buzzEnabledRef.current &&
-        buzzOpenRef.current
-      ) {
-        setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
-      } else if (msg.kind === 'vote_cast') {
-        syncChannelRef.current?.postMessage({
-          type: 'VOTE_CAST',
-          gameId: msg.gameId,
-          clientId: msg.clientId,
-          name: msg.name,
-          roundId: msg.roundId,
-          optionIndex: msg.optionIndex,
-        })
-      }
-    })
-  }, [createRoomTransport, hostRoomId])
+      transport.subscribe((msg) => {
+        if (msg.kind === 'game_sync' && msg.message.type === 'PROJECTOR_READY') {
+          const currentGame = activeGameIdRef.current
+          transport.send({
+            kind: 'game_sync',
+            hostToken: hostTokenRef.current,
+            message: { type: 'SWITCH_GAME', gameId: currentGame },
+          })
+          transport.send({
+            kind: 'buzz_config',
+            hostToken: hostTokenRef.current,
+            enabled: buzzEnabledRef.current,
+            open: buzzOpenRef.current,
+          })
+          if (rosterRef.current) {
+            transport.send({
+              kind: 'roster_sync',
+              hostToken: hostTokenRef.current,
+              roster: rosterRef.current,
+            })
+          }
+          syncChannelRef.current?.postMessage({
+            type: 'PROJECTOR_READY',
+            gameId: currentGame,
+          })
+        } else if (msg.kind === 'roster_request') {
+          if (rosterRef.current) {
+            transport.send({
+              kind: 'roster_sync',
+              hostToken: hostTokenRef.current,
+              roster: rosterRef.current,
+            })
+          }
+        } else if (msg.kind === 'claim_member') {
+          const current = rosterRef.current
+          if (!current) return
+          const result = claimRosterMember(current, {
+            clientId: msg.clientId,
+            memberId: msg.memberId,
+            manualName: msg.manualName,
+            teamId: msg.teamId,
+          })
+          if (result.ok) {
+            broadcastRoster(result.state)
+            transport.send({
+              kind: 'claim_ack',
+              hostToken: hostTokenRef.current,
+              clientId: msg.clientId,
+              memberId: result.member.id,
+            })
+          } else {
+            transport.send({
+              kind: 'claim_rejected',
+              hostToken: hostTokenRef.current,
+              clientId: msg.clientId,
+              reason: result.reason,
+            })
+          }
+        } else if (msg.kind === 'leave_room') {
+          if (!rosterRef.current) return
+          broadcastRoster(releaseClientMember(rosterRef.current, msg.clientId))
+        } else if (msg.kind === 'roster_command') {
+          if (!rosterRef.current) return
+          broadcastRoster(applyRosterCommand(rosterRef.current, msg.command))
+        } else if (
+          msg.kind === 'buzz' &&
+          buzzEnabledRef.current &&
+          buzzOpenRef.current
+        ) {
+          setBuzzEntries((prev) => appendBuzzEntry(prev, msg.clientId, msg.name))
+        } else if (msg.kind === 'vote_cast') {
+          syncChannelRef.current?.postMessage({
+            type: 'VOTE_CAST',
+            gameId: msg.gameId,
+            clientId: msg.clientId,
+            name: msg.name,
+            roundId: msg.roundId,
+            optionIndex: msg.optionIndex,
+          })
+        }
+      })
+    },
+    [broadcastRoster, createRoomTransport, hostRoomId],
+  )
 
   const handleCloseRoom = useCallback(() => {
     const transport = roomTransportRef.current
     const token = hostTokenRef.current
     roomTransportRef.current = null
     hostTokenRef.current = ''
+    rosterRef.current = null
     setHostRoomId(null)
     setRoomStatus('idle')
     setViewerCount(0)
@@ -518,6 +807,15 @@ function App({
 
   if (viewMode === 'qr' && viewerRoomId) {
     return <QrDisplayWindow roomId={viewerRoomId} />
+  }
+
+  if (viewMode === 'roster' && viewerRoomId) {
+    return (
+      <RosterWindowRouter
+        roomId={viewerRoomId}
+        createRoomTransport={createRoomTransport}
+      />
+    )
   }
 
   if (viewMode === 'projector') {

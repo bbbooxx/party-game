@@ -7,6 +7,8 @@ export interface ViewerBuzzPanelProps {
   enabled: boolean
   /** Render the shared nickname bar even when buzz is disabled (e.g. during 現場投票) */
   showNicknameOnly?: boolean
+  /** Hide the nickname input when the viewer already has a verified room identity */
+  identityMode?: boolean
   open: boolean
   buzzed: boolean
   nickname?: string
@@ -22,6 +24,7 @@ export interface ViewerBuzzPanelProps {
 export function ViewerBuzzPanel({
   enabled,
   showNicknameOnly = false,
+  identityMode = false,
   open,
   buzzed,
   nickname: controlledNickname,
@@ -31,7 +34,7 @@ export function ViewerBuzzPanel({
   const [uncontrolledNickname, setUncontrolledNickname] =
     useState<string>(loadSavedNickname)
 
-  if (!enabled && !showNicknameOnly) return null
+  if (!enabled && (!showNicknameOnly || identityMode)) return null
 
   const nickname =
     controlledNickname !== undefined ? controlledNickname : uncontrolledNickname
@@ -66,30 +69,32 @@ export function ViewerBuzzPanel({
       }}
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            aria-label="你的暱稱"
-            required
-            maxLength={16}
-            value={nickname}
-            onChange={(e) => handleNameChange(e.target.value)}
-            placeholder={
-              enabled ? '輸入暱稱才能舉手搶答' : '輸入你的暱稱才能投票'
-            }
-            className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#2F3B52]"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: hasName ? PAPER_THEME.frameInnerGold : '#C53030',
-              color: PAPER_THEME.inkDefault,
-            }}
-          />
-          {!hasName && (
-            <span className="shrink-0 text-xs" style={{ color: '#C53030' }}>
-              必填
-            </span>
-          )}
-        </div>
+        {!identityMode && (
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              aria-label="你的暱稱"
+              required
+              maxLength={16}
+              value={nickname}
+              onChange={(e) => handleNameChange(e.target.value)}
+              placeholder={
+                enabled ? '輸入暱稱才能舉手搶答' : '輸入你的暱稱才能投票'
+              }
+              className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#2F3B52]"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: hasName ? PAPER_THEME.frameInnerGold : '#C53030',
+                color: PAPER_THEME.inkDefault,
+              }}
+            />
+            {!hasName && (
+              <span className="shrink-0 text-xs" style={{ color: '#C53030' }}>
+                必填
+              </span>
+            )}
+          </div>
+        )}
         {enabled && (
           <button
             type="button"

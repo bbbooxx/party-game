@@ -1,11 +1,23 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
+import type { RosterState, TeamId } from './roomRoster'
 import type { SyncMessage } from './syncChannel'
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CLIENT_ID_STORAGE_KEY = 'party-game-client-id'
 const NICKNAME_STORAGE_KEY = 'party-game-nickname'
+const VIEWER_SESSION_KEY_PREFIX = 'party-game-viewer-session:'
 
 export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error'
+
+export type RosterCommand =
+  | { action: 'adjust_team_score'; teamId: TeamId; delta: number }
+  | { action: 'adjust_member_score'; memberId: string; delta: number }
+  | { action: 'update_member_team'; memberId: string; teamId: TeamId | null }
+  | { action: 'toggle_captain'; memberId: string }
+  | { action: 'kick_member'; memberId: string }
+  | { action: 'add_member'; name: string; teamId: TeamId | null }
+  | { action: 'set_show_scores'; showScores: boolean }
+  | { action: 'set_show_podium'; showPodium: boolean }
 
 export type RoomMessage =
   | {
@@ -39,6 +51,41 @@ export type RoomMessage =
       name: string
       roundId: number
       optionIndex: number
+    }
+  | {
+      kind: 'roster_request'
+    }
+  | {
+      kind: 'roster_sync'
+      hostToken: string
+      roster: RosterState
+    }
+  | {
+      kind: 'claim_member'
+      clientId: string
+      memberId?: string
+      manualName?: string
+      teamId: TeamId | null
+    }
+  | {
+      kind: 'claim_ack'
+      hostToken: string
+      clientId: string
+      memberId: string
+    }
+  | {
+      kind: 'claim_rejected'
+      hostToken: string
+      clientId: string
+      reason: string
+    }
+  | {
+      kind: 'leave_room'
+      clientId: string
+    }
+  | {
+      kind: 'roster_command'
+      command: RosterCommand
     }
 
 export interface BuzzEntry {
@@ -101,6 +148,60 @@ export function buildRoomQrWindowUrl(roomId: string): string {
   url.searchParams.set('room', roomId)
   url.searchParams.set('mode', 'qr')
   return url.toString()
+}
+
+export function buildRoomRosterUrl(roomId: string): string {
+  if (typeof window === 'undefined') {
+    return `?room=${encodeURIComponent(roomId)}&mode=roster`
+  }
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('room', roomId)
+  url.searchParams.set('mode', 'roster')
+  return url.toString()
+}
+
+export interface SavedViewerSession {
+  roomId: string
+  memberId: string
+}
+
+export function loadSavedViewerSession(roomId: string): SavedViewerSession | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(
+      `${VIEWER_SESSION_KEY_PREFIX}${roomId}`,
+    )
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SavedViewerSession>
+    if (parsed.roomId === roomId && typeof parsed.memberId === 'string') {
+      return { roomId, memberId: parsed.memberId }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function saveViewerSession(session: SavedViewerSession): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      `${VIEWER_SESSION_KEY_PREFIX}${session.roomId}`,
+      JSON.stringify(session),
+    )
+  } catch {
+    // Ignore storage quota or private mode restrictions
+  }
+}
+
+export function clearViewerSession(roomId: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(`${VIEWER_SESSION_KEY_PREFIX}${roomId}`)
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function getOrCreateClientId(): string {
@@ -168,6 +269,38 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
       typeof record.roundId === 'number' &&
       typeof record.optionIndex === 'number'
     )
+  }
+  if (record.kind === 'roster_request') {
+    return true
+  }
+  if (record.kind === 'roster_sync') {
+    return (
+      typeof record.hostToken === 'string' &&
+      Boolean(record.roster && typeof record.roster === 'object')
+    )
+  }
+  if (record.kind === 'claim_member') {
+    return typeof record.clientId === 'string'
+  }
+  if (record.kind === 'claim_ack') {
+    return (
+      typeof record.hostToken === 'string' &&
+      typeof record.clientId === 'string' &&
+      typeof record.memberId === 'string'
+    )
+  }
+  if (record.kind === 'claim_rejected') {
+    return (
+      typeof record.hostToken === 'string' &&
+      typeof record.clientId === 'string' &&
+      typeof record.reason === 'string'
+    )
+  }
+  if (record.kind === 'leave_room') {
+    return typeof record.clientId === 'string'
+  }
+  if (record.kind === 'roster_command') {
+    return Boolean(record.command && typeof record.command === 'object')
   }
   return false
 }
