@@ -594,23 +594,25 @@ export function EnglishScrambleApp({
     setActiveMeaning(nextMeaning)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-    broadcastProjected({
-      mode: 'playing',
-      answer: nextPuzzle.answer,
-      puzzleKey: nextKey,
-      layoutMode,
-      caseMode,
-      layout: nextLayout,
-      wordLengths: nextPuzzle.wordLengths,
-      showWordLengths: true,
-      showFirstLetter,
-      showHintText,
-      hintText: nextHint,
-      meaning: nextMeaning,
-      phase: 'scrambled',
-      revealRunId,
-      motionPreference,
-    })
+    if (isProjectingRef.current) {
+      broadcastProjected({
+        mode: 'playing',
+        answer: nextPuzzle.answer,
+        puzzleKey: nextKey,
+        layoutMode,
+        caseMode,
+        layout: nextLayout,
+        wordLengths: nextPuzzle.wordLengths,
+        showWordLengths: true,
+        showFirstLetter,
+        showHintText,
+        hintText: nextHint,
+        meaning: nextMeaning,
+        phase: 'scrambled',
+        revealRunId,
+        motionPreference,
+      })
+    }
   }, [
     activePresetId,
     broadcastProjected,

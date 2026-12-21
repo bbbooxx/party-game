@@ -612,18 +612,20 @@ export function TextDisassembleApp({
     setActiveWord(nextWord)
     setActivePresetId(nextPresetId)
     setPuzzleBoard({ trees: result.chars, layout: nextLayout })
-    broadcastProjected({
-      mode: 'playing',
-      answerChars: nextChars,
-      layout: nextLayout,
-      colorByChar: settings.colorByChar,
-      showCharCount: settings.showCharCount,
-      charCount: nextCharCount,
-      phase: 'scrambled',
-      revealRunId,
-      skipColorPhase,
-      motionPreference,
-    })
+    if (isProjectingRef.current) {
+      broadcastProjected({
+        mode: 'playing',
+        answerChars: nextChars,
+        layout: nextLayout,
+        colorByChar: settings.colorByChar,
+        showCharCount: settings.showCharCount,
+        charCount: nextCharCount,
+        phase: 'scrambled',
+        revealRunId,
+        skipColorPhase,
+        motionPreference,
+      })
+    }
   }, [
     activePresetId,
     broadcastProjected,
