@@ -221,6 +221,11 @@ export function createInitialRosterState(config: RosterConfig): RosterState {
   }
 }
 
+/** 臨時 only means something next to a preset list; without one everybody types a name. */
+export function isTemporaryMember(state: RosterState, member: RosterMember): boolean {
+  return member.isManual && state.members.some((m) => !m.isManual)
+}
+
 export function claimRosterMember(
   state: RosterState,
   req: ClaimRequest,
@@ -532,7 +537,7 @@ export function buildPodiumRankings(
           const parts: string[] = []
           if (meta) parts.push(meta.label)
           if (m.isCaptain) parts.push('隊長')
-          if (m.isManual) parts.push('臨時加入')
+          if (isTemporaryMember(state, m)) parts.push('臨時加入')
           return {
             id: m.id,
             name: m.name,

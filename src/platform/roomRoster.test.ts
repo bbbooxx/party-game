@@ -6,6 +6,7 @@ import {
   buildPodiumRankings,
   claimRosterMember,
   createInitialRosterState,
+  isTemporaryMember,
   kickRosterMember,
   parsePresetMemberLines,
   releaseClientMember,
@@ -87,6 +88,19 @@ describe('roomRoster', () => {
     expect(state.members.find((m) => m.id === mingId)?.claimedByClientId).toBeNull()
     state = releaseClientMember(state, 'c2')
     expect(state.members.find((m) => m.name === '臨時客')).toBeUndefined()
+  })
+
+  it('calls a self-typed name 臨時 only when there is a preset list', () => {
+    const join = (rawNamesText: string) => {
+      const result = claimRosterMember(
+        createInitialRosterState({ teamsEnabled: false, teamCount: 2, rawNamesText }),
+        { clientId: 'c1', manualName: '阿明', teamId: null },
+      )
+      if (!result.ok) throw new Error(result.reason)
+      return isTemporaryMember(result.state, result.member)
+    }
+    expect(join('')).toBe(false)
+    expect(join('小美')).toBe(true)
   })
 
   it('enforces single captain per team, resets captain on team change, and supports kick', () => {

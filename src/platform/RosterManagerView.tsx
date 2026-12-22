@@ -17,6 +17,7 @@ import {
   getActiveTeamIds,
   getTeamColumnGridClass,
   getTeamTotalScore,
+  isTemporaryMember,
   MAX_MEMBER_NAME_WIDTH,
   type PodiumViewMode,
   type RosterMember,
@@ -159,7 +160,7 @@ export function RosterManagerView({
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1">
             <span className="truncate text-sm font-medium">{member.name}</span>
-            {member.isManual && (
+            {isTemporaryMember(roster, member) && (
               <span
                 className="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px]"
                 style={{

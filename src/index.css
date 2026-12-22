@@ -15,6 +15,13 @@
   }
 }
 
+/* iOS zooms in on focus when a field is under 16px and never zooms back out. */
+@media (pointer: coarse) {
+  :is(input, textarea, select):is(.text-xs, .text-sm) {
+    font-size: 16px;
+  }
+}
+
 @keyframes flash-math-card-pop {
   0% {
     opacity: 0;

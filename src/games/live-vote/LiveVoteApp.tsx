@@ -1,5 +1,7 @@
 import {
+  Check,
   CircleCheck,
+  Copy,
   Dices,
   FileUp,
   Plus,
@@ -29,6 +31,7 @@ import {
   type SyncChannel,
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
+import { useCopyLink } from '../../platform/useCopyLink'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { LiveVoteStage } from './components/LiveVoteStage'
@@ -87,7 +90,7 @@ const ANSWER_SECONDS_OPTIONS = [
 /** Answers tapped just before 0 are still in flight when the host's clock hits it. */
 const LATE_VOTE_GRACE_MS = 1500
 
-const BANK_PLACEHOLDER = `# 台灣最高的山是？ [3分]
+const BANK_TEMPLATE = `# 台灣最高的山是？ [3分]
 1. 雪山
 2. 合歡山
 3. 阿里山
@@ -117,6 +120,7 @@ export function LiveVoteApp({
   const [bankOpen, setBankOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
 
+  const template = useCopyLink(BANK_TEMPLATE)
   const [bankText, setBankText] = useState(loadQuestionBankText)
   const parsedBank = useMemo(() => parseQuestionBank(bankText), [bankText])
   // Applied questions; a saved bank is picked up again after a reload
@@ -694,12 +698,12 @@ export function LiveVoteApp({
           rows={10}
           value={bankText}
           onChange={(e) => handleBankTextChange(e.target.value)}
-          placeholder={BANK_PLACEHOLDER}
+          placeholder={BANK_TEMPLATE}
           className="w-full resize-y rounded-xl border px-3 py-2 font-mono text-sm outline-none"
           style={FIELD_STYLE}
         />
         <p className="text-xs leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
-          # 開頭是題目，1. 開頭是選項，正解在數字後加 *（例如 4*.），沒標正解就是純投票。題目最後加 [3分] 可設定分數（1～10），沒寫就是 1 分。內容會自動存在這個瀏覽器。
+          # 開頭是題目，遇到下一個 # 就是下一題（空行可有可無）。1. 開頭是選項，正解在數字後加 *（例如 4*.），沒標正解就是純投票。題目最後加 [3分] 可設定分數（1～10），沒寫就是 1 分。內容會自動存在這個瀏覽器。
         </p>
         {parsedBank.errors.length > 0 && (
           <ul role="alert" className="flex flex-col gap-1 text-xs" style={{ color: '#C53030' }}>
@@ -732,6 +736,14 @@ export function LiveVoteApp({
               className="sr-only"
             />
           </label>
+          <ActionButton size="sm" onClick={() => void template.copy()}>
+            {template.copied ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {template.copied ? '已複製' : '複製範本'}
+          </ActionButton>
           <ActionButton
             size="sm"
             disabled={isVoting || (!bankText && bank.length === 0)}
@@ -741,6 +753,23 @@ export function LiveVoteApp({
             清空題庫
           </ActionButton>
         </div>
+        {template.failed && (
+          <div className="flex flex-col gap-1.5">
+            <p role="alert" className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+              瀏覽器不允許自動複製，請手動複製下方範本。
+            </p>
+            <textarea
+              readOnly
+              autoFocus
+              aria-label="題庫範本"
+              rows={8}
+              value={BANK_TEMPLATE}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-xl border px-3 py-2 font-mono text-sm"
+              style={FIELD_STYLE}
+            />
+          </div>
+        )}
         {bank.length > 0 && (
           <QuestionBankList
             questions={bank}

@@ -236,6 +236,15 @@ describe('LiveVoteApp & remote room voting', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers a bank template that is itself valid, even without clipboard access', async () => {
+    render(<LiveVoteApp channelName="quiz-template" />)
+    fireEvent.click(screen.getByRole('button', { name: '題庫（含正解）' }))
+    fireEvent.click(screen.getByRole('button', { name: '複製範本' }))
+    const template = (await screen.findByLabelText('題庫範本')) as HTMLTextAreaElement
+    fireEvent.change(screen.getByLabelText('題庫內容'), { target: { value: template.value } })
+    expect(screen.getByRole('button', { name: '套用題庫（2 題）' })).toBeEnabled()
+  })
+
   it('runs an imported bank, survives a remount, and clears the editor after the last question', async () => {
     const { unmount } = render(<LiveVoteApp channelName="quiz-bank" />)
     fireEvent.click(screen.getByRole('button', { name: '題庫（含正解）' }))
