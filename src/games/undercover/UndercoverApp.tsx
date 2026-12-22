@@ -359,9 +359,12 @@ export function UndercoverApp({
     : '請先開啟「裝置互動」房間，讓玩家用手機加入'
 
   const isDrawShown = Boolean(roster?.draw && roster.draw.phase !== 'idle')
-  /** The draw animation covers the phone panel, so every later step has to close it. */
-  const closeDraw = () => {
-    if (isDrawShown) getUcHostBridge()?.applyRosterCommands([{ action: 'close_draw' }])
+  /** The draw animation and the podium cover the phone panel, so steps that need phones close them. */
+  const closeOverlays = () => {
+    const commands: RosterCommand[] = []
+    if (isDrawShown) commands.push({ action: 'close_draw' })
+    if (roster?.showPodium) commands.push({ action: 'set_show_podium', showPodium: false })
+    getUcHostBridge()?.applyRosterCommands(commands)
   }
 
   const handleDrawReps = () => {
@@ -384,7 +387,7 @@ export function UndercoverApp({
 
   const handleRefillReps = () => {
     if (!roster || !lineup) return
-    closeDraw()
+    closeOverlays()
     const order = getDrawOrder(roster, signupIds, hasUcPlayed)
     setLineup({
       ...lineup,
@@ -394,21 +397,21 @@ export function UndercoverApp({
 
   const handleAddRep = (memberId: string) => {
     if (!shownLineup) return
-    closeDraw()
+    closeOverlays()
     setLineup({ ...shownLineup, memberIds: [...pickedIds, memberId] })
     setExcludedIds((prev) => prev.filter((id) => id !== memberId))
   }
 
   const handleRemoveRep = (memberId: string) => {
     if (!lineup) return
-    closeDraw()
+    closeOverlays()
     setLineup({ ...lineup, memberIds: pickedIds.filter((id) => id !== memberId) })
     setExcludedIds((prev) => [...prev, memberId])
   }
 
   const handleChangeEntryMode = (next: UcEntryMode) => {
     if (next === entryMode) return
-    closeDraw()
+    closeOverlays()
     resetReps()
     setEntryMode(next)
   }
@@ -416,7 +419,7 @@ export function UndercoverApp({
   const handleDeal = () => {
     if (dealBlocker) return
     const words = (!hostPlaying && customWords) || pickWordPair(gameRef.current.words)
-    closeDraw()
+    closeOverlays()
     markUcPlayed(participants.map((p) => p.id))
     isScoredRef.current = isRepMode
     commit((s) => dealGame({ ...s, revealRoleOnOut }, participants, words, roleConfig))
@@ -425,6 +428,7 @@ export function UndercoverApp({
 
   // Keep dealId / voteRound monotonic (stale phone messages are dropped) and last words (avoid repeats)
   const handleNewGame = () => {
+    closeOverlays()
     resetReps()
     commit((s) => ({
       ...createLobbyState(revealRoleOnOut),
@@ -638,14 +642,14 @@ export function UndercoverApp({
           isDrawShown={isDrawShown}
           onCountChange={(count) => {
             if (count === shownLineup.count) return
-            closeDraw()
+            closeOverlays()
             setManualRepCount(count)
             setLineup(null)
             setExcludedIds([])
           }}
           onDraw={handleDrawReps}
           onRefill={handleRefillReps}
-          onCloseDraw={closeDraw}
+          onCloseDraw={closeOverlays}
           onAdd={handleAddRep}
           onRemove={handleRemoveRep}
         />

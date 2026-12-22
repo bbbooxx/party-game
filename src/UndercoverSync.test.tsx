@@ -202,6 +202,15 @@ describe('誰是臥底 room flow', () => {
     expect(chosen().sort()).toEqual(['f1', 'f2', 'f3', '阿明'])
     expect(host.getByRole('button', { name: '結束抽人' })).toBeInTheDocument()
 
+    // A separate draw from 主控台 leaves the lineup alone
+    act(() => {
+      hub.connect('roster').send({
+        kind: 'roster_command',
+        command: { action: 'run_draw', scope: 'all', selectedTeams: [], count: 1, onlyClaimed: true },
+      })
+    })
+    expect(chosen()).toHaveLength(4)
+
     // Dealing closes the animation, so the phone sees its word at once
     await user.click(host.getByRole('button', { name: '開始發詞' }))
     expect(viewer.getByRole('button', { name: /我的詞語/ })).toBeInTheDocument()
@@ -211,8 +220,18 @@ describe('誰是臥底 room flow', () => {
     await user.click(host.getByRole('button', { name: '結束揭曉' }))
     expect(scores()).toEqual([0, 0, 0, 0, 0, 0])
 
+    // 新局 also takes the podium off the phones so they can sign up
+    act(() => {
+      hub.connect('roster').send({
+        kind: 'roster_command',
+        command: { action: 'set_show_podium', showPodium: true },
+      })
+    })
+    expect(viewer.queryByRole('region', { name: '誰是臥底 手機面板' })).not.toBeInTheDocument()
+
     // Next game: the two who have not played go first when nobody signs up
     await user.click(host.getByRole('button', { name: '新局' }))
+    expect(viewer.getByRole('button', { name: '我要上場' })).toBeInTheDocument()
     await user.click(host.getByRole('button', { name: '抽出代表' }))
     expect(chosen()).toEqual(expect.arrayContaining(['f4', 'f5']))
     // Make 阿明 a spectator
