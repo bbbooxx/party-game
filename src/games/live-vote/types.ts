@@ -92,6 +92,8 @@ export type LiveVoteProjectorState =
       awards?: QuizAward[]
       /** Clients whose counted answer is correct; the phone's own memory may differ */
       correctIds?: string[]
+      /** Clients whose answer was counted (not what they chose) */
+      votedIds?: string[]
       /** Present only when host enables 公開投票名單 */
       votersByOption?: string[][]
     })

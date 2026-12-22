@@ -85,7 +85,12 @@ export function LiveVoteStage({
     isRevealed && state.correctIds && clientId
       ? state.correctIds.includes(clientId)
       : pickedCorrect
-  const isTooLate = pickedCorrect && !isCorrect
+  const isUncounted =
+    isRevealed &&
+    selectedOptionIndex !== null &&
+    Boolean(state.votedIds && clientId && !state.votedIds.includes(clientId))
+  // Counted but not correct despite a correct pick: a last-second change arrived too late
+  const isTooLate = isUncounted || (pickedCorrect && !isCorrect)
   const elimination = isRevealed ? state.elimination : undefined
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length

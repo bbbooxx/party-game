@@ -468,8 +468,9 @@ function ProjectorRouter({
     () => ({
       nickname: effectiveNickname,
       setNickname: handleViewerNicknameChange,
+      isScreen: isScreenView,
     }),
-    [effectiveNickname, handleViewerNicknameChange],
+    [effectiveNickname, handleViewerNicknameChange, isScreenView],
   )
 
   useEffect(() => {

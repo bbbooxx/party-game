@@ -332,6 +332,7 @@ export function LiveVoteApp({
         counts: result.counts,
         percentages: result.percentages,
         totalVotes: result.totalVotes,
+        votedIds: Object.keys(votesByClientRef.current),
         correctIndices: correctIndicesRef.current,
         awards: base.awards,
         correctIds: base.correctIds,

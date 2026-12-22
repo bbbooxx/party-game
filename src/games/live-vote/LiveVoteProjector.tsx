@@ -29,6 +29,8 @@ export function LiveVoteProjector({
     () => initialState ?? { mode: 'standby' },
   )
   const viewerCtx = useViewerContext()
+  // The big screen shares this browser's client id with a player tab, so it must stay neutral
+  const isScreen = viewerCtx?.isScreen ?? false
   const [fallbackName] = useState<string>(loadSavedNickname)
   const voterName = viewerCtx ? viewerCtx.nickname : fallbackName
   const [votedRound, setVotedRound] = useState<{
@@ -45,8 +47,8 @@ export function LiveVoteProjector({
     const unsubscribe = channel.subscribe((message) => {
       if (message.gameId !== LIVE_VOTE_GAME_ID) return
       if (message.type === 'SET_STANDBY') {
+        // Keep votedRound: 同步投影 off and on resumes the same round, and a new one has a new id
         setProjectorState({ mode: 'standby' })
-        setVotedRound(null)
       } else if (message.type === 'SYNC_STATE') {
         setProjectorState(message.state)
       }
@@ -104,12 +106,13 @@ export function LiveVoteProjector({
         variant="projector"
         voterName={voterName}
         selectedOptionIndex={selectedOptionIndex}
-        clientId={clientId}
+        clientId={isScreen ? undefined : clientId}
         isEliminated={
+          !isScreen &&
           projectorState.mode !== 'standby' &&
           (projectorState.eliminatedIds?.includes(clientId) ?? false)
         }
-        onCastVote={handleCastVote}
+        onCastVote={isScreen ? undefined : handleCastVote}
       />
 
       <FullscreenButton

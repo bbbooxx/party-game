@@ -3,9 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import { getTeamTotalScore } from '../../platform/roomRoster'
-import { createMockRoomHub, type RoomMessage } from '../../platform/roomSync'
+import {
+  createMockRoomHub,
+  getOrCreateClientId,
+  type RoomMessage,
+} from '../../platform/roomSync'
+import { ViewerContext } from '../../platform/ViewerContext'
 import { LiveVoteStage, type LiveVoteStageProps } from './components/LiveVoteStage'
 import { LiveVoteApp } from './LiveVoteApp'
+import { LiveVoteProjector } from './LiveVoteProjector'
 import type { LiveVoteProjectorState } from './types'
 
 class MockBroadcastChannel {
@@ -571,8 +577,67 @@ describe('LiveVoteApp & remote room voting', () => {
     const reloaded = show({ state: { ...revealed, awards: [award], correctIds: ['me'] } })
     expect(screen.getByText('答對了！+6 分')).toBeInTheDocument()
     reloaded.unmount()
+    // A poll answer that never got counted
+    const poll = show({
+      state: { ...revealed, correctIndices: [], awards: [], correctIds: [], votedIds: ['x'] },
+      selectedOptionIndex: 0,
+    })
+    expect(screen.getByText('答案太晚送達，未計入')).toBeInTheDocument()
+    poll.unmount()
     // Tapped the answer, but it reached the host after the deadline
     show({ state: { ...revealed, awards: [], correctIds: ['x'] }, selectedOptionIndex: 1 })
     expect(screen.getByText('答案太晚送達，未計入')).toBeInTheDocument()
+  })
+
+  it('keeps a phone choice across a 同步投影 pause, and the big screen never acts as a player', () => {
+    const channel = new MockBroadcastChannel('quiz-phone')
+    const send = (message: object) =>
+      act(() => channel.postMessage({ gameId: LIVE_VOTE_GAME_ID, ...message }))
+    const voting: LiveVoteProjectorState = {
+      mode: 'voting',
+      roundId: 1,
+      question: '一',
+      options: ['甲', '乙'],
+      totalVotes: 0,
+      hasAnswer: true,
+    }
+    const me = getOrCreateClientId()
+    const renderAs = (isScreen: boolean) =>
+      render(
+        <ViewerContext.Provider value={{ nickname: '我', setNickname: () => {}, isScreen }}>
+          <LiveVoteProjector channelName="quiz-phone" />
+        </ViewerContext.Provider>,
+      )
+    const phone = renderAs(false)
+    send({ type: 'SYNC_STATE', state: voting })
+    fireEvent.click(screen.getByTestId('vote-option-btn-1'))
+    send({ type: 'SET_STANDBY' })
+    send({ type: 'SYNC_STATE', state: voting })
+    expect(screen.getByTestId('vote-option-btn-1')).toHaveAttribute('aria-pressed', 'true')
+    send({ type: 'SYNC_STATE', state: { ...voting, roundId: 2 } })
+    expect(screen.getByTestId('vote-option-btn-1')).toHaveAttribute('aria-pressed', 'false')
+    phone.unmount()
+
+    renderAs(true)
+    send({ type: 'SYNC_STATE', state: voting })
+    expect(screen.queryByTestId('vote-option-btn-1')).not.toBeInTheDocument()
+    send({
+      type: 'SYNC_STATE',
+      state: {
+        mode: 'revealed',
+        roundId: 1,
+        question: '一',
+        options: ['甲', '乙'],
+        counts: [0, 1],
+        percentages: [0, 100],
+        totalVotes: 1,
+        correctIndices: [1],
+        correctIds: [me],
+        votedIds: [me],
+        awards: [{ clientId: me, name: '我', points: 6, bonus: 3 }],
+      },
+    })
+    expect(screen.queryByText(/答對了/)).not.toBeInTheDocument()
+    expect(screen.getByText('投票結果已揭曉（匿名）')).toBeInTheDocument()
   })
 })
