@@ -138,13 +138,6 @@ export function BopomofoPartyApp({
       }
     })
 
-    // Sync initial state on mount so an already-open projector switches right away
-    channel.postMessage({
-      type: 'SYNC_STATE',
-      gameId: BOPOMOFO_PARTY_GAME_ID,
-      state: stateRef.current,
-    })
-
     return () => {
       unsubscribe()
       channel.close()

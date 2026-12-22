@@ -128,6 +128,29 @@ describe('同步投影 default (ADR 0003)', () => {
     },
   )
 
+  it.each(PARTY_GAMES.filter((g) => g.status === 'active').map((g) => g.id))(
+    'opening a second host page on %s does not take over the audience screen',
+    (id) => {
+      const restore = installMockBroadcastChannel()
+      window.history.replaceState({}, '', `/?game=${STROOP_COLOR_GAME_ID}`)
+      try {
+        render(<div data-testid="host"><App mode="host" channelName="two-hosts" /></div>)
+        render(<div data-testid="audience"><App mode="projector" channelName="two-hosts" /></div>)
+        fireEvent.click(within(screen.getByTestId('host')).getByRole('button', { name: '翻開題目' }))
+        const audience = within(screen.getByTestId('audience'))
+        expect(audience.getByTestId('stroop-word')).toBeInTheDocument()
+
+        window.history.replaceState({}, '', `/?game=${id}`)
+        render(<App mode="host" channelName="two-hosts" />)
+        expect(audience.getByTestId('stroop-word')).toBeInTheDocument()
+      } finally {
+        cleanup()
+        restore()
+        window.history.replaceState({}, '', '/')
+      }
+    },
+  )
+
   it('不可以色色: changing settings behind the cover shows the audience nothing', () => {
     const restore = installMockBroadcastChannel()
     try {

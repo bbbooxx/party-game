@@ -262,6 +262,9 @@ export function TextDisassembleApp({
             motionPreference,
           }
         : { mode: 'standby' }
+    // Still covered, nothing new to say. Posting anyway on mount would let a second host tab
+    // take over the audience screen; PROJECTOR_READY covers projectors that open later.
+    if (projectedRef.current.mode === 'standby' && next.mode === 'standby') return
     projectedRef.current = next
     syncChannelRef.current?.postMessage({
       type: 'SYNC_STATE',

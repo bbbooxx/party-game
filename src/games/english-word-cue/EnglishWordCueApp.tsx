@@ -142,13 +142,6 @@ export function EnglishWordCueApp({
       }
     })
 
-    // Sync initial state on mount so an already-open projector switches right away
-    channel.postMessage({
-      type: 'SYNC_STATE',
-      gameId: ENGLISH_WORD_CUE_GAME_ID,
-      state: stateRef.current,
-    })
-
     return () => {
       unsubscribe()
       channel.close()

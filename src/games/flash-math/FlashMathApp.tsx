@@ -205,13 +205,6 @@ export function FlashMathApp({
       }
     })
 
-    // Immediately sync standby state if projector is already open on switch
-    channel.postMessage({
-      type: 'SYNC_STATE',
-      gameId: FLASH_MATH_GAME_ID,
-      state: latestSafeStateRef.current,
-    })
-
     return () => {
       clearScheduledTimer()
       unsubscribe()
