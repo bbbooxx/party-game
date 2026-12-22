@@ -5,6 +5,7 @@ export const PAPER_THEME = {
   frameInnerGold: '#D6C28F',
   inkDefault: '#1A1E28',
   inkMuted: '#5A6475',
+  danger: '#C53030',
   fontFamily: "'Iansui', 'LXGW WenKai TC', 'Noto Sans TC', system-ui, sans-serif",
 } as const
 

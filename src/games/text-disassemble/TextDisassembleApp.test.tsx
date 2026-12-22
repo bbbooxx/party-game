@@ -30,14 +30,14 @@ afterEach(() => {
 })
 
 async function switchToHostMode(user: ReturnType<typeof userEvent.setup>) {
-  const expandCustomBtn = screen.queryByRole('button', { name: /展開自訂出題/ })
+  const expandCustomBtn = screen.queryByRole('button', { name: /自訂出題/ })
   if (expandCustomBtn) {
     await user.click(expandCustomBtn)
   }
 }
 
 async function expandTweakPanel(user: ReturnType<typeof userEvent.setup>) {
-  const expandBtn = screen.queryByRole('button', { name: /展開拆解微調/ })
+  const expandBtn = screen.queryByRole('button', { name: /單字拆解微調/ })
   if (expandBtn) {
     await user.click(expandBtn)
   }
@@ -508,10 +508,10 @@ describe('TextDisassembleApp', () => {
       screen.queryByRole('textbox', { name: /題目詞彙/ }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /展開自訂出題/ }),
+      screen.getByRole('button', { name: /自訂出題/ }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.getByRole('button', { name: /展開拆解微調/ }),
+      screen.getByRole('button', { name: /單字拆解微調/ }),
     ).toHaveAttribute('aria-expanded', 'false')
 
     // Core play controls remain available
@@ -535,7 +535,7 @@ describe('TextDisassembleApp', () => {
 
     // Custom input starts collapsed -> expand
     const expandCustomBtn = screen.getByRole('button', {
-      name: /展開自訂出題/,
+      name: /自訂出題/,
     })
     expect(expandCustomBtn).toHaveAttribute('aria-expanded', 'false')
     await user.click(expandCustomBtn)
@@ -543,7 +543,7 @@ describe('TextDisassembleApp', () => {
 
     // Tweak panel starts collapsed -> expand
     const expandTweakBtn = screen.getByRole('button', {
-      name: /展開拆解微調/,
+      name: /單字拆解微調/,
     })
     expect(expandTweakBtn).toHaveAttribute('aria-expanded', 'false')
     await user.click(expandTweakBtn)
@@ -553,7 +553,7 @@ describe('TextDisassembleApp', () => {
 
     // Collapse tweak panel -> hides per-character controls and removes answer chars from DOM
     const collapseTweakBtn = screen.getByRole('button', {
-      name: /收起拆解微調/,
+      name: /單字拆解微調/,
     })
     await user.click(collapseTweakBtn)
     expect(

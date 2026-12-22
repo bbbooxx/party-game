@@ -1,12 +1,4 @@
-import {
-  ChevronDown,
-  ChevronUp,
-  Dices,
-  Eye,
-  RotateCcw,
-  Send,
-  Sparkles,
-} from 'lucide-react'
+import { Dices, Eye, RotateCcw, Send, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
@@ -46,6 +38,7 @@ import {
   subscribeBacGuess,
   subscribeBacSyncRequest,
 } from './raceBridge'
+import { CollapsibleCard } from '../../platform/CollapsibleCard'
 import {
   PLAY_MODE_LABELS,
   type BullsAndCowsProjectorState,
@@ -624,14 +617,13 @@ export function BullsAndCowsApp({
                   color: PAPER_THEME.inkDefault,
                 }}
               />
-              <button
+              <ActionButton
+                variant="primary"
                 type="submit"
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider text-white transition hover:opacity-90"
-                style={{ backgroundColor: PAPER_THEME.frameOuter }}
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 送出
-              </button>
+              </ActionButton>
             </div>
             {inputError && (
               <p
@@ -684,112 +676,31 @@ export function BullsAndCowsApp({
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider whitespace-nowrap"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            位數長度
-          </span>
-          <div className="inline-flex items-center gap-1">
-            {DIGIT_LENGTH_OPTIONS.map((len) => {
-              const active = digitLength === len
-              return (
-                <button
-                  key={len}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleChangeDigitLength(len)}
-                  className="cursor-pointer rounded-lg border px-3 py-1 text-sm tabular-nums whitespace-nowrap transition"
-                  style={{
-                    backgroundColor: active
-                      ? PAPER_THEME.frameOuter
-                      : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: active
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {len} 位
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ModeToggleBar
+          label="位數長度"
+          value={digitLength}
+          onChange={handleChangeDigitLength}
+          options={DIGIT_LENGTH_OPTIONS.map((value) => ({ value, label: `${value} 位` }))}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider whitespace-nowrap"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            次數上限
-          </span>
-          <div className="inline-flex flex-wrap items-center gap-1">
-            {MAX_ATTEMPTS_OPTIONS.map((opt) => {
-              const active = maxAttempts === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setMaxAttempts(opt.value)}
-                  className="cursor-pointer rounded-lg border px-2.5 py-1 text-sm tabular-nums whitespace-nowrap transition"
-                  style={{
-                    backgroundColor: active
-                      ? PAPER_THEME.frameOuter
-                      : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: active
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ModeToggleBar
+          label="次數上限"
+          value={maxAttempts}
+          onChange={setMaxAttempts}
+          options={MAX_ATTEMPTS_OPTIONS}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider whitespace-nowrap"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            單回合倒數（輪流接力用）
-          </span>
-          <div className="inline-flex flex-wrap items-center gap-1">
-            {TURN_SECONDS_OPTIONS.map((opt) => {
-              const active = turnSeconds === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setTurnSeconds(opt.value)
-                    if (phase === 'playing' && playMode === 'relay') {
-                      setRemainingSeconds(opt.value > 0 ? opt.value : null)
-                    }
-                  }}
-                  className="cursor-pointer rounded-lg border px-2.5 py-1 text-sm tabular-nums whitespace-nowrap transition"
-                  style={{
-                    backgroundColor: active
-                      ? PAPER_THEME.frameOuter
-                      : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: active
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ModeToggleBar
+          label="單回合倒數（輪流接力用）"
+          value={turnSeconds}
+          onChange={(seconds) => {
+            setTurnSeconds(seconds)
+            if (phase === 'playing' && playMode === 'relay') {
+              setRemainingSeconds(seconds > 0 ? seconds : null)
+            }
+          }}
+          options={TURN_SECONDS_OPTIONS}
+        />
 
         <label
           className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
@@ -811,104 +722,67 @@ export function BullsAndCowsApp({
       </section>
 
       {/* Layer 6: Collapsible host-only cards (ADR 0004: collapsed by default) */}
-      <section
-        aria-label="自訂謎底"
-        className="w-full rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
+      <CollapsibleCard
+        title="自訂謎底"
+        open={customOpen}
+        onToggle={() => setCustomOpen((prev) => !prev)}
       >
-        <button
-          type="button"
-          aria-expanded={customOpen}
-          onClick={() => setCustomOpen((o) => !o)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
+        <form
+          onSubmit={handleApplyCustomSecret}
+          className="flex flex-col gap-2"
         >
-          <span>自訂謎底</span>
-          {customOpen ? (
-            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-        {customOpen && (
-          <form
-            onSubmit={handleApplyCustomSecret}
-            className="mt-3 flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label="自訂謎底數字"
-                maxLength={digitLength}
-                value={customSecretInput}
-                onChange={(e) => {
-                  setCustomSecretInput(
-                    e.target.value.replace(/\D/g, '').slice(0, digitLength),
-                  )
-                  setCustomError(null)
-                }}
-                placeholder={`輸入 ${digitLength} 位不重複數字`}
-                className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-center font-mono text-sm tracking-[0.25em] outline-none"
-                style={{
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              />
-              <button
-                type="submit"
-                className="cursor-pointer rounded-xl px-4 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90"
-                style={{ backgroundColor: PAPER_THEME.frameOuter }}
-              >
-                設定謎底
-              </button>
-            </div>
-            {customError && (
-              <p role="alert" className="text-xs" style={{ color: '#C53030' }}>
-                {customError}
-              </p>
-            )}
-          </form>
-        )}
-      </section>
-
-      <section
-        aria-label="答案預覽"
-        className="w-full rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
-      >
-        <button
-          type="button"
-          aria-expanded={previewOpen}
-          onClick={() => setPreviewOpen((o) => !o)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          <span>答案預覽</span>
-          {previewOpen ? (
-            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-        {previewOpen && (
-          <div className="mt-3 flex items-center justify-center rounded-xl border py-2 font-mono text-2xl font-bold tracking-[0.35em] tabular-nums"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.frameOuter,
-            }}
-          >
-            {secret}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="自訂謎底數字"
+              maxLength={digitLength}
+              value={customSecretInput}
+              onChange={(e) => {
+                setCustomSecretInput(
+                  e.target.value.replace(/\D/g, '').slice(0, digitLength),
+                )
+                setCustomError(null)
+              }}
+              placeholder={`輸入 ${digitLength} 位不重複數字`}
+              className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-center font-mono text-sm tracking-[0.25em] outline-none"
+              style={{
+                borderColor: PAPER_THEME.frameInnerGold,
+                color: PAPER_THEME.inkDefault,
+              }}
+            />
+            <ActionButton
+              variant="primary"
+              size="sm"
+              type="submit"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              設定謎底
+            </ActionButton>
           </div>
-        )}
-      </section>
+          {customError && (
+            <p role="alert" className="text-xs" style={{ color: '#C53030' }}>
+              {customError}
+            </p>
+          )}
+        </form>
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        title="答案預覽"
+        open={previewOpen}
+        onToggle={() => setPreviewOpen((prev) => !prev)}
+      >
+        <div className="flex items-center justify-center rounded-xl border py-2 font-mono text-2xl font-bold tracking-[0.35em] tabular-nums"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+            color: PAPER_THEME.frameOuter,
+          }}
+        >
+          {secret}
+        </div>
+      </CollapsibleCard>
     </GamePageLayout>
   )
 }

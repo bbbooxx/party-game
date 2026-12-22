@@ -4,6 +4,7 @@ import { TEAM_META, type TeamId } from '../../../platform/roomRoster'
 import { PAPER_THEME } from '../../../platform/theme'
 import { createEmptyNotes, cycleNoteState } from '../engine'
 import type { DigitLength, GuessEntry, NoteState } from '../types'
+import { ActionButton } from '../../../platform/ActionButton'
 import { NotePalette } from './NotePalette'
 
 export interface RaceViewerPanelProps {
@@ -157,15 +158,16 @@ export function RaceViewerPanel({
                 color: PAPER_THEME.inkDefault,
               }}
             />
-            <button
+            <ActionButton
+              variant="primary"
+              size="sm"
+              style={{ backgroundColor: meta.color, borderColor: meta.color }}
               type="submit"
               disabled={!canSubmit || input.length !== digitLength}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ backgroundColor: meta.color }}
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               送出
-            </button>
+            </ActionButton>
           </div>
           {error && (
             <p

@@ -1,18 +1,6 @@
-import {
-  ChevronDown,
-  ChevronUp,
-  CircleCheck,
-  Dices,
-  FileUp,
-  Plus,
-  Sparkles,
-  Trash2,
-  Vote,
-  X,
-} from 'lucide-react'
+import { CircleCheck, Dices, FileUp, Plus, Sparkles, Trash2, Vote, X } from 'lucide-react'
 import {
   type ChangeEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -48,6 +36,7 @@ import type {
   QuizQuestion,
   VoterRecord,
 } from './types'
+import { CollapsibleCard } from '../../platform/CollapsibleCard'
 import {
   canStartVote,
   getCorrectClientIds,
@@ -88,43 +77,12 @@ const FIELD_STYLE = {
   borderColor: PAPER_THEME.frameInnerGold,
   color: PAPER_THEME.inkDefault,
 }
-const SMALL_BTN_CLASS =
-  'inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40'
-
-/** Both cards below can show answers, so they start collapsed (ADR 0004). */
-function SpoilerCard({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const Chevron = open ? ChevronUp : ChevronDown
-  return (
-    <section
-      aria-label={title}
-      className="w-full rounded-2xl border p-4 shadow-sm"
-      style={CARD_STYLE}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center justify-between text-xs tracking-wider"
-        style={{ color: PAPER_THEME.inkMuted }}
-      >
-        <span>{title}</span>
-        <Chevron className="h-4 w-4" aria-hidden="true" />
-      </button>
-      {open && <div className="mt-3 flex flex-col gap-3">{children}</div>}
-    </section>
-  )
-}
-
-const PRIMARY_BTN_STYLE = {
-  backgroundColor: PAPER_THEME.frameOuter,
-  color: PAPER_THEME.canvasBackground,
-}
-
 export function LiveVoteApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: LiveVoteAppProps) {
   const [showVoterNames, setShowVoterNames] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
 
   const [bankText, setBankText] = useState(loadQuestionBankText)
   const parsedBank = useMemo(() => parseQuestionBank(bankText), [bankText])
@@ -486,7 +444,12 @@ export function LiveVoteApp({
 
       </section>
 
-      <SpoilerCard title="題庫（含正解）">
+      {/* Both cards below can show answers, so they start collapsed (ADR 0004) */}
+      <CollapsibleCard
+        title="題庫（含正解）"
+        open={bankOpen}
+        onToggle={() => setBankOpen((prev) => !prev)}
+      >
         <textarea
           aria-label="題庫內容"
           rows={10}
@@ -507,18 +470,18 @@ export function LiveVoteApp({
           </ul>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
+            size="sm"
             disabled={!canApplyBank}
             onClick={handleApplyBank}
-            className={SMALL_BTN_CLASS}
-            style={PRIMARY_BTN_STYLE}
           >
             套用題庫（{parsedBank.questions.length} 題）
-          </button>
+          </ActionButton>
           <label
-            className={`${SMALL_BTN_CLASS} focus-within:ring-2`}
-            style={FIELD_STYLE}
+            // A file input needs a <label>, so this copies ActionButton's secondary/sm look
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap shadow-sm transition focus-within:ring-2 hover:opacity-90 active:scale-95"
+            style={{ ...FIELD_STYLE, backgroundColor: PAPER_THEME.canvasBackground }}
           >
             <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
             <span>選擇檔案</span>
@@ -530,16 +493,14 @@ export function LiveVoteApp({
               className="sr-only"
             />
           </label>
-          <button
-            type="button"
+          <ActionButton
+            size="sm"
             disabled={isVoting || (!bankText && bank.length === 0)}
             onClick={handleClearBank}
-            className={SMALL_BTN_CLASS}
-            style={FIELD_STYLE}
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             清空題庫
-          </button>
+          </ActionButton>
         </div>
         {bank.length > 0 && (
           <QuestionBankList
@@ -550,9 +511,13 @@ export function LiveVoteApp({
             onSelect={(idx) => loadQuestion(bank, idx)}
           />
         )}
-      </SpoilerCard>
+      </CollapsibleCard>
 
-      <SpoilerCard title="自訂出題（含正解）">
+      <CollapsibleCard
+        title="自訂出題（含正解）"
+        open={customOpen}
+        onToggle={() => setCustomOpen((prev) => !prev)}
+      >
         <fieldset disabled={isVoting} className="flex min-w-0 flex-col gap-3">
           {/* Question input */}
           <div className="flex flex-col gap-1.5">
@@ -590,19 +555,13 @@ export function LiveVoteApp({
                 自訂選項（{rawOptions.length} / {MAX_VOTE_OPTIONS}，至少填寫 2 個）
               </span>
               {rawOptions.length < MAX_VOTE_OPTIONS && (
-                <button
-                  type="button"
+                <ActionButton
+                  size="sm"
                   onClick={handleAddOption}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>新增選項</span>
-                </button>
+                </ActionButton>
               )}
             </div>
 
@@ -633,17 +592,16 @@ export function LiveVoteApp({
                       color: PAPER_THEME.inkDefault,
                     }}
                   />
-                  <button
-                    type="button"
+                  <ActionButton
+                    variant={option.correct ? 'primary' : 'secondary'}
+                    size="sm"
                     aria-label={`選項 ${letter} 為正解`}
                     aria-pressed={option.correct}
                     onClick={() => handleOptionChange(idx, { correct: !option.correct })}
-                    className={SMALL_BTN_CLASS}
-                    style={option.correct ? { ...FIELD_STYLE, ...PRIMARY_BTN_STYLE } : FIELD_STYLE}
                   >
                     <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     正解
-                  </button>
+                  </ActionButton>
                   {rawOptions.length > MIN_VOTE_OPTIONS && (
                     <button
                       type="button"
@@ -664,7 +622,7 @@ export function LiveVoteApp({
             })}
           </div>
         </fieldset>
-      </SpoilerCard>
+      </CollapsibleCard>
     </GamePageLayout>
   )
 }

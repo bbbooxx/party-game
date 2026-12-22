@@ -1,4 +1,5 @@
 import { goHome } from './goHome'
+import { ActionButton } from './ActionButton'
 import { PAPER_THEME } from './theme'
 
 /** Full-page end state for viewers and screens: room closed, or link to a room that is gone. */
@@ -34,17 +35,12 @@ export function RoomNoticeScreen({
         <p className="text-sm leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
           {message}
         </p>
-        <button
-          type="button"
+        <ActionButton
+          variant="primary"
           onClick={goHome}
-          className="inline-flex cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm tracking-widest transition hover:opacity-90"
-          style={{
-            backgroundColor: PAPER_THEME.frameOuter,
-            color: PAPER_THEME.canvasBackground,
-          }}
         >
           回到首頁
-        </button>
+        </ActionButton>
       </div>
     </div>
   )

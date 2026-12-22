@@ -1,9 +1,8 @@
 import {
-  ChevronDown,
-  ChevronUp,
   Flag,
   Mic,
   RotateCcw,
+  Send,
   Shuffle,
   Sparkles,
   UserMinus,
@@ -61,6 +60,8 @@ import type {
   UcWordPair,
   UndercoverProjectorState,
 } from './types'
+import { CollapsibleCard } from '../../platform/CollapsibleCard'
+import { PillGroup } from '../../platform/ModeToggleBar'
 import { pickWordPair } from './wordBank'
 
 export interface UndercoverAppProps {
@@ -425,30 +426,17 @@ export function UndercoverApp({
       {/* Layer 5: Role config & players */}
       <section aria-label="角色配置" className={CARD_CLASS} style={CARD_STYLE}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
+          <span className="text-xs tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
             臥底人數
           </span>
           <div className="inline-flex items-center gap-1">
-            {UNDERCOVER_COUNT_OPTIONS.map((n) => {
-              const active = roleConfig.undercoverCount === n
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={active}
-                  disabled={configLocked}
-                  onClick={() => setManualConfig({ ...roleConfig, undercoverCount: n })}
-                  className="cursor-pointer rounded-lg border px-3 py-1 text-sm tabular-nums whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60"
-                  style={{
-                    backgroundColor: active ? PAPER_THEME.frameOuter : PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: active ? PAPER_THEME.canvasBackground : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {n} 人
-                </button>
-              )
-            })}
+            <PillGroup
+              label="臥底人數"
+              value={roleConfig.undercoverCount}
+              disabled={configLocked}
+              onChange={(undercoverCount) => setManualConfig({ ...roleConfig, undercoverCount })}
+              options={UNDERCOVER_COUNT_OPTIONS.map((value) => ({ value, label: `${value} 人` }))}
+            />
             {manualConfig && !configLocked && (
               <button
                 type="button"
@@ -507,7 +495,7 @@ export function UndercoverApp({
                       onClick={() =>
                         commit((s) => (p.alive ? eliminateManually(s, p.id) : restorePlayer(s, p.id)))
                       }
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-xs whitespace-nowrap"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs whitespace-nowrap"
                       style={{ borderColor: PAPER_THEME.frameInnerGold }}
                     >
                       {p.alive ? (
@@ -531,121 +519,96 @@ export function UndercoverApp({
       </section>
 
       {/* Layer 6: Collapsed host-only tools (ADR 0004) */}
-      <section aria-label="自訂詞組" className="w-full rounded-2xl border p-4 shadow-sm" style={CARD_STYLE}>
-        <button
-          type="button"
-          aria-expanded={customOpen}
-          onClick={() => setCustomOpen((o) => !o)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          <span>自訂詞組</span>
-          {customOpen ? (
-            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-        {customOpen &&
-          (hostPlaying ? (
-            <p className="mt-3 text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-              主持人參戰中，僅從內建題庫隨機抽詞。關閉「允許主持人參戰」即可自訂詞組。
-            </p>
-          ) : (
-            <form onSubmit={handleApplyCustom} className="mt-3 flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                {(
-                  [
-                    ['平民詞', customCivilian, setCustomCivilian],
-                    ['臥底詞', customUndercover, setCustomUndercover],
-                  ] as const
-                ).map(([label, value, setter]) => (
-                  <input
-                    key={label}
-                    type="text"
-                    aria-label={label}
-                    placeholder={label}
-                    maxLength={12}
-                    value={value}
-                    onChange={(e) => setter(e.target.value)}
-                    className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-center text-sm outline-none"
-                    style={{ borderColor: PAPER_THEME.frameInnerGold }}
-                  />
-                ))}
-                <button
-                  type="submit"
-                  className="shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90"
-                  style={{ backgroundColor: PAPER_THEME.frameOuter }}
-                >
-                  下一局使用
-                </button>
-              </div>
-              {customWords && (
-                <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-                  下一局將使用：{customWords.civilian} / {customWords.undercover}
-                </p>
-              )}
-            </form>
-          ))}
-      </section>
-
-      <section
-        aria-label="上帝視角"
-        className="w-full rounded-2xl border p-4 shadow-sm"
-        style={CARD_STYLE}
+      <CollapsibleCard
+        title="自訂詞組"
+        open={customOpen}
+        onToggle={() => setCustomOpen((prev) => !prev)}
       >
-        <button
-          type="button"
-          aria-expanded={godViewOpen}
-          onClick={() => setGodViewOpen((o) => !o)}
-          className="flex w-full cursor-pointer items-center justify-between text-xs tracking-wider"
-          style={{ color: PAPER_THEME.inkMuted }}
-        >
-          <span>上帝視角（詞語與角色）{hostPlaying ? '・參戰中請勿展開' : ''}</span>
-          {godViewOpen ? (
-            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-        {godViewOpen && (
-          <div className="mt-3 flex flex-col gap-2 text-sm">
-            {game.words && phase !== 'lobby' ? (
-              <>
-                <p>
-                  平民詞「<b>{game.words.civilian}</b>」· 臥底詞「<b>{game.words.undercover}</b>」
-                </p>
-                <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {game.players.map((p) => (
-                    <li
-                      key={p.id}
-                      className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1 ${
-                        p.alive ? '' : 'opacity-50'
-                      }`}
-                      style={{ borderColor: PAPER_THEME.frameInnerGold }}
-                    >
-                      <span className="truncate">{p.name}</span>
-                      <span className="shrink-0 text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-                        {ROLE_LABEL[p.role]}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {game.whiteboardGuess !== null && (
-                  <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-                    <Flag className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                    白板猜：{game.whiteboardGuess}
-                  </p>
-                )}
-              </>
-            ) : (
+        {hostPlaying ? (
+          <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+            主持人參戰中，僅從內建題庫隨機抽詞。關閉「允許主持人參戰」即可自訂詞組。
+          </p>
+        ) : (
+          <form onSubmit={handleApplyCustom} className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              {(
+                [
+                  ['平民詞', customCivilian, setCustomCivilian],
+                  ['臥底詞', customUndercover, setCustomUndercover],
+                ] as const
+              ).map(([label, value, setter]) => (
+                <input
+                  key={label}
+                  type="text"
+                  aria-label={label}
+                  placeholder={label}
+                  maxLength={12}
+                  value={value}
+                  onChange={(e) => setter(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-center text-sm outline-none"
+                  style={{ borderColor: PAPER_THEME.frameInnerGold }}
+                />
+              ))}
+              <ActionButton
+                variant="primary"
+                size="sm"
+                type="submit"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                下一局使用
+              </ActionButton>
+            </div>
+            {customWords && (
               <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-                尚未發詞
+                下一局將使用：{customWords.civilian} / {customWords.undercover}
               </p>
             )}
-          </div>
-        )}
-      </section>
+          </form>
+          )}
+      </CollapsibleCard>
+
+      <CollapsibleCard
+        title={`上帝視角（詞語與角色）${hostPlaying ? '・參戰中請勿展開' : ''}`}
+        label="上帝視角"
+        open={godViewOpen}
+        onToggle={() => setGodViewOpen((prev) => !prev)}
+      >
+        <div className="flex flex-col gap-2 text-sm">
+          {game.words && phase !== 'lobby' ? (
+            <>
+              <p>
+                平民詞「<b>{game.words.civilian}</b>」· 臥底詞「<b>{game.words.undercover}</b>」
+              </p>
+              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {game.players.map((p) => (
+                  <li
+                    key={p.id}
+                    className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1 ${
+                      p.alive ? '' : 'opacity-50'
+                    }`}
+                    style={{ borderColor: PAPER_THEME.frameInnerGold }}
+                  >
+                    <span className="truncate">{p.name}</span>
+                    <span className="shrink-0 text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+                      {ROLE_LABEL[p.role]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {game.whiteboardGuess !== null && (
+                <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+                  <Flag className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                  白板猜：{game.whiteboardGuess}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+              尚未發詞
+            </p>
+          )}
+        </div>
+      </CollapsibleCard>
     </GamePageLayout>
   )
 }

@@ -64,8 +64,8 @@ describe('EnglishScrambleApp', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /展開自訂出題/ }))
-    fireEvent.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
+    fireEvent.click(screen.getByRole('button', { name: /自訂出題/ }))
+    fireEvent.click(screen.getByRole('button', { name: /答案預覽/ }))
 
     const input = screen.getByLabelText('英文題目')
     const hintInput = screen.getByLabelText('中文提示（選填）')
@@ -92,7 +92,7 @@ describe('EnglishScrambleApp', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
+    fireEvent.click(screen.getByRole('button', { name: /答案預覽/ }))
 
     const stage = screen.getByRole('region', { name: '瞎拼英文舞台' })
     expect(stage).toHaveAttribute('data-layout', 'row')

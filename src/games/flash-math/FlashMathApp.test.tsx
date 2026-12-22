@@ -44,10 +44,10 @@ describe('FlashMathApp', () => {
     expect(
       screen.queryByTestId('host-equation-preview'),
     ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
+    await user.click(screen.getByRole('button', { name: /答案預覽/ }))
     expect(screen.getByTestId('host-equation-preview')).toBeInTheDocument()
     expect(screen.getByTestId('host-answer-preview')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /隱藏答案預覽/ }))
+    await user.click(screen.getByRole('button', { name: /答案預覽/ }))
     expect(
       screen.queryByTestId('host-equation-preview'),
     ).not.toBeInTheDocument()
@@ -58,7 +58,7 @@ describe('FlashMathApp', () => {
     render(<FlashMathApp channelName="fm-config" />)
 
     // Expand answer preview to verify config changes regenerate preview
-    await user.click(screen.getByRole('button', { name: /顯示答案預覽/ }))
+    await user.click(screen.getByRole('button', { name: /答案預覽/ }))
     const initialEquation =
       screen.getByTestId('host-equation-preview').textContent
 

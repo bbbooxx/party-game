@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Send } from 'lucide-react'
 import { useState } from 'react'
 import { PAPER_THEME } from '../../../platform/theme'
+import { ActionButton } from '../../../platform/ActionButton'
 import type { UcAssignment, UndercoverProjectorState } from '../types'
 
 export interface UndercoverViewerPanelProps {
@@ -12,9 +13,6 @@ export interface UndercoverViewerPanelProps {
   onVote: (targetId: string, voteRound: number) => void
   onGuess: (guess: string) => void
 }
-
-const primaryBtn =
-  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
  * Audience phone panel for 誰是臥底: private word card (tap to reveal),
@@ -108,19 +106,17 @@ export function UndercoverViewerPanel({
       )}
 
       {state.phase === 'dealing' && (
-        <button
-          type="button"
+        <ActionButton
+          variant="primary"
           disabled={acked || !assignment}
           onClick={() => {
             setAckSentDeal(state.dealId)
             setShowWord(false)
             onAck()
           }}
-          className={primaryBtn}
-          style={{ backgroundColor: PAPER_THEME.frameOuter }}
         >
           {acked ? '已確認，等待開始' : '我記好了'}
-        </button>
+        </ActionButton>
       )}
 
       {!me.alive && state.phase !== 'finished' && !isGuesser && (
@@ -156,8 +152,8 @@ export function UndercoverViewerPanel({
                 </button>
               ))}
             </div>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               disabled={!selected || !candidates.some((p) => p.id === selected)}
               onClick={() => {
                 if (!selected) return
@@ -165,11 +161,9 @@ export function UndercoverViewerPanel({
                 setSelected(null)
                 onVote(selected, state.voteRound)
               }}
-              className={primaryBtn}
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               送出投票
-            </button>
+            </ActionButton>
           </div>
         )
       )}
@@ -202,14 +196,13 @@ export function UndercoverViewerPanel({
                 className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-2 text-center text-base outline-none"
                 style={{ borderColor: PAPER_THEME.frameInnerGold }}
               />
-              <button
+              <ActionButton
+                variant="primary"
                 type="submit"
-                className={primaryBtn}
-                style={{ backgroundColor: PAPER_THEME.frameOuter }}
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 送出
-              </button>
+              </ActionButton>
             </div>
           </form>
         )

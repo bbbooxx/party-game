@@ -1,9 +1,6 @@
 import {
-  ChevronDown,
-  ChevronUp,
   Dices,
   Eye,
-  EyeOff,
   LayoutGrid,
   RotateCcw,
   Rows3,
@@ -45,6 +42,8 @@ import {
   pickRandomPreset,
   PRESET_CATEGORIES,
 } from './presets'
+import { CollapsibleCard } from '../../platform/CollapsibleCard'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import type {
   CaseMode,
   EnglishScrambleProjectorState,
@@ -711,103 +710,30 @@ export function EnglishScrambleApp({
             borderColor: PAPER_THEME.frameInnerGold,
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              排列模式
-            </span>
-            <div
-              role="group"
-              aria-label="排列模式"
-              className="inline-flex items-center gap-1 rounded-xl border p-0.5"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <button
-                type="button"
-                aria-pressed={layoutMode === 'row'}
-                onClick={() => handleSelectLayoutMode('row')}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
-                style={{
-                  backgroundColor:
-                    layoutMode === 'row'
-                      ? PAPER_THEME.frameOuter
-                      : 'transparent',
-                  color:
-                    layoutMode === 'row'
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                }}
-              >
-                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-                水平拼字卡
-              </button>
-              <button
-                type="button"
-                aria-pressed={layoutMode === 'scatter'}
-                onClick={() => handleSelectLayoutMode('scatter')}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
-                style={{
-                  backgroundColor:
-                    layoutMode === 'scatter'
-                      ? PAPER_THEME.frameOuter
-                      : 'transparent',
-                  color:
-                    layoutMode === 'scatter'
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                }}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                自由散落畫布
-              </button>
-            </div>
-          </div>
+          <ModeToggleBar
+            label="排列模式"
+            value={layoutMode}
+            onChange={handleSelectLayoutMode}
+            options={[
+              {
+                value: 'row',
+                label: '水平拼字卡',
+                icon: <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />,
+              },
+              {
+                value: 'scatter',
+                label: '自由散落畫布',
+                icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />,
+              },
+            ]}
+          />
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              大小寫模式
-            </span>
-            <div
-              role="group"
-              aria-label="大小寫模式"
-              className="flex flex-wrap items-center gap-1 rounded-xl border p-0.5"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              {CASE_MODE_OPTIONS.map((option) => {
-                const isSelected = caseMode === option.mode
-                return (
-                  <button
-                    key={option.mode}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectCaseMode(option.mode)}
-                    className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
-                    style={{
-                      backgroundColor: isSelected
-                        ? PAPER_THEME.frameOuter
-                        : 'transparent',
-                      color: isSelected
-                        ? PAPER_THEME.canvasBackground
-                        : PAPER_THEME.inkDefault,
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <ModeToggleBar
+            label="大小寫模式"
+            value={caseMode}
+            onChange={handleSelectCaseMode}
+            options={CASE_MODE_OPTIONS.map((o) => ({ value: o.mode, label: o.label }))}
+          />
 
           {/* 2 hint switches using shared SwitchTrack + animation switch (word lengths always shown) */}
           <div
@@ -908,186 +834,106 @@ export function EnglishScrambleApp({
               </select>
             </div>
 
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              size="sm"
               onClick={handleDrawRandomPreset}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.canvasBackground,
-              }}
             >
               <Dices className="h-4 w-4" aria-hidden="true" />
               隨機抽題
-            </button>
+            </ActionButton>
           </div>
 
-          <section
-            aria-label="自訂出題"
-            className="flex w-full flex-col gap-2 rounded-2xl border p-4 shadow-sm"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
+          <CollapsibleCard
+            title="自訂出題"
+            open={isCustomExpanded}
+            onToggle={() => setIsCustomExpanded((prev) => !prev)}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className="text-xs tracking-wider"
-                style={{ color: PAPER_THEME.inkMuted }}
-              >
-                自訂出題
-              </span>
-              <button
-                type="button"
-                aria-expanded={isCustomExpanded}
-                onClick={() => setIsCustomExpanded((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-1 text-xs tracking-wider transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
-              >
-                {isCustomExpanded ? (
-                  <>
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    收起自訂出題
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    展開自訂出題
-                  </>
-                )}
-              </button>
-            </div>
-            {isCustomExpanded && (
-              <form
-                onSubmit={handleSubmit}
-                className="flex w-full flex-col gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    aria-label="英文題目"
-                    value={rawInput}
-                    onChange={(e) => setRawInput(e.target.value)}
-                    placeholder="輸入英文單字或片語（如 ICE CREAM）"
-                    className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-sm outline-none"
-                    style={{
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: PAPER_THEME.inkDefault,
-                    }}
-                  />
-                  <span
-                    className="shrink-0 text-xs tabular-nums"
-                    style={{ color: PAPER_THEME.inkMuted }}
-                  >
-                    {inputLetterCount} / {MAX_ENGLISH_LETTERS}
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={inputLetterCount === 0}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{
-                      backgroundColor: PAPER_THEME.frameOuter,
-                      color: PAPER_THEME.canvasBackground,
-                    }}
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    出題
-                  </button>
-                </div>
-
+            <form
+              onSubmit={handleSubmit}
+              className="flex w-full flex-col gap-2"
+            >
+              <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  aria-label="中文提示（選填）"
-                  value={rawHintInput}
-                  onChange={(e) => setRawHintInput(e.target.value)}
-                  placeholder="選填中文提示（開啟「顯示中文提示」時才會出現）"
-                  className="w-full rounded-xl border bg-transparent px-3 py-1.5 text-xs outline-none"
+                  aria-label="英文題目"
+                  value={rawInput}
+                  onChange={(e) => setRawInput(e.target.value)}
+                  placeholder="輸入英文單字或片語（如 ICE CREAM）"
+                  className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-1.5 text-sm outline-none"
                   style={{
                     borderColor: PAPER_THEME.frameInnerGold,
                     color: PAPER_THEME.inkDefault,
                   }}
                 />
-                {inputLetterCount > 0 && (
-                  <p
-                    className="text-xs tracking-wider"
-                    style={{ color: PAPER_THEME.inkMuted }}
-                  >
-                    尚有未送出的自訂題目：按「出題」或「下一題」都會載入此題並清空輸入框。
-                  </p>
-                )}
-              </form>
-            )}
-          </section>
+                <span
+                  className="shrink-0 text-xs tabular-nums"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  {inputLetterCount} / {MAX_ENGLISH_LETTERS}
+                </span>
+                <ActionButton
+                  variant="primary"
+                  size="sm"
+                  type="submit"
+                  disabled={inputLetterCount === 0}
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  出題
+                </ActionButton>
+              </div>
+
+              <input
+                type="text"
+                aria-label="中文提示（選填）"
+                value={rawHintInput}
+                onChange={(e) => setRawHintInput(e.target.value)}
+                placeholder="選填中文提示（開啟「顯示中文提示」時才會出現）"
+                className="w-full rounded-xl border bg-transparent px-3 py-1.5 text-xs outline-none"
+                style={{
+                  borderColor: PAPER_THEME.frameInnerGold,
+                  color: PAPER_THEME.inkDefault,
+                }}
+              />
+              {inputLetterCount > 0 && (
+                <p
+                  className="text-xs tracking-wider"
+                  style={{ color: PAPER_THEME.inkMuted }}
+                >
+                  尚有未送出的自訂題目：按「出題」或「下一題」都會載入此題並清空輸入框。
+                </p>
+              )}
+            </form>
+          </CollapsibleCard>
         </section>
 
         {/* Collapsible answer preview (layer 6 per ADR 0004) */}
-        <section
-          aria-label="答案預覽"
-          className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
+        <CollapsibleCard
+          title="答案預覽"
+          open={showAnswerPreview}
+          onToggle={() => setShowAnswerPreview((prev) => !prev)}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="text-xs tracking-wider"
-              style={{ color: PAPER_THEME.inkMuted }}
-            >
-              答案預覽
+          <div
+            data-testid="host-answer-preview"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>
+              <span style={{ color: PAPER_THEME.inkMuted }}>答案：</span>
+              <strong className="tracking-wider font-normal">
+                {applyCaseMode(puzzle.answer, caseMode)}
+              </strong>
             </span>
-            <button
-              type="button"
-              aria-expanded={showAnswerPreview}
-              onClick={() => setShowAnswerPreview((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
-            >
-              {showAnswerPreview ? (
-                <>
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>隱藏答案預覽</span>
-                </>
-              ) : (
-                <>
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>顯示答案預覽</span>
-                </>
-              )}
-            </button>
-          </div>
-          {showAnswerPreview && (
-            <div
-              data-testid="host-answer-preview"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <span>
-                <span style={{ color: PAPER_THEME.inkMuted }}>答案：</span>
-                <strong className="tracking-wider font-normal">
-                  {applyCaseMode(puzzle.answer, caseMode)}
-                </strong>
+            {activeHintText && (
+              <span style={{ color: PAPER_THEME.inkMuted }}>
+                提示：{activeHintText}
               </span>
-              {activeHintText && (
-                <span style={{ color: PAPER_THEME.inkMuted }}>
-                  提示：{activeHintText}
-                </span>
-              )}
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        </CollapsibleCard>
     </GamePageLayout>
   )
 }

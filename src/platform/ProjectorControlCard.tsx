@@ -3,6 +3,7 @@ import { FullscreenButton } from './FullscreenButton'
 import type { WindowNotice } from './openNamedWindow'
 import { WindowNoticeText } from './WindowNoticeText'
 import { SwitchTrack } from './SwitchTrack'
+import { ActionButton } from './ActionButton'
 import { PAPER_THEME } from './theme'
 
 export interface ProjectorControlCardProps {
@@ -96,19 +97,13 @@ export function ProjectorControlCard({
             />
             <SwitchTrack checked={isProjecting} />
           </label>
-          <button
-            type="button"
+          <ActionButton
+            size="sm"
             onClick={onOpenProjector}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span>開啟投影視窗</span>
-          </button>
+          </ActionButton>
           <FullscreenButton
             isFullscreen={isFullscreen}
             onToggle={onToggleFullscreen}

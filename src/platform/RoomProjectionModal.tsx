@@ -14,6 +14,8 @@ import { openNamedWindow, useWindowNotice } from './openNamedWindow'
 import { WindowNoticeText } from './WindowNoticeText'
 import { SwitchTrack } from './SwitchTrack'
 import { PAPER_THEME } from './theme'
+import { ActionButton } from './ActionButton'
+import { PillGroup } from './ModeToggleBar'
 import { openRoomProjectorWindow } from './useProjectorWindow'
 
 const TEAM_COUNT_OPTIONS: readonly TeamCount[] = [2, 3, 4, 5]
@@ -215,31 +217,12 @@ export function RoomProjectionModal({
                   >
                     組數（A～{['A', 'B', 'C', 'D', 'E'][teamCount - 1]}）
                   </span>
-                  <div className="inline-flex items-center gap-1">
-                    {TEAM_COUNT_OPTIONS.map((count) => {
-                      const active = teamCount === count
-                      return (
-                        <button
-                          key={count}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setTeamCount(count)}
-                          className="cursor-pointer rounded-lg border px-2.5 py-1 text-xs tabular-nums transition"
-                          style={{
-                            backgroundColor: active
-                              ? PAPER_THEME.frameOuter
-                              : PAPER_THEME.canvasBackground,
-                            borderColor: PAPER_THEME.frameInnerGold,
-                            color: active
-                              ? PAPER_THEME.canvasBackground
-                              : PAPER_THEME.inkDefault,
-                          }}
-                        >
-                          {count}
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <PillGroup
+                    label="組數"
+                    value={teamCount}
+                    onChange={setTeamCount}
+                    options={TEAM_COUNT_OPTIONS.map((value) => ({ value, label: String(value) }))}
+                  />
                 </div>
               )}
 
@@ -270,21 +253,17 @@ export function RoomProjectionModal({
               </div>
             </div>
 
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              className="w-full"
               disabled={!isConfigured}
               onClick={() =>
                 onOpenRoom({ teamsEnabled, teamCount, rawNamesText })
               }
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium tracking-widest shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
             >
               <QrCode className="h-4 w-4" aria-hidden="true" />
               建立互動房間
-            </button>
+            </ActionButton>
 
             <div className="flex w-full items-center gap-2 pt-1">
               <span
@@ -315,25 +294,19 @@ export function RoomProjectionModal({
                 placeholder="輸入 6 碼房號"
                 maxLength={6}
                 autoCapitalize="characters"
-                className="min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] uppercase outline-none"
+                className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-center font-mono text-sm tracking-[0.25em] uppercase outline-none"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
                   borderColor: PAPER_THEME.frameInnerGold,
                   color: PAPER_THEME.inkDefault,
                 }}
               />
-              <button
+              <ActionButton
                 type="submit"
                 disabled={normalizedJoinCode.length < 4}
-                className="shrink-0 cursor-pointer rounded-xl border px-4 py-2.5 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 加入房間
-              </button>
+              </ActionButton>
             </form>
           </div>
         ) : (
@@ -377,28 +350,18 @@ export function RoomProjectionModal({
               )}
             </div>
 
-            <div className="flex w-full flex-wrap items-center gap-2">
-              <button
-                type="button"
+            <div className="grid w-full grid-cols-2 gap-2">
+              <ActionButton
+                variant="primary"
+                size="sm"
                 onClick={handleOpenQrWindow}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.canvasBackground,
-                }}
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 開啟 QR 視窗
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="sm"
                 onClick={() => void copy()}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                }}
               >
                 {copied ? (
                   <>
@@ -411,38 +374,26 @@ export function RoomProjectionModal({
                     複製加入連結
                   </>
                 )}
-              </button>
+              </ActionButton>
             </div>
 
             {copyFailed && <CopyLinkFallback url={shareUrl} label="加入連結" />}
 
-            <div className="flex w-full items-center gap-2">
-              <button
-                type="button"
+            <div className="grid w-full grid-cols-2 gap-2">
+              <ActionButton
+                size="sm"
                 onClick={handleOpenRosterWindow}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium tracking-wider whitespace-nowrap transition hover:opacity-90"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
-                <Users className="h-4 w-4" aria-hidden="true" />
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 開啟主控台
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="sm"
                 onClick={handleOpenProjectorWindow}
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium tracking-wider whitespace-nowrap transition hover:opacity-90"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 開啟投影視窗
-              </button>
+              </ActionButton>
             </div>
 
             <WindowNoticeText notice={windowNotice} />
@@ -454,41 +405,38 @@ export function RoomProjectionModal({
                 className="flex w-full flex-col gap-2 rounded-xl border p-3 text-center"
                 style={{
                   backgroundColor: '#FFF5F0',
-                  borderColor: '#C53030',
+                  borderColor: PAPER_THEME.danger,
                 }}
               >
                 <p className="text-xs tracking-wider" style={{ color: '#8C3E26' }}>
                   目前房內已有 {Math.max(viewerCount, claimedCount)} 人，確定要關閉房間並中斷連線嗎？
                 </p>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="sm"
+                    className="flex-1"
                     onClick={() => setConfirmingClose(false)}
-                    className="flex-1 cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90"
-                    style={{
-                      backgroundColor: PAPER_THEME.canvasBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: PAPER_THEME.inkDefault,
-                    }}
                   >
                     取消
-                  </button>
-                  <button
-                    type="button"
+                  </ActionButton>
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    className="flex-1"
                     onClick={() => {
                       setConfirmingClose(false)
                       onCloseRoom()
                     }}
-                    className="flex-1 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90"
-                    style={{ backgroundColor: '#C53030' }}
                   >
                     確定關閉
-                  </button>
+                  </ActionButton>
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
+              <ActionButton
+                variant="danger-outline"
+                size="sm"
+                className="w-full"
                 onClick={() => {
                   if (viewerCount > 0 || claimedCount > 0) {
                     setConfirmingClose(true)
@@ -496,15 +444,10 @@ export function RoomProjectionModal({
                     onCloseRoom()
                   }
                 }}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
-                style={{
-                  borderColor: '#C53030',
-                  color: '#C53030',
-                }}
               >
                 <Power className="h-4 w-4" aria-hidden="true" />
                 關閉房間
-              </button>
+              </ActionButton>
             )}
           </div>
         )}

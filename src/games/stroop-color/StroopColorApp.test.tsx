@@ -75,9 +75,9 @@ describe('StroopColorApp', () => {
     expect(screen.queryByRole('button', { name: '主持人控制台' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /顯示正解/ }))
+    fireEvent.click(screen.getByRole('button', { name: /答案核對/ }))
     expect(screen.getByTestId('stroop-host-answer')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /隱藏正解/ }))
+    fireEvent.click(screen.getByRole('button', { name: /答案核對/ }))
     expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
@@ -138,7 +138,7 @@ describe('StroopColorApp', () => {
 
     // Uncover locally and expand answer check; projector remains standby while 同步投影 is OFF
     fireEvent.click(host.getByRole('button', { name: /翻開題目/ }))
-    fireEvent.click(host.getByRole('button', { name: /顯示正解/ }))
+    fireEvent.click(host.getByRole('button', { name: /答案核對/ }))
     expect(host.getByTestId('stroop-word')).toBeInTheDocument()
     expect(host.getByTestId('stroop-host-answer')).toBeInTheDocument()
     expect(

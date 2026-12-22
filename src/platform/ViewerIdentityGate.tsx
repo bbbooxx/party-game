@@ -11,6 +11,7 @@ import {
   type TeamId,
 } from './roomRoster'
 import { PAPER_THEME } from './theme'
+import { ActionButton } from './ActionButton'
 import { useFullscreen } from './useFullscreen'
 
 export interface ViewerIdentityGateProps {
@@ -259,18 +260,15 @@ export function ViewerIdentityGate({
           </p>
         )}
 
-        <button
+        <ActionButton
+          variant="primary"
+          className="w-full"
           type="submit"
           disabled={!canJoin}
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium tracking-widest transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-          style={{
-            backgroundColor: PAPER_THEME.frameOuter,
-            color: PAPER_THEME.canvasBackground,
-          }}
         >
           <UserCheck className="h-4 w-4" aria-hidden="true" />
           {submitting ? '確認中…' : '加入房間'}
-        </button>
+        </ActionButton>
       </form>
     </div>
   )
@@ -365,7 +363,7 @@ export function ViewerIdentityBar({
                 onLeave()
               }}
               className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium whitespace-nowrap text-white transition hover:opacity-90"
-              style={{ backgroundColor: '#C53030' }}
+              style={{ backgroundColor: PAPER_THEME.danger }}
             >
               確定離開
             </button>

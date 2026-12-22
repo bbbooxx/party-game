@@ -1,4 +1,4 @@
-import { Dices, Eye, EyeOff, Pause, Play } from 'lucide-react'
+import { Dices, Eye, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
@@ -25,6 +25,8 @@ import {
   STROOP_PROMPT_MODE_LABELS,
   toSafeStroopCard,
 } from './stroopEngine'
+import { CollapsibleCard } from '../../platform/CollapsibleCard'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import type {
   StroopCard,
   StroopConfig,
@@ -316,15 +318,7 @@ export function StroopColorApp({
 
         <ActionButton
           onClick={autoPlaying ? stopAutoPlay : startAutoPlay}
-          style={
-            autoPlaying
-              ? {
-                  backgroundColor: '#B91C1C',
-                  borderColor: '#B91C1C',
-                  color: PAPER_THEME.canvasBackground,
-                }
-              : undefined
-          }
+          variant={autoPlaying ? 'danger' : 'secondary'}
         >
           {autoPlaying ? (
             <>
@@ -360,88 +354,20 @@ export function StroopColorApp({
         }}
       >
         {/* Language 3-way selector */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            語言版本
-          </span>
-          <div
-            role="group"
-            aria-label="語言版本"
-            className="inline-flex items-center gap-1 rounded-xl border p-0.5"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            {LANGUAGE_ORDER.map((lang) => {
-              const isSelected = config.language === lang
-              return (
-                <button
-                  key={lang}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateConfig({ language: lang })}
-                  className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
-                  style={{
-                    backgroundColor: isSelected
-                      ? PAPER_THEME.frameOuter
-                      : 'transparent',
-                    color: isSelected
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {STROOP_LANGUAGE_LABELS[lang]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ModeToggleBar
+          label="語言版本"
+          value={config.language}
+          onChange={(language) => updateConfig({ language })}
+          options={LANGUAGE_ORDER.map((value) => ({ value, label: STROOP_LANGUAGE_LABELS[value] }))}
+        />
 
         {/* Prompt mode 3-way selector (唸顏色 / 唸文字 / 隨機) */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            指令模式
-          </span>
-          <div
-            role="group"
-            aria-label="指令模式"
-            className="inline-flex items-center gap-1 rounded-xl border p-0.5"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            {PROMPT_MODE_ORDER.map((mode) => {
-              const isSelected = config.promptMode === mode
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateConfig({ promptMode: mode })}
-                  className="cursor-pointer rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
-                  style={{
-                    backgroundColor: isSelected
-                      ? PAPER_THEME.frameOuter
-                      : 'transparent',
-                    color: isSelected
-                      ? PAPER_THEME.canvasBackground
-                      : PAPER_THEME.inkDefault,
-                  }}
-                >
-                  {STROOP_PROMPT_MODE_LABELS[mode]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ModeToggleBar
+          label="指令模式"
+          value={config.promptMode}
+          onChange={(promptMode) => updateConfig({ promptMode })}
+          options={PROMPT_MODE_ORDER.map((value) => ({ value, label: STROOP_PROMPT_MODE_LABELS[value] }))}
+        />
 
         {/* Auto-play interval slider + interference switch in one compact row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -498,69 +424,33 @@ export function StroopColorApp({
       </section>
 
       {/* Collapsible answer check card (layer 6 per ADR 0004) */}
-      <section
-        aria-label="當下正解核對"
-        className="flex w-full flex-col gap-2.5 rounded-2xl border p-4 shadow-sm"
-        style={{
-          backgroundColor: PAPER_THEME.canvasBackground,
-          borderColor: PAPER_THEME.frameInnerGold,
-        }}
+      <CollapsibleCard
+        title="答案核對"
+        label="當下正解核對"
+        open={showAnswer}
+        onToggle={() => setShowAnswer((prev) => !prev)}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className="text-xs tracking-wider"
-            style={{ color: PAPER_THEME.inkMuted }}
-          >
-            答案核對
-          </span>
-          <button
-            type="button"
-            aria-expanded={showAnswer}
-            onClick={() => setShowAnswer((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
-          >
-            {showAnswer ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>隱藏正解</span>
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>顯示正解</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {showAnswer && (
-          <div
-            data-testid="stroop-host-answer"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <span>
-              <span style={{ color: PAPER_THEME.inkMuted }}>
-                當下正解（{STROOP_PROMPT_LABELS[card.prompt]}）：
-              </span>
-              <strong className="tracking-wider font-normal">
-                {card.answerZh}（{card.answerEn}）
-              </strong>
-            </span>
+        <div
+          data-testid="stroop-host-answer"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+          style={{
+            backgroundColor: PAPER_THEME.pageBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <span>
             <span style={{ color: PAPER_THEME.inkMuted }}>
-              字面：{card.displayText}
+              當下正解（{STROOP_PROMPT_LABELS[card.prompt]}）：
             </span>
-          </div>
-        )}
-      </section>
+            <strong className="tracking-wider font-normal">
+              {card.answerZh}（{card.answerEn}）
+            </strong>
+          </span>
+          <span style={{ color: PAPER_THEME.inkMuted }}>
+            字面：{card.displayText}
+          </span>
+        </div>
+      </CollapsibleCard>
     </GamePageLayout>
   )
 }

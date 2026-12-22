@@ -1,14 +1,9 @@
-import {
-  AlertCircle,
-  Check,
-  Copy,
-  Download,
-  Loader2,
-} from 'lucide-react'
+import { AlertCircle, Check, Copy, Download, Loader2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { PAPER_THEME } from '../../../platform/theme'
 import { copyCardToClipboard, downloadCardAsPng } from '../exportCard'
 import type { DifficultyLevel, LayoutResult } from '../types'
+import { ActionButton } from '../../../platform/ActionButton'
 import { ExportCardPreview } from './ExportCardPreview'
 
 export interface ExportCardActionsProps {
@@ -109,16 +104,11 @@ export function ExportCardActions({
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
+            size="sm"
             disabled={isExporting}
             onClick={handleDownload}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.canvasBackground,
-            }}
           >
             {status.kind === 'loading' && status.action === 'download' ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -126,18 +116,12 @@ export function ExportCardActions({
               <Download className="h-4 w-4" aria-hidden="true" />
             )}
             下載 PNG
-          </button>
+          </ActionButton>
 
-          <button
-            type="button"
+          <ActionButton
+            size="sm"
             disabled={isExporting}
             onClick={handleCopy}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm tracking-wider transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
           >
             {status.kind === 'loading' && status.action === 'copy' ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -145,7 +129,7 @@ export function ExportCardActions({
               <Copy className="h-4 w-4" aria-hidden="true" />
             )}
             複製圖片
-          </button>
+          </ActionButton>
         </div>
       </div>
 

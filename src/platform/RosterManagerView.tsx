@@ -29,6 +29,9 @@ import {
 import type { RoomStatus, RosterCommand } from './roomSync'
 import { ScreenLinkPanel } from './ScreenLinkPanel'
 import { SwitchTrack } from './SwitchTrack'
+import { ActionButton } from './ActionButton'
+import { BuzzControls } from './BuzzControls'
+import { PillGroup } from './ModeToggleBar'
 import { PAPER_THEME } from './theme'
 
 export interface RosterManagerViewProps {
@@ -51,7 +54,7 @@ const ROOM_STATUS_META: Record<
   idle: { label: '未連線', color: '#5A6475', dotColor: '#94A3B8' },
   connecting: { label: '連線中…', color: '#92400E', dotColor: '#D97706' },
   connected: { label: '已連線', color: '#166534', dotColor: '#16A34A' },
-  error: { label: '連線異常', color: '#9B2C2C', dotColor: '#DC2626' },
+  error: { label: '連線異常', color: PAPER_THEME.danger, dotColor: '#DC2626' },
 }
 
 /**
@@ -133,7 +136,7 @@ export function RosterManagerView({
           style={{
             backgroundColor: PAPER_THEME.pageBackground,
             borderColor: PAPER_THEME.frameInnerGold,
-            color: delta > 0 ? '#166534' : '#9B2C2C',
+            color: delta > 0 ? '#166534' : PAPER_THEME.danger,
           }}
         >
           {delta > 0 ? `+${delta}` : delta}
@@ -264,7 +267,7 @@ export function RosterManagerView({
               style={{
                 backgroundColor: PAPER_THEME.canvasBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
-                color: '#9B2C2C',
+                color: PAPER_THEME.danger,
               }}
             >
               <UserMinus className="h-3 w-3" aria-hidden="true" />
@@ -377,39 +380,12 @@ export function RosterManagerView({
                     <SwitchTrack checked={buzzEnabled} />
                   </label>
                   {buzzEnabled && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {onToggleBuzzOpen && (
-                        <button
-                          type="button"
-                          onClick={onToggleBuzzOpen}
-                          className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90"
-                          style={{
-                            backgroundColor: buzzOpen
-                              ? '#B91C1C'
-                              : PAPER_THEME.frameOuter,
-                            borderColor: PAPER_THEME.frameInnerGold,
-                            color: '#FFFFFF',
-                          }}
-                        >
-                          {buzzOpen ? '鎖定搶答' : '開放搶答'}
-                        </button>
-                      )}
-                      {onClearBuzz && (
-                        <button
-                          type="button"
-                          disabled={buzzCount === 0}
-                          onClick={onClearBuzz}
-                          className="cursor-pointer rounded-xl border px-3.5 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{
-                            backgroundColor: PAPER_THEME.pageBackground,
-                            borderColor: PAPER_THEME.frameInnerGold,
-                            color: PAPER_THEME.inkDefault,
-                          }}
-                        >
-                          清空順序（{buzzCount}）
-                        </button>
-                      )}
-                    </div>
+                    <BuzzControls
+                      buzzOpen={buzzOpen}
+                      buzzCount={buzzCount}
+                      onToggleOpen={onToggleBuzzOpen}
+                      onClear={onClearBuzz}
+                    />
                   )}
                 </>
               )}
@@ -441,69 +417,31 @@ export function RosterManagerView({
               </div>
 
               {roster.teamsEnabled && (
-                <div
-                  role="group"
-                  aria-label="戰績顯示模式"
-                  className="inline-flex items-center rounded-xl border p-0.5"
-                  style={{
-                    backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                  }}
-                >
-                  {(
-                    [
-                      { value: 'combined', label: '合併' },
-                      { value: 'teams', label: '組別' },
-                      { value: 'individuals', label: '個人貢獻' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = podiumView === opt.value
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() =>
-                          onCommand({
-                            action: 'set_podium_view',
-                            podiumView: opt.value,
-                          })
-                        }
-                        className="cursor-pointer rounded-lg px-2.5 py-1 text-xs tracking-wider transition"
-                        style={{
-                          backgroundColor: active
-                            ? PAPER_THEME.frameOuter
-                            : 'transparent',
-                          color: active
-                            ? PAPER_THEME.canvasBackground
-                            : PAPER_THEME.inkDefault,
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    )
-                  })}
-                </div>
+                <PillGroup
+                  label="戰績顯示模式"
+                  value={podiumView}
+                  onChange={(value) => onCommand({ action: 'set_podium_view', podiumView: value })}
+                  options={[
+                    { value: 'combined', label: '合併' },
+                    { value: 'teams', label: '組別' },
+                    { value: 'individuals', label: '個人貢獻' },
+                  ]}
+                />
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <ActionButton
+                size="sm"
                 onClick={() => setPreviewOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
                 預覽戰績
-              </button>
+              </ActionButton>
 
-              <button
-                type="button"
+              <ActionButton
+                variant={roster.showPodium ? 'danger-outline' : 'primary'}
+                size="sm"
                 aria-pressed={roster.showPodium}
                 onClick={() =>
                   onCommand({
@@ -511,18 +449,14 @@ export function RosterManagerView({
                     showPodium: !roster.showPodium,
                   })
                 }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium tracking-wider shadow-sm transition hover:opacity-90"
-                style={{
-                  backgroundColor: roster.showPodium
-                    ? '#B7791F'
-                    : PAPER_THEME.frameOuter,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: '#FFFFFF',
-                }}
               >
-                <Trophy className="h-4 w-4" aria-hidden="true" />
+                {roster.showPodium ? (
+                  <X className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                )}
                 {roster.showPodium ? '結束投影戰績' : '投影戰績／頒獎台'}
-              </button>
+              </ActionButton>
             </div>
           </section>
 
@@ -578,43 +512,15 @@ export function RosterManagerView({
             <div className="flex flex-wrap items-center gap-2">
               {roster.teamsEnabled && (
                 <>
-                  <div
-                    role="group"
-                    aria-label="抽人範圍"
-                    className="inline-flex items-center rounded-xl border p-0.5"
-                    style={{
-                      backgroundColor: PAPER_THEME.pageBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                    }}
-                  >
-                    {(
-                      [
-                        { value: 'by_team', label: '依組別各抽' },
-                        { value: 'all', label: '全員一起抽' },
-                      ] as const
-                    ).map((opt) => {
-                      const active = drawScope === opt.value
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setDrawScope(opt.value)}
-                          className="cursor-pointer rounded-lg px-2.5 py-1 text-xs tracking-wider transition"
-                          style={{
-                            backgroundColor: active
-                              ? PAPER_THEME.frameOuter
-                              : 'transparent',
-                            color: active
-                              ? PAPER_THEME.canvasBackground
-                              : PAPER_THEME.inkDefault,
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <PillGroup
+                    label="抽人範圍"
+                    value={drawScope}
+                    onChange={setDrawScope}
+                    options={[
+                      { value: 'by_team', label: '依組別各抽' },
+                      { value: 'all', label: '全員一起抽' },
+                    ]}
+                  />
 
                   {drawScope === 'by_team' && (
                     <div className="flex flex-wrap items-center gap-1">
@@ -672,8 +578,8 @@ export function RosterManagerView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <ActionButton
+                size="sm"
                 disabled={
                   roster.teamsEnabled &&
                   drawScope === 'by_team' &&
@@ -688,18 +594,13 @@ export function RosterManagerView({
                     onlyClaimed: drawOnlyClaimed,
                   })
                 }
-                className="cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.pageBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 先顯示抽人規則
-              </button>
+              </ActionButton>
 
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
+                size="sm"
                 disabled={
                   roster.teamsEnabled &&
                   drawScope === 'by_team' &&
@@ -714,25 +615,20 @@ export function RosterManagerView({
                     onlyClaimed: drawOnlyClaimed,
                   })
                 }
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-medium tracking-wider text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{ backgroundColor: PAPER_THEME.frameOuter }}
               >
-                <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+                <Dices className="h-4 w-4" aria-hidden="true" />
                 {roster.draw?.phase === 'spinning' ? '再抽一次' : '開始抽人'}
-              </button>
+              </ActionButton>
 
               {isDrawActive && (
-                <button
-                  type="button"
+                <ActionButton
+                  variant="danger-outline"
+                  size="sm"
                   onClick={() => onCommand({ action: 'close_draw' })}
-                  className="cursor-pointer rounded-xl border px-3 py-1.5 text-xs tracking-wider transition hover:opacity-80"
-                  style={{
-                    borderColor: '#C53030',
-                    color: '#C53030',
-                  }}
                 >
+                  <X className="h-4 w-4" aria-hidden="true" />
                   結束抽人
-                </button>
+                </ActionButton>
               )}
             </div>
           </section>
@@ -806,18 +702,15 @@ export function RosterManagerView({
                 ))}
               </select>
             )}
-            <button
+            <ActionButton
+              variant="primary"
+              size="sm"
               type="submit"
               disabled={!newName.trim()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-1.5 text-sm tracking-wider transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               新增
-            </button>
+            </ActionButton>
           </form>
 
           {/* Up to 5 columns on desktop */}
@@ -974,11 +867,8 @@ export function RosterManagerView({
                 type="button"
                 aria-label="關閉預覽"
                 onClick={() => setPreviewOpen(false)}
-                className="cursor-pointer rounded-lg border p-1 transition hover:opacity-80"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                }}
+                className="cursor-pointer rounded-lg p-1.5 transition hover:opacity-70"
+                style={{ color: PAPER_THEME.inkMuted }}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

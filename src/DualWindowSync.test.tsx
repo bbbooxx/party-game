@@ -103,10 +103,10 @@ describe('Dual-window sync and projector mode', () => {
     ).toBeInTheDocument()
 
     // Host opens custom input, types custom word 「想」 and tweaks it (再拆一層 -> 木, 目, 心)
-    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
+    await user.click(host.getByRole('button', { name: /自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '想')
     await user.click(host.getByRole('button', { name: '出題' }))
-    await user.click(host.getByRole('button', { name: /展開拆解微調/ }))
+    await user.click(host.getByRole('button', { name: /單字拆解微調/ }))
     await user.click(host.getByRole('button', { name: /再拆一層.*想/ }))
 
     // While 同步投影 is OFF, projector must stay in standby and leak nothing
@@ -178,7 +178,7 @@ describe('Dual-window sync and projector mode', () => {
     const host = within(screen.getByTestId('host-pane'))
 
     // Host prepares and pushes 「明」 BEFORE any projector window exists
-    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
+    await user.click(host.getByRole('button', { name: /自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '明')
     await user.click(host.getByRole('button', { name: '出題' }))
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
@@ -321,7 +321,7 @@ describe('Dual-window sync and projector mode', () => {
     const projector = within(screen.getByTestId('projector-pane'))
 
     // 1. Push 「明」 to projector (now projector is playing 「明」 with 字數提示 ON, 同字同色 OFF)
-    await user.click(host.getByRole('button', { name: /展開自訂出題/ }))
+    await user.click(host.getByRole('button', { name: /自訂出題/ }))
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '明')
     await user.click(host.getByRole('button', { name: '出題' }))
@@ -414,7 +414,7 @@ describe('Dual-window sync and projector mode', () => {
 
     // On host console, typing 'f' inside the word input must NOT trigger fullscreen
     render(<App mode="host" channelName="fs-test-host" />)
-    await user.click(screen.getByRole('button', { name: /展開自訂出題/ }))
+    await user.click(screen.getByRole('button', { name: /自訂出題/ }))
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, 'f')
     expect(requestFullscreen).toHaveBeenCalledTimes(2)

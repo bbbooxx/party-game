@@ -82,6 +82,7 @@ import { PAPER_THEME } from './platform/theme'
 import { setActiveHostRoomId } from './platform/useProjectorWindow'
 import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
 import { ViewerContext } from './platform/ViewerContext'
+import { ActionButton } from './platform/ActionButton'
 import {
   ViewerIdentityBar,
   ViewerIdentityGate,
@@ -339,32 +340,20 @@ function RosterWindowRouter({
         </p>
         {syncTimedOut && (
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
+            <ActionButton
               onClick={() => {
                 setSyncTimedOut(false)
                 setRetryToken((t) => t + 1)
               }}
-              className="cursor-pointer rounded-xl border px-4 py-2 text-xs tracking-wider transition hover:opacity-90"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
             >
               重新同步
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
+              variant="primary"
               onClick={goHome}
-              className="cursor-pointer rounded-xl px-4 py-2 text-xs tracking-wider transition hover:opacity-90"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
             >
               回到首頁
-            </button>
+            </ActionButton>
           </div>
         )}
       </div>
