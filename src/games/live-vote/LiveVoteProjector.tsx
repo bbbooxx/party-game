@@ -85,7 +85,7 @@ export function LiveVoteProjector({
   )
 
   const selectedOptionIndex =
-    projectorState.mode === 'voting' &&
+    projectorState.mode !== 'standby' &&
     votedRound?.roundId === projectorState.roundId
       ? votedRound.optionIndex
       : null

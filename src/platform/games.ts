@@ -64,7 +64,7 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
   },
   {
     id: LIVE_VOTE_GAME_ID,
-    name: '現場投票',
+    name: '選我正解',
     status: 'active',
   },
   {

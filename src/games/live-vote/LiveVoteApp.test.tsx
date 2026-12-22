@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../../App'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
-import { createMockRoomHub } from '../../platform/roomSync'
+import { getTeamTotalScore } from '../../platform/roomRoster'
+import { createMockRoomHub, type RoomMessage } from '../../platform/roomSync'
 import { LiveVoteApp } from './LiveVoteApp'
 
 class MockBroadcastChannel {
@@ -68,13 +69,12 @@ describe('LiveVoteApp & remote room voting', () => {
     MockBroadcastChannel.channels.clear()
   })
 
-  it('defaults to 純統計 with 2 custom options, allows adding up to 4 and removing back to 2', () => {
+  it('starts with collapsed answer cards and 2 custom options, allows adding up to 4 and removing back to 2', () => {
     render(<LiveVoteApp channelName="live-vote-options-test" />)
 
-    expect(screen.getByRole('button', { name: '純統計' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.queryByLabelText('選項 A')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('題庫內容')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '自訂出題（含正解）' }))
     expect(screen.getByRole('button', { name: /開放投票/ })).toBeDisabled()
     expect(screen.getByLabelText('選項 A')).toBeInTheDocument()
     expect(screen.getByLabelText('選項 B')).toBeInTheDocument()
@@ -128,8 +128,8 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /建立互動房間/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
 
-    // Select 少數派勝出 in settings card and configure 2 options
-    fireEvent.click(host.getByRole('button', { name: '少數派勝出' }))
+    // Write a question with option B as the answer
+    fireEvent.click(host.getByRole('button', { name: '自訂出題（含正解）' }))
     fireEvent.change(host.getByLabelText('投票題目'), {
       target: { value: '宵夜吃什麼？' },
     })
@@ -139,6 +139,7 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.change(host.getByLabelText('選項 B'), {
       target: { value: '豆花' },
     })
+    fireEvent.click(host.getByRole('button', { name: '選項 B 為正解' }))
     fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
 
     // Viewer scans in after the room opens and must join via the identity gate;
@@ -202,7 +203,7 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(viewer.getByTestId('vote-result-0')).toHaveTextContent('2 票 (67%)')
     expect(viewer.getByTestId('vote-result-1')).toHaveTextContent('1 票 (33%)')
     expect(viewer.getByTestId('vote-result-1')).toHaveAttribute(
-      'data-winner',
+      'data-correct',
       'true',
     )
     expect(viewer.queryByTestId('vote-voters-0')).not.toBeInTheDocument()
@@ -215,17 +216,109 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(viewer.getByTestId('vote-voters-1')).toHaveTextContent('小華')
     expect(host.getByTestId('vote-voters-1')).toHaveTextContent('小華')
 
-    // Switch rule to 純統計 live -> winner highlights disappear
-    fireEvent.click(host.getByRole('button', { name: '純統計' }))
-    expect(viewer.getByTestId('vote-result-1')).toHaveAttribute(
-      'data-winner',
-      'false',
-    )
+    expect(viewer.getByText('答對了！')).toBeInTheDocument()
+
+    // A revealed question cannot be opened (and scored) again
+    expect(host.queryByRole('button', { name: /開放投票/ })).not.toBeInTheDocument()
 
     // Clicking 下一題 returns both host and viewer to standby
     fireEvent.click(host.getByRole('button', { name: /下一題/ }))
     expect(
-      viewer.getByRole('region', { name: '現場投票投影待機畫面' }),
+      viewer.getByRole('region', { name: '選我正解投影待機畫面' }),
     ).toBeInTheDocument()
+  })
+
+  it('runs an imported bank, survives a remount, and clears the editor after the last question', async () => {
+    const { unmount } = render(<LiveVoteApp channelName="quiz-bank" />)
+    fireEvent.click(screen.getByRole('button', { name: '題庫（含正解）' }))
+    const field = screen.getByLabelText('題庫內容')
+    fireEvent.change(field, { target: { value: '# 只有一個選項\n1. 甲' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('第 1 題')
+    expect(screen.getByRole('button', { name: /套用題庫/ })).toBeDisabled()
+
+    const file = new File(['# 一\n1. 甲\n2*. 乙\n\n# 二\n1. 丙\n2. 丁'], 'bank.md')
+    fireEvent.change(screen.getByLabelText('選擇題庫檔案'), { target: { files: [file] } })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: '套用題庫（2 題）' }))
+    unmount()
+
+    render(<LiveVoteApp channelName="quiz-bank" />)
+    expect(screen.getByTestId('quiz-progress')).toHaveTextContent('第 1 / 共 2 題')
+    for (const title of ['一', '二']) {
+      fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
+      expect(screen.getByTestId('live-vote-question')).toHaveTextContent(title)
+      fireEvent.click(screen.getByRole('button', { name: /截止並揭曉/ }))
+      fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
+    }
+    expect(screen.getByTestId('quiz-progress')).toHaveTextContent('全部出完')
+    expect(screen.getByRole('button', { name: /開放投票/ })).toBeDisabled()
+  })
+
+  it('scores claimed correct voters once, updates the team, and never sends the answer early', () => {
+    window.localStorage.setItem('party-game-quiz-bank', '# 最高的山\n1. 雪山\n2*. 玉山')
+    window.history.replaceState({}, '', '/?game=live-vote')
+    const hub = createMockRoomHub()
+    render(
+      <App
+        mode="host"
+        channelName="quiz-score"
+        createRoomTransport={(_roomId, role) => hub.connect(role)}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /裝置互動/ }))
+    const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+    fireEvent.click(dialog.getByRole('checkbox', { name: '啟用分組' }))
+    fireEvent.click(dialog.getByRole('button', { name: /建立互動房間/ }))
+    fireEvent.click(dialog.getByRole('button', { name: '關閉視窗' }))
+
+    const peer = hub.connect('viewer')
+    const traffic: RoomMessage[] = []
+    peer.subscribe((msg) => traffic.push(msg))
+    const lastRoster = () => {
+      const sync = traffic.filter((m) => m.kind === 'roster_sync').at(-1)
+      if (!sync) throw new Error('no roster')
+      return sync.roster
+    }
+    const scoreOf = (name: string) => lastRoster().members.find((m) => m.name === name)?.score
+    const vote = (clientId: string, name: string, optionIndex: number) =>
+      peer.send({
+        kind: 'vote_cast',
+        gameId: LIVE_VOTE_GAME_ID,
+        clientId,
+        name,
+        roundId: 1,
+        optionIndex,
+      })
+
+    act(() => {
+      void peer.send({ kind: 'claim_member', clientId: 'c1', manualName: '對的', teamId: 'A' })
+      void peer.send({ kind: 'claim_member', clientId: 'c2', manualName: '錯的', teamId: 'A' })
+    })
+    fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
+    act(() => {
+      void vote('c1', '對的', 1)
+      void vote('c2', '錯的', 0)
+      void vote('stranger', '路人', 1)
+    })
+
+    // The answer's text is public, so check the exact shape instead of searching for it
+    const states = traffic.flatMap((m) =>
+      m.kind === 'game_sync' && m.message.type === 'SYNC_STATE' ? [m.message.state] : [],
+    )
+    expect(states.at(-1)).toEqual({
+      mode: 'voting',
+      roundId: 1,
+      question: '最高的山',
+      options: ['雪山', '玉山'],
+      totalVotes: 3,
+      hasAnswer: true,
+    })
+    expect(JSON.stringify(traffic)).not.toContain('correct')
+
+    fireEvent.click(screen.getByRole('button', { name: /截止並揭曉/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '揭曉時公開誰投什麼' }))
+    expect(scoreOf('對的')).toBe(1)
+    expect(scoreOf('錯的')).toBe(0)
+    expect(getTeamTotalScore(lastRoster(), 'A')).toBe(1)
   })
 })

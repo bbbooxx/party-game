@@ -17,7 +17,7 @@ describe('Platform game registry & navigation', () => {
       '1A2B',
       '詞擅團體',
       '頭尾拼字',
-      '現場投票',
+      '選我正解',
       '誰是臥底',
     ])
 
@@ -51,7 +51,7 @@ describe('Platform game registry & navigation', () => {
       '1A2B',
       '詞擅團體',
       '頭尾拼字',
-      '現場投票',
+      '選我正解',
       '誰是臥底',
     ])
   })

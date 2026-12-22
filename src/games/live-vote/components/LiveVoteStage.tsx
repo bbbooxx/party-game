@@ -1,9 +1,9 @@
-import { Check, Trophy } from 'lucide-react'
+import { Check, CircleCheck } from 'lucide-react'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
 import type { LiveVoteProjectorState } from '../types'
-import { VOTE_OPTION_LABELS, VOTE_RULE_LABELS } from '../voteEngine'
+import { VOTE_OPTION_LABELS } from '../voteEngine'
 
 export interface LiveVoteStageProps {
   state: LiveVoteProjectorState
@@ -28,11 +28,11 @@ export function LiveVoteStage({
       <StageFrame
         variant={variant}
         role="region"
-        ariaLabel={isProjector ? '現場投票投影待機畫面' : '現場投票舞台'}
+        ariaLabel={isProjector ? '選我正解投影待機畫面' : '選我正解舞台'}
         dataAttributes={{ 'data-phase': 'standby' }}
       >
         <ReadyCover
-          title="現場投票"
+          title="選我正解"
           subtitle="主持人設定題目後開放投票"
           size={variant}
         />
@@ -40,8 +40,8 @@ export function LiveVoteStage({
     )
   }
 
-  const ruleLabel = VOTE_RULE_LABELS[state.rule]
   const isRevealed = state.mode === 'revealed'
+  const hasAnswer = isRevealed ? state.correctIndices.length > 0 : state.hasAnswer
   const canInteract = state.mode === 'voting' && Boolean(onCastVote)
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
@@ -50,11 +50,11 @@ export function LiveVoteStage({
     <StageFrame
       variant={variant}
       role="region"
-      ariaLabel={isProjector ? '現場投票投影舞台' : '現場投票舞台'}
+      ariaLabel={isProjector ? '選我正解投影舞台' : '選我正解舞台'}
       dataAttributes={{ 'data-phase': state.mode, 'data-round-id': state.roundId }}
     >
       <div className="flex h-full w-full flex-col justify-between gap-2 p-4 select-none sm:gap-2.5 sm:p-5">
-        {/* Top bar: rule pill + vote count */}
+        {/* Top bar: type pill + vote count */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             className="inline-flex items-center rounded-full border px-3 py-0.5 text-xs tracking-wider sm:text-sm"
@@ -64,7 +64,7 @@ export function LiveVoteStage({
               color: PAPER_THEME.inkDefault,
             }}
           >
-            {ruleLabel}
+            {hasAnswer ? '問答題' : '投票'}
           </span>
           <span
             data-testid="live-vote-total"
@@ -105,17 +105,17 @@ export function LiveVoteStage({
             if (isRevealed) {
               const count = state.counts[idx] ?? 0
               const pct = state.percentages[idx] ?? 0
-              const isWinner = state.winnerIndices.includes(idx)
+              const isCorrect = state.correctIndices.includes(idx)
               const voters = state.votersByOption?.[idx]
               return (
                 <div
                   key={`${letter}-${idx}`}
                   data-testid={`vote-result-${idx}`}
-                  data-winner={isWinner ? 'true' : 'false'}
+                  data-correct={isCorrect ? 'true' : 'false'}
                   className="relative overflow-hidden rounded-xl border px-3 py-2 sm:px-4 sm:py-2.5"
                   style={{
                     backgroundColor: PAPER_THEME.pageBackground,
-                    borderColor: isWinner
+                    borderColor: isCorrect
                       ? PAPER_THEME.frameOuter
                       : PAPER_THEME.frameInnerGold,
                   }}
@@ -126,7 +126,7 @@ export function LiveVoteStage({
                     className="absolute inset-y-0 left-0 transition-all duration-500"
                     style={{
                       width: `${pct}%`,
-                      backgroundColor: isWinner
+                      backgroundColor: isCorrect
                         ? 'rgba(47, 59, 82, 0.18)'
                         : 'rgba(214, 194, 143, 0.25)',
                     }}
@@ -137,10 +137,10 @@ export function LiveVoteStage({
                         <span
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-semibold"
                           style={{
-                            backgroundColor: isWinner
+                            backgroundColor: isCorrect
                               ? PAPER_THEME.frameOuter
                               : PAPER_THEME.canvasBackground,
-                            color: isWinner
+                            color: isCorrect
                               ? PAPER_THEME.canvasBackground
                               : PAPER_THEME.inkDefault,
                           }}
@@ -148,11 +148,11 @@ export function LiveVoteStage({
                           {letter}
                         </span>
                         <span className="truncate tracking-wider">{label}</span>
-                        {isWinner && (
-                          <Trophy
+                        {isCorrect && (
+                          <CircleCheck
                             className="h-4 w-4 shrink-0"
-                            style={{ color: '#B45309' }}
-                            aria-label="勝出"
+                            style={{ color: '#2F6B3A' }}
+                            aria-label="正解"
                           />
                         )}
                       </span>
@@ -261,9 +261,13 @@ export function LiveVoteStage({
           {isRevealed
             ? state.totalVotes === 0
               ? '本輪尚無人投票'
-              : state.votersByOption
-                ? '投票結果與名單已公開'
-                : '投票結果已揭曉（匿名）'
+              : hasAnswer && selectedOptionIndex !== null
+                ? state.correctIndices.includes(selectedOptionIndex)
+                  ? '答對了！'
+                  : '答錯了，下一題加油'
+                : state.votersByOption
+                  ? '投票結果與名單已公開'
+                  : '投票結果已揭曉（匿名）'
             : canInteract
               ? !hasVoterName
                 ? '請先在下方輸入暱稱即可點擊投票'

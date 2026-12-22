@@ -16,6 +16,7 @@ import {
   emitUcSyncRequest,
   registerUcHostBridge,
 } from './games/undercover/bridge'
+import { registerVoteHostBridge } from './games/live-vote/bridge'
 import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
 import type {
   UcAssignment,
@@ -1034,11 +1035,22 @@ function App({
         })
       },
     })
+    registerVoteHostBridge({
+      awardPoints: (clientIds) => {
+        const roster = rosterRef.current
+        if (!roster) return
+        const next = roster.members
+          .filter((m) => m.claimedByClientId && clientIds.includes(m.claimedByClientId))
+          .reduce((state, m) => adjustMemberScore(state, m.id, 1), roster)
+        if (next !== roster) broadcastRoster(next)
+      },
+    })
     return () => {
+      registerVoteHostBridge(null)
       registerBacHostBridge(null)
       registerUcHostBridge(null)
     }
-  }, [viewMode])
+  }, [broadcastRoster, viewMode])
 
   useEffect(() => {
     setActiveHostRoomId(hostRoomId)

@@ -1,6 +1,6 @@
 # Spec: 現場投票（多數派／少數派，2～4 自訂選項）
 
-- **Status**: resolved
+- **Status**: resolved（已由 `.scratch/live-vote-quiz/spec.md` 改版，多數派／少數派已移除，遊戲改名「選我正解」）
 - **Related**: `docs/adr/0001-ready-cover-and-round-flow.md`, `docs/adr/0002-page-layout-and-card-system.md`
 
 ## Overview

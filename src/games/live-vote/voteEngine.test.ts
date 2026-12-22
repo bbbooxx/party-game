@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { VoterRecord } from './types'
 import {
   canStartVote,
+  getCorrectClientIds,
+  getCorrectIndices,
   recordClientVote,
   sanitizeOptions,
   tallyVotes,
@@ -9,15 +11,20 @@ import {
 
 describe('voteEngine', () => {
   it('validates at least 2 non-empty options and caps at 4', () => {
-    expect(canStartVote(['', ''])).toBe(false)
-    expect(canStartVote(['拉麵', '   '])).toBe(false)
-    expect(canStartVote(['拉麵', '壽司'])).toBe(true)
-    expect(sanitizeOptions(['A', 'B', 'C', 'D', 'E'])).toEqual([
-      'A',
-      'B',
-      'C',
-      'D',
+    const opts = (...texts: string[]) => texts.map((text) => ({ text, correct: false }))
+    expect(canStartVote(opts('', ''))).toBe(false)
+    expect(canStartVote(opts('拉麵', '   '))).toBe(false)
+    expect(canStartVote(opts('拉麵', '壽司'))).toBe(true)
+    expect(sanitizeOptions(opts('A', 'B', 'C', 'D', 'E'))).toEqual(opts('A', 'B', 'C', 'D'))
+  })
+
+  it('keeps the correct mark on its option when a blank one is dropped', () => {
+    const cleaned = sanitizeOptions([
+      { text: '雪山', correct: false },
+      { text: ' ', correct: false },
+      { text: '玉山', correct: true },
     ])
+    expect(getCorrectIndices(cleaned)).toEqual([1])
   })
 
   it('deduplicates votes by clientId, requires non-blank name, allows changing vote, and ignores out-of-range options', () => {
@@ -34,39 +41,20 @@ describe('voteEngine', () => {
     })
   })
 
-  it('computes none (pure tally), majority, and minority winners with voter names', () => {
+  it('tallies votes and picks the clients who chose any correct option', () => {
     const votes: Record<string, VoterRecord> = {
       c1: { optionIndex: 0, name: '阿明' },
       c2: { optionIndex: 0, name: '小美' },
-      c3: { optionIndex: 0, name: '凱文' },
+      c3: { optionIndex: 2, name: '凱文' },
       c4: { optionIndex: 1, name: '小華' },
     }
-
-    const pure = tallyVotes(votes, 3, 'none')
-    expect(pure.counts).toEqual([3, 1, 0])
-    expect(pure.percentages).toEqual([75, 25, 0])
-    expect(pure.totalVotes).toBe(4)
-    expect(pure.winnerIndices).toEqual([])
-    expect(pure.votersByOption).toEqual([['阿明', '小美', '凱文'], ['小華'], []])
-
-    const maj = tallyVotes(votes, 3, 'majority')
-    expect(maj.winnerIndices).toEqual([0])
-
-    const min = tallyVotes(votes, 3, 'minority')
-    expect(min.winnerIndices).toEqual([1])
-  })
-
-  it('supports tied winners and empty votes cleanly', () => {
-    expect(tallyVotes({}, 2, 'majority').winnerIndices).toEqual([])
-    expect(
-      tallyVotes(
-        {
-          c1: { optionIndex: 0, name: 'A' },
-          c2: { optionIndex: 1, name: 'B' },
-        },
-        2,
-        'minority',
-      ).winnerIndices,
-    ).toEqual([0, 1])
+    expect(tallyVotes(votes, 3)).toEqual({
+      counts: [2, 1, 1],
+      percentages: [50, 25, 25],
+      totalVotes: 4,
+      votersByOption: [['阿明', '小美'], ['小華'], ['凱文']],
+    })
+    expect(getCorrectClientIds(votes, [1, 2])).toEqual(['c3', 'c4'])
+    expect(getCorrectClientIds(votes, [])).toEqual([])
   })
 })
