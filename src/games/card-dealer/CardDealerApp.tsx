@@ -54,6 +54,13 @@ import {
 import type { CardCandidate, CardConfig, CardGameState, CardProjectorState } from './types'
 
 const CARD_CLASS = 'flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm'
+/** One bordered box per player, so each button clearly belongs to the name beside it */
+const PLAYER_TILE_CLASS =
+  'flex min-h-12 items-center gap-2 rounded-xl border py-1.5 pl-3 pr-1.5 text-sm'
+const PLAYER_TILE_STYLE = {
+  backgroundColor: PAPER_THEME.pageBackground,
+  borderColor: PAPER_THEME.frameInnerGold,
+}
 const CARD_STYLE = {
   backgroundColor: PAPER_THEME.canvasBackground,
   borderColor: PAPER_THEME.frameInnerGold,
@@ -341,6 +348,7 @@ export function CardDealerApp({
         <ModeToggleBar
           label="最多補幾張"
           value={drawLimit}
+          disabled={!isLobby}
           onChange={setDrawLimit}
           options={DRAW_LIMIT_OPTIONS.map((value) => ({
             value,
@@ -369,7 +377,7 @@ export function CardDealerApp({
               : `本局玩家（${players.length}）`}
           </span>
           {candidates.length === 0 && <p className="text-sm">等待玩家用手機加入</p>}
-          <ul aria-label="玩家列表" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <ul aria-label="玩家列表" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {isLobby
               ? candidates.map((c) => {
                   const isIn = !excludedIds.includes(c.id)
@@ -395,9 +403,13 @@ export function CardDealerApp({
                 })
               : [
                   ...players.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="min-w-0 truncate">
-                        {p.name}（{p.hand.length} 張）
+                    <li key={p.id} className={PLAYER_TILE_CLASS} style={PLAYER_TILE_STYLE}>
+                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                      <span
+                        className="shrink-0 pr-1.5 text-xs tabular-nums"
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        {p.hand.length} 張
                       </span>
                       {phase === 'playing' && (
                         <ActionButton
@@ -413,8 +425,18 @@ export function CardDealerApp({
                     </li>
                   )),
                   ...waiting.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="min-w-0 truncate opacity-60">{c.name}（觀戰）</span>
+                    <li
+                      key={c.id}
+                      className={`${PLAYER_TILE_CLASS} border-dashed`}
+                      style={{ ...PLAYER_TILE_STYLE, backgroundColor: 'transparent' }}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                      <span
+                        className="shrink-0 pr-1.5 text-xs"
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        觀戰
+                      </span>
                       {phase === 'playing' && (
                         <ActionButton
                           size="sm"

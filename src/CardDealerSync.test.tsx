@@ -119,6 +119,11 @@ describe('發牌員 room flow', () => {
     )
     await user.click(host.getByRole('button', { name: '發牌' }))
 
+    for (const name of ['發牌方式', '每人張數', '牌組', '最多補幾張']) {
+      for (const option of within(host.getByRole('group', { name })).getAllByRole('button')) {
+        expect(option).toBeDisabled()
+      }
+    }
     const { hands } = lastHands()
     expect(Object.values(hands).map((h) => h.length)).toEqual([2, 2])
     expect(publicTraffic()).not.toMatch(/suit|joker/)
