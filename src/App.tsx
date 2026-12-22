@@ -449,6 +449,7 @@ function ProjectorRouter({
   const activeGameIdRef = useRef<string>(routerState.activeGameId)
   const claimedTeamIdRef = useRef<TeamId | null>(null)
   const claimedMemberIdRef = useRef<string | null>(claimedMemberId)
+  const recheckHostRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     activeGameIdRef.current = routerState.activeGameId
@@ -542,7 +543,8 @@ function ProjectorRouter({
     })
 
     // A live host always answers with roster_sync; silence means the link is stale.
-    let hasRoster = false
+    let isHostKnown = false
+    let isConnected = !transport.onStatusChange
     let retryInterval: number | null = null
     let missingTimer: number | null = null
     const stopSyncWait = () => {
@@ -553,13 +555,22 @@ function ProjectorRouter({
       setRoomMissing(false)
     }
     const startSyncWait = () => {
-      if (hasRoster || retryInterval !== null) return
+      if (isHostKnown || !isConnected || retryInterval !== null) return
       // Keeps retrying after the notice appears, so a slow host still wins
       retryInterval = window.setInterval(
         () => transport.send({ kind: 'roster_request' }),
         SYNC_RETRY_MS,
       )
       missingTimer = window.setTimeout(() => setRoomMissing(true), SYNC_TIMEOUT_MS)
+    }
+    const markHostAlive = () => {
+      isHostKnown = true
+      stopSyncWait()
+    }
+    // A phone that slept through room_closed still shows the old roster, so joining checks again
+    recheckHostRef.current = () => {
+      isHostKnown = false
+      startSyncWait()
     }
 
     const unsubRemote = transport.subscribe((msg) => {
@@ -590,10 +601,12 @@ function ProjectorRouter({
       } else if (msg.kind === 'reset_buzz') {
         setBuzzed(false)
       } else if (msg.kind === 'roster_sync') {
-        hasRoster = true
-        stopSyncWait()
+        // The host is back but may have missed our claim: let the player tap 加入房間 again
+        if (!isHostKnown) setClaimSubmitting(false)
+        markHostAlive()
         setRoster(msg.roster)
       } else if (msg.kind === 'claim_ack' && msg.clientId === clientId) {
+        markHostAlive()
         setClaimSubmitting(false)
         setClaimError(null)
         setClaimedMemberId(msg.memberId)
@@ -605,6 +618,7 @@ function ProjectorRouter({
         msg.kind === 'claim_rejected' &&
         msg.clientId === clientId
       ) {
+        markHostAlive()
         setClaimSubmitting(false)
         setClaimError(msg.reason)
       } else if (msg.kind === 'room_closed') {
@@ -662,7 +676,8 @@ function ProjectorRouter({
       transport.send({ kind: 'roster_request' })
     }
     const unsubStatus = transport.onStatusChange?.((status) => {
-      if (status === 'connected') {
+      isConnected = status === 'connected'
+      if (isConnected) {
         startSyncWait()
         announceReady()
       } else {
@@ -677,6 +692,7 @@ function ProjectorRouter({
 
     return () => {
       stopSyncWait()
+      recheckHostRef.current = null
       unsubStatus?.()
       unsubRemote()
       unsubLocal()
@@ -702,6 +718,7 @@ function ProjectorRouter({
     }) => {
       setClaimSubmitting(true)
       setClaimError(null)
+      recheckHostRef.current?.()
       transportRef.current?.send({
         kind: 'claim_member',
         clientId,

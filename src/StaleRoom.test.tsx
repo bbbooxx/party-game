@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -68,6 +68,37 @@ describe('stale room link', () => {
     act(() => void hostReply(host))
     expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
     await advance(20000)
+    expect(goHome).not.toHaveBeenCalled()
+  })
+
+  // The phone missed room_closed (asleep, or the host page was just closed)
+  function joinAfterHostIsGone() {
+    const hub = renderViewer()
+    const host = hub.connect('host')
+    act(() => void hostReply(host))
+    host.close()
+    fireEvent.change(screen.getByRole('textbox', { name: /名稱/ }), { target: { value: '小明' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入房間' }))
+    expect(screen.getByRole('button', { name: '確認中…' })).toBeDisabled()
+    return hub
+  }
+
+  it('joining from an old page of a closed room does not wait forever', async () => {
+    joinAfterHostIsGone()
+    await advance(6100)
+    expect(screen.getByRole('region', { name: '找不到房間' })).toBeInTheDocument()
+    await advance(5000)
+    expect(goHome).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the player join again when the host comes back', async () => {
+    const hub = joinAfterHostIsGone()
+    await advance(3000)
+    const host = hub.connect('host')
+    act(() => void hostReply(host))
+    expect(screen.getByRole('button', { name: '加入房間' })).toBeEnabled()
+    await advance(20000)
+    expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
     expect(goHome).not.toHaveBeenCalled()
   })
 })
