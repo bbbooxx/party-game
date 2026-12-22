@@ -1,6 +1,10 @@
 # Spec：裝置互動 — 分組、名單認領、記分與頒獎台
 
-- **Status**: ready-for-agent
+- **Status**: resolved
+- **後續調整**（以較新的規格為準）：
+  - 加減分按鈕由 `-2/-1/+1/+2` 簡化為 `-1/+1`。
+  - 管理頁改名「主控台」，版面、角色隔離與名稱長度上限見 ADR 0005。
+  - 現場投票已改版為「選我正解」，見 `.scratch/live-vote-quiz/spec.md`。
 - **Date**: 2026-12-21
 - **No Database**: 使用現有 Supabase Realtime Broadcast + Host 瀏覽器記憶體／`localStorage` 單一權威狀態。
 

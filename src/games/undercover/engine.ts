@@ -220,7 +220,7 @@ export function checkWinner(
   if (undercoverAlive === 0 && whiteboardAlive === 0) return 'civilian'
   const threshold = initialTotal >= 6 ? 3 : 2
   if (alive.length <= threshold) {
-    // ponytail: spec gap — a surviving whiteboard (no undercover left) wins by survival,
+    // A surviving whiteboard (no undercover left) wins by survival,
     // so 1 平民 vs 1 白板 can't tie forever.
     return undercoverAlive > 0 ? 'undercover' : 'whiteboard'
   }
