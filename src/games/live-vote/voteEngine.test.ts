@@ -62,22 +62,46 @@ describe('voteEngine', () => {
 
 describe('resolveElimination', () => {
   const players = ['a', 'b', 'c'].map((id) => ({ clientId: id, name: id.toUpperCase() }))
+  const run = (patch: Partial<Parameters<typeof resolveElimination>[0]>) =>
+    resolveElimination({
+      players,
+      eliminatedIds: new Set(),
+      correctClientIds: [],
+      lateClientIds: [],
+      matchSize: 3,
+      ...patch,
+    })
 
-  it('drops wrong and silent players, spares everyone when nobody is right, and names the last one', () => {
-    expect(resolveElimination(players, new Set(), ['a', 'b'])).toEqual({
+  it('drops wrong and silent players, and spares everyone when no survivor is right', () => {
+    expect(run({ correctClientIds: ['a', 'b'] })).toEqual({
       outIds: ['c'],
       aliveCount: 2,
       allWrong: false,
       winnerName: null,
     })
     // An eliminated player's correct answer must not count as a survivor
-    expect(resolveElimination(players, new Set(['c']), ['c'])).toEqual({
+    expect(run({ eliminatedIds: new Set(['c']), correctClientIds: ['c'] })).toEqual({
       outIds: [],
       aliveCount: 2,
       allWrong: true,
       winnerName: null,
     })
-    expect(resolveElimination(players, new Set(['c']), ['a']).winnerName).toBe('A')
-    expect(resolveElimination([], new Set(), ['x']).outIds).toEqual([])
+  })
+
+  it('keeps late joiners who did not answer, and needs a roster', () => {
+    expect(run({ correctClientIds: ['a'], lateClientIds: ['c'] })).toMatchObject({
+      outIds: ['b'],
+      aliveCount: 2,
+      winnerName: null,
+    })
+    expect(run({ players: [], correctClientIds: ['x'] })).toBeNull()
+  })
+
+  it('names the last player standing even when the others simply left', () => {
+    expect(run({ correctClientIds: ['a'] })?.winnerName).toBe('A')
+    expect(run({ players: [players[0]], correctClientIds: ['a'] })?.winnerName).toBe('A')
+    expect(
+      run({ players: [players[0]], correctClientIds: ['a'], matchSize: 1 })?.winnerName,
+    ).toBeNull()
   })
 })

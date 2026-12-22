@@ -44,24 +44,36 @@ export function getCorrectClientIds(
 
 /**
  * Everyone still in who did not answer correctly (no answer counts as wrong) is out,
- * unless that would leave nobody.
+ * unless that would leave nobody. Null when there is no roster to play with.
  */
-export function resolveElimination(
-  players: readonly QuizPlayer[],
-  eliminatedIds: ReadonlySet<string>,
-  correctClientIds: readonly string[],
-): EliminationResult {
+export function resolveElimination({
+  players,
+  eliminatedIds,
+  correctClientIds,
+  lateClientIds,
+  matchSize,
+}: {
+  players: readonly QuizPlayer[]
+  eliminatedIds: ReadonlySet<string>
+  correctClientIds: readonly string[]
+  /** Joined after the question opened and did not answer: they stay in */
+  lateClientIds: readonly string[]
+  /** Distinct players seen this match, so people leaving still produces a winner */
+  matchSize: number
+}): EliminationResult | null {
+  if (players.length === 0) return null
   const alive = players.filter((p) => !eliminatedIds.has(p.clientId))
-  const survivors = alive.filter((p) => correctClientIds.includes(p.clientId))
-  if (survivors.length === 0) {
+  if (!alive.some((p) => correctClientIds.includes(p.clientId))) {
     return { outIds: [], aliveCount: alive.length, allWrong: true, winnerName: null }
   }
-  const outIds = alive.filter((p) => !survivors.includes(p)).map((p) => p.clientId)
+  const remaining = alive.filter(
+    (p) => correctClientIds.includes(p.clientId) || lateClientIds.includes(p.clientId),
+  )
   return {
-    outIds,
-    aliveCount: survivors.length,
+    outIds: alive.filter((p) => !remaining.includes(p)).map((p) => p.clientId),
+    aliveCount: remaining.length,
     allWrong: false,
-    winnerName: survivors.length === 1 && outIds.length > 0 ? survivors[0].name : null,
+    winnerName: remaining.length === 1 && matchSize > 1 ? remaining[0].name : null,
   }
 }
 

@@ -427,6 +427,8 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 1 票')
     reveal()
     expect(host.queryByTestId('quiz-elimination')).not.toBeInTheDocument()
+    // Clicking the mode that is already on must not revive anyone
+    fireEvent.click(host.getByRole('button', { name: '淘汰制' }))
     expect(host.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 1 人')
     next()
 
@@ -444,5 +446,25 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.click(host.getByRole('button', { name: '全部復活' }))
     open()
     expect(viewer.getByTestId('vote-option-btn-1')).toBeEnabled()
+
+    // Joining mid-question and staying silent is not a wrong answer
+    act(() => {
+      void peer.send({ kind: 'claim_member', clientId: 'c3', manualName: '晚到', teamId: null })
+    })
+    vote('c1', 4, 1)
+    reveal()
+    expect(host.getByTestId('quiz-elimination')).toHaveTextContent('淘汰 2 人，剩 2 人')
+
+    // A new room starts clean
+    fireEvent.click(host.getByRole('button', { name: /ROOM01|裝置互動|·/ }))
+    const roomDialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+    fireEvent.click(roomDialog.getByRole('button', { name: /關閉房間/ }))
+    fireEvent.click(roomDialog.getByRole('button', { name: '確定關閉' }))
+    expect(host.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 2 人')
+    if (!screen.queryByRole('dialog', { name: '裝置互動房間' })) {
+      fireEvent.click(host.getByRole('button', { name: /裝置互動/ }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: /建立互動房間/ }))
+    expect(host.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 0 人')
   })
 })

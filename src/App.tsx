@@ -16,7 +16,7 @@ import {
   emitUcSyncRequest,
   registerUcHostBridge,
 } from './games/undercover/bridge'
-import { registerVoteHostBridge } from './games/live-vote/bridge'
+import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
 import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
 import type {
   UcAssignment,
@@ -1075,6 +1075,7 @@ function App({
       roomTransportRef.current = transport
       rosterRef.current = initialRoster
       emitUcRoster(initialRoster)
+      emitVoteRoomOpened()
       setHostRoomId(nextRoomId)
       setBuzzEntries([])
       setRoomStatus('connecting')

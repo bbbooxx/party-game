@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  getOrCreateClientId,
   appendBuzzEntry,
   buildRoomProjectorUrl,
   createMockRoomHub,
@@ -91,5 +92,15 @@ describe('roomSync helpers', () => {
 
     host.close()
     viewer.close()
+  })
+})
+
+describe('getOrCreateClientId', () => {
+  it('returns one stable id when storage is blocked', () => {
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    expect(getOrCreateClientId()).toBe(getOrCreateClientId())
+    blocked.mockRestore()
   })
 })

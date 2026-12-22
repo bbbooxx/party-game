@@ -276,6 +276,9 @@ export function clearViewerSession(roomId: string): void {
   }
 }
 
+/** Storage may be blocked; every caller on the page must still get the same id. */
+let fallbackClientId: string | null = null
+
 export function getOrCreateClientId(): string {
   if (typeof window === 'undefined') return 'server-client'
   try {
@@ -285,7 +288,8 @@ export function getOrCreateClientId(): string {
     window.localStorage.setItem(CLIENT_ID_STORAGE_KEY, next)
     return next
   } catch {
-    return `c-${generateRoomId(8)}`
+    fallbackClientId ??= `c-${generateRoomId(8)}`
+    return fallbackClientId
   }
 }
 

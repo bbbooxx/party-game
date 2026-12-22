@@ -33,9 +33,9 @@ export interface EliminationResult {
   /** Clients knocked out by this question */
   outIds: string[]
   aliveCount: number
-  /** Nobody got it right, so nobody is out */
+  /** No surviving player got it right, so nobody is out */
   allWrong: boolean
-  /** Set when this question left exactly one player standing */
+  /** Set when one player is left standing in a match that had more */
   winnerName: string | null
 }
 

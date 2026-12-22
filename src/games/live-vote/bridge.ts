@@ -8,6 +8,20 @@ export interface VoteHostBridge {
   getPlayers: () => QuizPlayer[]
 }
 
+const roomOpenedListeners = new Set<() => void>()
+
+/** A new room is a new match: nobody carries an elimination into it. */
+export function subscribeVoteRoomOpened(listener: () => void): () => void {
+  roomOpenedListeners.add(listener)
+  return () => {
+    roomOpenedListeners.delete(listener)
+  }
+}
+
+export function emitVoteRoomOpened(): void {
+  for (const listener of roomOpenedListeners) listener()
+}
+
 let hostBridge: VoteHostBridge | null = null
 
 export function registerVoteHostBridge(bridge: VoteHostBridge | null): void {

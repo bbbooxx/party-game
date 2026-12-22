@@ -33,7 +33,7 @@ import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { LiveVoteStage } from './components/LiveVoteStage'
 import { QuestionBankList } from './components/QuestionBankList'
-import { getVoteHostBridge } from './bridge'
+import { getVoteHostBridge, subscribeVoteRoomOpened } from './bridge'
 import {
   loadQuestionBankText,
   MAX_OPTION_LENGTH,
@@ -128,6 +128,10 @@ export function LiveVoteApp({
   const roundSeqRef = useRef(0)
   /** Answers of the open round, frozen at 開放投票 and kept off the wire until reveal. */
   const correctIndicesRef = useRef<number[]>([])
+  /** Players in the room at 開放投票; later joiners are not out for staying silent. */
+  const openedWithRef = useRef<ReadonlySet<string>>(new Set())
+  /** Everyone who took part since the last reset, to tell a winner from a solo player. */
+  const matchIdsRef = useRef<Set<string>>(new Set())
 
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
   const { windowNotice, openProjector } = useProjectorWindow(LIVE_VOTE_GAME_ID)
@@ -219,6 +223,24 @@ export function LiveVoteApp({
     }
   }, [broadcastState, channelName])
 
+  const resetElimination = useCallback(() => {
+    setEliminatedIds(new Set())
+    matchIdsRef.current = new Set()
+  }, [])
+
+  useEffect(
+    () =>
+      subscribeVoteRoomOpened(() => {
+        resetElimination()
+        openedWithRef.current = new Set()
+        const current = stageStateRef.current
+        if (current.mode === 'voting' && current.eliminatedIds) {
+          broadcastState({ ...current, eliminatedIds: [] })
+        }
+      }),
+    [broadcastState, resetElimination],
+  )
+
   const buildRevealedState = useCallback(
     (
       base: {
@@ -266,6 +288,10 @@ export function LiveVoteApp({
     roundSeqRef.current += 1
     votesByClientRef.current = {}
     correctIndicesRef.current = getCorrectIndices(cleanedOptions)
+    openedWithRef.current = new Set(
+      (getVoteHostBridge()?.getPlayers() ?? []).map((p) => p.clientId),
+    )
+    for (const id of openedWithRef.current) matchIdsRef.current.add(id)
     broadcastState({
       mode: 'voting',
       roundId: roundSeqRef.current,
@@ -285,12 +311,21 @@ export function LiveVoteApp({
       votesByClientRef.current,
       correctIndicesRef.current,
     )
-    if (quizMode === 'elimination' && current.hasAnswer) {
-      const elimination = resolveElimination(
-        getVoteHostBridge()?.getPlayers() ?? [],
-        eliminatedIds,
-        winners,
-      )
+    const players = getVoteHostBridge()?.getPlayers() ?? []
+    for (const p of players) matchIdsRef.current.add(p.clientId)
+    const elimination =
+      quizMode === 'elimination' && current.hasAnswer
+        ? resolveElimination({
+            players,
+            eliminatedIds,
+            correctClientIds: winners,
+            lateClientIds: players
+              .map((p) => p.clientId)
+              .filter((id) => !openedWithRef.current.has(id) && !votesByClientRef.current[id]),
+            matchSize: matchIdsRef.current.size,
+          })
+        : null
+    if (elimination) {
       const nextOut = new Set([...eliminatedIds, ...elimination.outIds])
       setEliminatedIds(nextOut)
       broadcastState(
@@ -315,8 +350,10 @@ export function LiveVoteApp({
   }
 
   const handleChangeQuizMode = (mode: QuizMode) => {
+    // Clicking the active pill also fires onChange; it must not revive everyone
+    if (mode === quizMode) return
     setQuizMode(mode)
-    setEliminatedIds(new Set())
+    resetElimination()
   }
 
   const handleBankTextChange = (text: string) => {
@@ -490,7 +527,7 @@ export function LiveVoteApp({
             <ActionButton
               size="sm"
               disabled={isVoting || eliminatedIds.size === 0}
-              onClick={() => setEliminatedIds(new Set())}
+              onClick={resetElimination}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               全部復活
