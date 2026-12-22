@@ -8,6 +8,8 @@ export default mergeConfig(
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
+      // Full-flow room tests take ~2s idle but pass 5s when the machine is busy
+      testTimeout: 15_000,
     },
   }),
 )
