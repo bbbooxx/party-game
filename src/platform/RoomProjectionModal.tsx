@@ -8,6 +8,8 @@ import {
   buildRoomRosterUrl,
   type RoomStatus,
 } from './roomSync'
+import { CopyLinkFallback } from './CopyLinkFallback'
+import { useCopyLink } from './useCopyLink'
 import { openNamedWindow, useWindowNotice } from './openNamedWindow'
 import { WindowNoticeText } from './WindowNoticeText'
 import { SwitchTrack } from './SwitchTrack'
@@ -48,7 +50,6 @@ export function RoomProjectionModal({
   onCloseRoom,
 }: RoomProjectionModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
-  const [copied, setCopied] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [teamsEnabled, setTeamsEnabled] = useState(false)
   const [teamCount, setTeamCount] = useState<TeamCount>(2)
@@ -57,6 +58,7 @@ export function RoomProjectionModal({
   const { notice: windowNotice, report: reportWindow } = useWindowNotice()
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
+  const { copied, failed: copyFailed, copy } = useCopyLink(shareUrl)
 
   useEffect(() => {
     if (!open || !shareUrl) return
@@ -92,17 +94,6 @@ export function RoomProjectionModal({
   }, [open, onClose])
 
   if (!open) return null
-
-  const handleCopy = async () => {
-    if (!shareUrl) return
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
-    } catch {
-      // Clipboard may be unavailable in insecure contexts
-    }
-  }
 
   const handleOpenQrWindow = () => {
     if (!roomId) return
@@ -397,7 +388,7 @@ export function RoomProjectionModal({
               </button>
               <button
                 type="button"
-                onClick={() => void handleCopy()}
+                onClick={() => void copy()}
                 className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm tracking-wider transition hover:opacity-90"
                 style={{
                   backgroundColor: PAPER_THEME.pageBackground,
@@ -417,6 +408,8 @@ export function RoomProjectionModal({
                 )}
               </button>
             </div>
+
+            {copyFailed && <CopyLinkFallback url={shareUrl} label="加入連結" />}
 
             <div className="flex w-full items-center gap-2">
               <button

@@ -26,11 +26,19 @@ describe('openNamedWindow', () => {
   })
 
   it('leaves an already-open window untouched and reports it', () => {
-    const win = fakeWindow('http://localhost/?mode=projector')
+    const href = new URL('/?room=BBBBBB&mode=roster', window.location.href).href
+    const win = fakeWindow(href)
     vi.spyOn(window, 'open').mockReturnValue(win)
-    expect(openNamedWindow('/x', 'w', 'popup=yes')).toBe('already-open')
-    expect(win.location.href).toBe('http://localhost/?mode=projector')
+    expect(openNamedWindow('/?room=BBBBBB&mode=roster', 'w', 'popup=yes')).toBe('already-open')
+    expect(win.location.href).toBe(href)
     expect(win.focus).toHaveBeenCalled()
+  })
+
+  it('navigates an open window that is still on another room', () => {
+    const win = fakeWindow(new URL('/?room=AAAAAA&mode=roster', window.location.href).href)
+    vi.spyOn(window, 'open').mockReturnValue(win)
+    expect(openNamedWindow('/?room=BBBBBB&mode=roster', 'w', 'popup=yes')).toBe('opened')
+    expect(win.location.href).toBe('/?room=BBBBBB&mode=roster')
   })
 
   it('explains blocked and already-open results', () => {

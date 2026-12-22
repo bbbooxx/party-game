@@ -5,6 +5,7 @@ import App from '../App'
 import { fakePopup } from '../test/fakePopup'
 import { installMockBroadcastChannel } from '../test/mockBroadcastChannel'
 import { createMockRoomHub } from './roomSync'
+import { RoomProjectionModal } from './RoomProjectionModal'
 import { ScreenLinkPanel } from './ScreenLinkPanel'
 
 let restoreBroadcastChannel: (() => void) | null = null
@@ -45,6 +46,36 @@ describe('ScreenLinkPanel', () => {
     expect(copied).toContain('mode=projector')
     expect(copied).toContain('view=screen')
     expect(await screen.findByText('已複製')).toBeInTheDocument()
+  })
+
+  it('shows a selected URL to copy by hand when the clipboard is unavailable (LAN http)', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const expectFallback = (label: string) => {
+      const field = screen.getByRole<HTMLInputElement>('textbox', { name: label })
+      expect(field.value).toContain('room=ROOM01')
+      expect(field.selectionEnd! - field.selectionStart!).toBe(field.value.length)
+    }
+
+    const { unmount } = render(<ScreenLinkPanel roomId="ROOM01" />)
+    await user.click(screen.getByRole('button', { name: '複製投影連結' }))
+    expectFallback('投影連結')
+    unmount()
+
+    render(
+      <RoomProjectionModal
+        open
+        onClose={vi.fn()}
+        roomId="ROOM01"
+        status="connected"
+        viewerCount={0}
+        isConfigured
+        onOpenRoom={vi.fn()}
+        onCloseRoom={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: '複製加入連結' }))
+    expectFallback('加入連結')
   })
 
   it('a screen-link device skips the identity gate and is not counted as a viewer or member', async () => {

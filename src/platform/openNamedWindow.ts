@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 export type WindowOpenResult = 'opened' | 'already-open' | 'blocked'
 
 /**
- * Opens `url` in the popup called `name`, or detects that it is already open.
+ * Opens `url` in the popup called `name`, or detects that it already shows `url`.
  * Probing with an empty URL returns the existing named window without reloading it;
- * a freshly created popup is still `about:blank`, so only then do we navigate it.
+ * a new popup (`about:blank`) or one left on another page (e.g. a closed room) is navigated.
  * (Browsers usually ignore `focus()` on a window this page did not open, which is why
  * an already-open window is reported instead of silently reloaded.)
  */
@@ -16,15 +16,15 @@ export function openNamedWindow(
 ): WindowOpenResult {
   const win = window.open('', name, features)
   if (!win) return 'blocked'
-  let isNew: boolean
+  let isShowing: boolean
   try {
-    isNew = win.location.href === 'about:blank'
+    isShowing = win.location.href === new URL(url, window.location.href).href
   } catch {
-    isNew = true
+    isShowing = false // cross-origin page
   }
-  if (isNew) win.location.href = url
+  if (!isShowing) win.location.href = url
   win.focus?.()
-  return isNew ? 'opened' : 'already-open'
+  return isShowing ? 'already-open' : 'opened'
 }
 
 export interface WindowNotice {

@@ -1,6 +1,8 @@
 import { Check, Copy, ExternalLink, Tv } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
+import { CopyLinkFallback } from './CopyLinkFallback'
+import { useCopyLink } from './useCopyLink'
 import { useWindowNotice } from './openNamedWindow'
 import { WindowNoticeText } from './WindowNoticeText'
 import { buildRoomScreenUrl } from './roomSync'
@@ -21,8 +23,8 @@ const BTN_CLASS =
 export function ScreenLinkPanel({ roomId }: ScreenLinkPanelProps) {
   const { notice, report } = useWindowNotice()
   const [qrDataUrl, setQrDataUrl] = useState('')
-  const [copied, setCopied] = useState(false)
   const screenUrl = buildRoomScreenUrl(roomId)
+  const { copied, failed, copy } = useCopyLink(screenUrl)
 
   useEffect(() => {
     let cancelled = false
@@ -41,16 +43,6 @@ export function ScreenLinkPanel({ roomId }: ScreenLinkPanelProps) {
       cancelled = true
     }
   }, [screenUrl])
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(screenUrl)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
-    } catch {
-      // Clipboard may be unavailable in insecure contexts
-    }
-  }
 
   return (
     <div
@@ -91,7 +83,7 @@ export function ScreenLinkPanel({ roomId }: ScreenLinkPanelProps) {
             </button>
             <button
               type="button"
-              onClick={() => void handleCopy()}
+              onClick={() => void copy()}
               className={BTN_CLASS}
               style={{ backgroundColor: PAPER_THEME.canvasBackground, borderColor: PAPER_THEME.frameInnerGold }}
             >
@@ -105,6 +97,7 @@ export function ScreenLinkPanel({ roomId }: ScreenLinkPanelProps) {
           </div>
         </div>
       </div>
+      {failed && <CopyLinkFallback url={screenUrl} label="投影連結" />}
       <WindowNoticeText notice={notice} />
     </div>
   )
