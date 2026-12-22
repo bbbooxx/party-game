@@ -21,6 +21,24 @@ export interface QuizQuestion {
   options: QuizOption[]
 }
 
+export type QuizMode = 'score' | 'elimination'
+
+export interface QuizPlayer {
+  clientId: string
+  name: string
+}
+
+/** Outcome of one elimination round, frozen at reveal. */
+export interface EliminationResult {
+  /** Clients knocked out by this question */
+  outIds: string[]
+  aliveCount: number
+  /** Nobody got it right, so nobody is out */
+  allWrong: boolean
+  /** Set when this question left exactly one player standing */
+  winnerName: string | null
+}
+
 export type LiveVoteProjectorState =
   | { mode: 'standby' }
   | {
@@ -31,6 +49,8 @@ export type LiveVoteProjectorState =
       totalVotes: number
       /** Only whether an answer exists; which one stays on the host until reveal. */
       hasAnswer: boolean
+      /** 淘汰制 only: clients already out, who may just watch */
+      eliminatedIds?: string[]
     }
   | {
       mode: 'revealed'
@@ -42,6 +62,10 @@ export type LiveVoteProjectorState =
       totalVotes: number
       /** Empty for a plain poll */
       correctIndices: number[]
+      /** 淘汰制 only: includes players knocked out by this question */
+      eliminatedIds?: string[]
+      /** 淘汰制 with an answer only */
+      elimination?: EliminationResult
       /** Present only when host enables 公開投票名單 */
       votersByOption?: string[][]
     }

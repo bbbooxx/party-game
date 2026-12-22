@@ -1025,6 +1025,10 @@ function App({
       },
     })
     registerVoteHostBridge({
+      getPlayers: () =>
+        (rosterRef.current?.members ?? []).flatMap((m) =>
+          m.claimedByClientId ? [{ clientId: m.claimedByClientId, name: m.name }] : [],
+        ),
       awardPoints: (clientIds) => {
         const roster = rosterRef.current
         if (!roster) return

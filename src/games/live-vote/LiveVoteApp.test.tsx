@@ -346,4 +346,103 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(scoreOf('錯的')).toBe(0)
     expect(getTeamTotalScore(lastRoster(), 'A')).toBe(1)
   })
+
+  it('elimination: wrong players only watch, polls stay open to them, and 全部復活 brings them back', () => {
+    window.localStorage.setItem(
+      'party-game-quiz-bank',
+      '# 一\n1. 甲\n2*. 乙\n# 二\n1. 丙\n2. 丁\n# 三\n1. 戊\n2*. 己\n# 四\n1. 庚\n2*. 辛',
+    )
+    window.history.replaceState({}, '', '/?game=live-vote')
+    const hub = createMockRoomHub()
+    const hostApp = (
+      <App
+        mode="host"
+        channelName="quiz-out"
+        createRoomTransport={(_roomId, role) => hub.connect(role)}
+      />
+    )
+    const { rerender } = render(<div data-testid="host-pane">{hostApp}</div>)
+    const host = within(screen.getByTestId('host-pane'))
+    fireEvent.click(host.getByRole('button', { name: /裝置互動/ }))
+    const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+    fireEvent.click(dialog.getByRole('button', { name: /建立互動房間/ }))
+    fireEvent.click(dialog.getByRole('button', { name: '關閉視窗' }))
+    fireEvent.click(host.getByRole('button', { name: '淘汰制' }))
+
+    rerender(
+      <>
+        <div data-testid="host-pane">{hostApp}</div>
+        <div data-testid="viewer-pane">
+          <App
+            mode="projector"
+            roomId="ROOM01"
+            channelName="quiz-out-viewer"
+            createRoomTransport={(_roomId, role) => hub.connect(role)}
+          />
+        </div>
+      </>,
+    )
+    const viewer = within(screen.getByTestId('viewer-pane'))
+    fireEvent.change(viewer.getByRole('textbox', { name: /輸入你的名稱/ }), {
+      target: { value: '小華' },
+    })
+    fireEvent.click(viewer.getByRole('button', { name: '加入房間' }))
+    const peer = hub.connect('viewer')
+    act(() => {
+      void peer.send({ kind: 'claim_member', clientId: 'c1', manualName: '阿明', teamId: null })
+      void peer.send({ kind: 'claim_member', clientId: 'c2', manualName: '小美', teamId: null })
+    })
+    const vote = (clientId: string, roundId: number, optionIndex: number) =>
+      act(() => {
+        void peer.send({
+          kind: 'vote_cast',
+          gameId: LIVE_VOTE_GAME_ID,
+          clientId,
+          name: clientId,
+          roundId,
+          optionIndex,
+        })
+      })
+    const open = () => fireEvent.click(host.getByRole('button', { name: /開放投票/ }))
+    const reveal = () => fireEvent.click(host.getByRole('button', { name: /截止並揭曉/ }))
+    const next = () => fireEvent.click(host.getByRole('button', { name: /下一題/ }))
+
+    // Round 1: 小華 answers wrong and is out
+    open()
+    expect(host.getByRole('button', { name: '計分制' })).toBeDisabled()
+    fireEvent.click(viewer.getByTestId('vote-option-btn-0'))
+    vote('c1', 1, 1)
+    vote('c2', 1, 1)
+    reveal()
+    expect(viewer.getByTestId('quiz-elimination')).toHaveTextContent('淘汰 1 人，剩 2 人')
+    expect(viewer.getByText('你已被淘汰，請繼續觀戰')).toBeInTheDocument()
+    // Rebuilding the revealed state must not eliminate again or drop the banner
+    fireEvent.click(host.getByRole('checkbox', { name: '揭曉時公開誰投什麼' }))
+    expect(viewer.getByTestId('quiz-elimination')).toHaveTextContent('淘汰 1 人，剩 2 人')
+    next()
+
+    // Round 2 is a plain poll: open to everyone, nobody is out
+    open()
+    fireEvent.click(viewer.getByTestId('vote-option-btn-0'))
+    expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 1 票')
+    reveal()
+    expect(host.queryByTestId('quiz-elimination')).not.toBeInTheDocument()
+    expect(host.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 1 人')
+    next()
+
+    // Round 3: 小華 can only watch, a forged vote is ignored, 小美 stays silent and is out
+    open()
+    expect(viewer.queryByTestId('vote-option-btn-0')).not.toBeInTheDocument()
+    vote(window.localStorage.getItem('party-game-client-id') ?? '', 3, 1)
+    expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 0 票')
+    vote('c1', 3, 1)
+    reveal()
+    expect(viewer.getByTestId('quiz-elimination')).toHaveTextContent('最後贏家：阿明')
+    next()
+
+    // Round 4: revived, so 小華 can answer again
+    fireEvent.click(host.getByRole('button', { name: '全部復活' }))
+    open()
+    expect(viewer.getByTestId('vote-option-btn-1')).toBeEnabled()
+  })
 })

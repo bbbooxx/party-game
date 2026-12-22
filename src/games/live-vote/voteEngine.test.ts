@@ -5,6 +5,7 @@ import {
   getCorrectClientIds,
   getCorrectIndices,
   recordClientVote,
+  resolveElimination,
   sanitizeOptions,
   tallyVotes,
 } from './voteEngine'
@@ -56,5 +57,27 @@ describe('voteEngine', () => {
     })
     expect(getCorrectClientIds(votes, [1, 2])).toEqual(['c3', 'c4'])
     expect(getCorrectClientIds(votes, [])).toEqual([])
+  })
+})
+
+describe('resolveElimination', () => {
+  const players = ['a', 'b', 'c'].map((id) => ({ clientId: id, name: id.toUpperCase() }))
+
+  it('drops wrong and silent players, spares everyone when nobody is right, and names the last one', () => {
+    expect(resolveElimination(players, new Set(), ['a', 'b'])).toEqual({
+      outIds: ['c'],
+      aliveCount: 2,
+      allWrong: false,
+      winnerName: null,
+    })
+    // An eliminated player's correct answer must not count as a survivor
+    expect(resolveElimination(players, new Set(['c']), ['c'])).toEqual({
+      outIds: [],
+      aliveCount: 2,
+      allWrong: true,
+      winnerName: null,
+    })
+    expect(resolveElimination(players, new Set(['c']), ['a']).winnerName).toBe('A')
+    expect(resolveElimination([], new Set(), ['x']).outIds).toEqual([])
   })
 })

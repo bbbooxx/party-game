@@ -11,6 +11,8 @@ export interface LiveVoteStageProps {
   /** Shared viewer nickname from ViewerContext / bottom bar */
   voterName?: string
   selectedOptionIndex?: number | null
+  /** 淘汰制: this viewer is out and only watches questions that have an answer */
+  isEliminated?: boolean
   onCastVote?: (optionIndex: number) => void
 }
 
@@ -19,6 +21,7 @@ export function LiveVoteStage({
   variant = 'host',
   voterName = '',
   selectedOptionIndex = null,
+  isEliminated = false,
   onCastVote,
 }: LiveVoteStageProps) {
   const isProjector = variant === 'projector'
@@ -42,7 +45,9 @@ export function LiveVoteStage({
 
   const isRevealed = state.mode === 'revealed'
   const hasAnswer = isRevealed ? state.correctIndices.length > 0 : state.hasAnswer
-  const canInteract = state.mode === 'voting' && Boolean(onCastVote)
+  const isWatching = isEliminated && hasAnswer
+  const canInteract = state.mode === 'voting' && Boolean(onCastVote) && !isWatching
+  const elimination = isRevealed ? state.elimination : undefined
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
 
@@ -64,7 +69,7 @@ export function LiveVoteStage({
               color: PAPER_THEME.inkDefault,
             }}
           >
-            {hasAnswer ? '問答題' : '投票'}
+            {!hasAnswer ? '投票' : state.eliminatedIds ? '問答題・淘汰制' : '問答題'}
           </span>
           <span
             data-testid="live-vote-total"
@@ -90,6 +95,20 @@ export function LiveVoteStage({
           >
             {state.question}
           </h2>
+        )}
+
+        {elimination && (
+          <p
+            data-testid="quiz-elimination"
+            className="text-center text-sm font-medium tracking-wider sm:text-base"
+            style={{ color: PAPER_THEME.frameOuter }}
+          >
+            {elimination.winnerName
+              ? `最後贏家：${elimination.winnerName}`
+              : elimination.allWrong
+                ? `沒有人答對，這題不淘汰（剩 ${elimination.aliveCount} 人）`
+                : `淘汰 ${elimination.outIds.length} 人，剩 ${elimination.aliveCount} 人`}
+          </p>
         )}
 
         {/* Options list / voting buttons / reveal bars */}
@@ -258,23 +277,27 @@ export function LiveVoteStage({
           className="text-center text-xs tracking-wider"
           style={{ color: PAPER_THEME.inkMuted }}
         >
-          {isRevealed
-            ? state.totalVotes === 0
-              ? '本輪尚無人投票'
-              : hasAnswer && selectedOptionIndex !== null
-                ? state.correctIndices.includes(selectedOptionIndex)
-                  ? '答對了！'
-                  : '答錯了，下一題加油'
-                : state.votersByOption
-                  ? '投票結果與名單已公開'
-                  : '投票結果已揭曉（匿名）'
-            : canInteract
-              ? !hasVoterName
-                ? '請先在下方輸入暱稱即可點擊投票'
-                : selectedOptionIndex !== null
-                  ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}（截止前可點擊改選）`
-                  : '點擊上方選項投票'
-              : '觀眾請於手機輸入暱稱並點擊選項投票'}
+          {isWatching
+            ? '你已被淘汰，請繼續觀戰'
+            : isRevealed
+              ? state.totalVotes === 0
+                ? '本輪尚無人投票'
+                : hasAnswer && selectedOptionIndex !== null
+                  ? state.correctIndices.includes(selectedOptionIndex)
+                    ? elimination
+                      ? '答對了，晉級！'
+                      : '答對了！'
+                    : '答錯了，下一題加油'
+                  : state.votersByOption
+                    ? '投票結果與名單已公開'
+                    : '投票結果已揭曉（匿名）'
+              : canInteract
+                ? !hasVoterName
+                  ? '請先在下方輸入暱稱即可點擊投票'
+                  : selectedOptionIndex !== null
+                    ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}（截止前可點擊改選）`
+                    : '點擊上方選項投票'
+                : '觀眾請於手機輸入暱稱並點擊選項投票'}
         </p>
       </div>
     </StageFrame>

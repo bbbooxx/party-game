@@ -1,4 +1,14 @@
-import { CircleCheck, Dices, FileUp, Plus, Sparkles, Trash2, Vote, X } from 'lucide-react'
+import {
+  CircleCheck,
+  Dices,
+  FileUp,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Vote,
+  X,
+} from 'lucide-react'
 import {
   type ChangeEvent,
   useCallback,
@@ -11,6 +21,7 @@ import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
+import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -31,7 +42,9 @@ import {
   saveQuestionBankText,
 } from './questionBank'
 import type {
+  EliminationResult,
   LiveVoteProjectorState,
+  QuizMode,
   QuizOption,
   QuizQuestion,
   VoterRecord,
@@ -43,7 +56,9 @@ import {
   getCorrectIndices,
   MAX_VOTE_OPTIONS,
   MIN_VOTE_OPTIONS,
+  QUIZ_MODE_LABELS,
   recordClientVote,
+  resolveElimination,
   sanitizeOptions,
   tallyVotes,
   VOTE_OPTION_LABELS,
@@ -80,6 +95,8 @@ const FIELD_STYLE = {
 export function LiveVoteApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: LiveVoteAppProps) {
+  const [quizMode, setQuizMode] = useState<QuizMode>('score')
+  const [eliminatedIds, setEliminatedIds] = useState<ReadonlySet<string>>(new Set())
   const [showVoterNames, setShowVoterNames] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
@@ -174,6 +191,8 @@ export function LiveVoteApp({
         if (current.mode !== 'voting' || current.roundId !== message.roundId) {
           return
         }
+        // Players who are out may still join plain polls
+        if (current.hasAnswer && current.eliminatedIds?.includes(message.clientId)) return
         const nextVotes = recordClientVote(
           votesByClientRef.current,
           message.clientId,
@@ -206,6 +225,8 @@ export function LiveVoteApp({
         roundId: number
         question: string
         options: string[]
+        eliminatedIds?: string[]
+        elimination?: EliminationResult
       },
       includeVoters: boolean,
     ): LiveVoteProjectorState => {
@@ -222,6 +243,8 @@ export function LiveVoteApp({
         percentages: result.percentages,
         totalVotes: result.totalVotes,
         correctIndices: correctIndicesRef.current,
+        ...(base.eliminatedIds ? { eliminatedIds: base.eliminatedIds } : {}),
+        ...(base.elimination ? { elimination: base.elimination } : {}),
         ...(includeVoters ? { votersByOption: result.votersByOption } : {}),
       }
     },
@@ -250,18 +273,35 @@ export function LiveVoteApp({
       options: cleanedOptions.map((option) => option.text),
       totalVotes: 0,
       hasAnswer: correctIndicesRef.current.length > 0,
+      ...(quizMode === 'elimination' ? { eliminatedIds: [...eliminatedIds] } : {}),
     })
   }
 
   const handleRevealVote = () => {
     const current = stageStateRef.current
     if (current.mode !== 'voting') return
-    broadcastState(buildRevealedState(current, showVoterNamesRef.current))
-    // Score here only: this runs once per round, unlike rebuilding the revealed state
+    // Score and eliminate here only: this runs once per round, unlike rebuilding the revealed state
     const winners = getCorrectClientIds(
       votesByClientRef.current,
       correctIndicesRef.current,
     )
+    if (quizMode === 'elimination' && current.hasAnswer) {
+      const elimination = resolveElimination(
+        getVoteHostBridge()?.getPlayers() ?? [],
+        eliminatedIds,
+        winners,
+      )
+      const nextOut = new Set([...eliminatedIds, ...elimination.outIds])
+      setEliminatedIds(nextOut)
+      broadcastState(
+        buildRevealedState(
+          { ...current, eliminatedIds: [...nextOut], elimination },
+          showVoterNamesRef.current,
+        ),
+      )
+    } else {
+      broadcastState(buildRevealedState(current, showVoterNamesRef.current))
+    }
     if (winners.length > 0) getVoteHostBridge()?.awardPoints(winners)
     // Load the next question now, so a scored question cannot be opened again
     setDoneIndices((prev) => new Set(prev).add(bankIndex))
@@ -272,6 +312,11 @@ export function LiveVoteApp({
   const handleResetStandby = () => {
     votesByClientRef.current = {}
     broadcastState({ mode: 'standby' })
+  }
+
+  const handleChangeQuizMode = (mode: QuizMode) => {
+    setQuizMode(mode)
+    setEliminatedIds(new Set())
   }
 
   const handleBankTextChange = (text: string) => {
@@ -341,7 +386,7 @@ export function LiveVoteApp({
   return (
     <GamePageLayout
       title="選我正解"
-      subtitle="預先出題或現場出題，觀眾用「裝置互動」手機作答，答對自動加 1 分"
+      subtitle="預先出題或現場出題，觀眾用「裝置互動」手機作答，可選計分或淘汰制"
     >
       <LiveVoteStage state={stageState} variant="host" />
 
@@ -421,27 +466,56 @@ export function LiveVoteApp({
 
       <section
         aria-label="投票設定"
-        className="w-full rounded-2xl border p-4 shadow-sm"
+        className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
         style={CARD_STYLE}
       >
+        <ModeToggleBar
+          label="玩法模式"
+          value={quizMode}
+          disabled={isVoting}
+          onChange={handleChangeQuizMode}
+          options={(['score', 'elimination'] as const).map((value) => ({
+            value,
+            label: QUIZ_MODE_LABELS[value],
+          }))}
+        />
+        <p className="text-xs leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
+          {quizMode === 'score'
+            ? '答對加 1 分，答錯不扣分。'
+            : '答對加 1 分並晉級；答錯或沒作答就淘汰，只能觀戰。沒有人答對時不淘汰。'}
+        </p>
+        {quizMode === 'elimination' && (
+          <div className="flex items-center justify-between gap-2 text-sm tracking-wider">
+            <span data-testid="quiz-eliminated-count">已淘汰 {eliminatedIds.size} 人</span>
+            <ActionButton
+              size="sm"
+              disabled={isVoting || eliminatedIds.size === 0}
+              onClick={() => setEliminatedIds(new Set())}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              全部復活
+            </ActionButton>
+          </div>
+        )}
         {/* Public voter names toggle */}
-        <label
-          className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
-          style={{
-            backgroundColor: PAPER_THEME.pageBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <span>揭曉時公開誰投什麼</span>
-          <input
-            type="checkbox"
-            checked={showVoterNames}
-            onChange={handleToggleShowVoterNames}
-            className="peer sr-only"
-          />
-          <SwitchTrack checked={showVoterNames} />
-        </label>
-
+        <div className="border-t pt-3" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>揭曉時公開誰投什麼</span>
+            <input
+              type="checkbox"
+              checked={showVoterNames}
+              onChange={handleToggleShowVoterNames}
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={showVoterNames} />
+          </label>
+        </div>
       </section>
 
       {/* Both cards below can show answers, so they start collapsed (ADR 0004) */}

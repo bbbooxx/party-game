@@ -36,7 +36,7 @@ export function LiveVoteProjector({
     optionIndex: number
   } | null>(null)
   const channelRef = useRef<SyncChannel<LiveVoteProjectorState> | null>(null)
-  const clientIdRef = useRef<string>(getOrCreateClientId())
+  const [clientId] = useState<string>(getOrCreateClientId)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
@@ -75,13 +75,13 @@ export function LiveVoteProjector({
       channelRef.current?.postMessage({
         type: 'VOTE_CAST',
         gameId: LIVE_VOTE_GAME_ID,
-        clientId: clientIdRef.current,
+        clientId,
         name: cleanName,
         roundId: projectorState.roundId,
         optionIndex,
       })
     },
-    [projectorState, voterName],
+    [clientId, projectorState, voterName],
   )
 
   const selectedOptionIndex =
@@ -104,6 +104,10 @@ export function LiveVoteProjector({
         variant="projector"
         voterName={voterName}
         selectedOptionIndex={selectedOptionIndex}
+        isEliminated={
+          projectorState.mode !== 'standby' &&
+          (projectorState.eliminatedIds?.includes(clientId) ?? false)
+        }
         onCastVote={handleCastVote}
       />
 
