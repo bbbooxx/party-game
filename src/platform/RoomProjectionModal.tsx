@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import type { RosterConfig, TeamCount } from './roomRoster'
 import {
+  ROOM_CODE_LENGTH,
   buildRoomProjectorUrl,
   buildRoomQrWindowUrl,
   buildRoomRosterUrl,
@@ -126,11 +127,11 @@ export function RoomProjectionModal({
   const normalizedJoinCode = joinCode
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 6)
+    .slice(0, ROOM_CODE_LENGTH)
 
   const handleJoinRoom = (event: React.FormEvent) => {
     event.preventDefault()
-    if (normalizedJoinCode.length < 4) return
+    if (normalizedJoinCode.length < ROOM_CODE_LENGTH) return
     if (typeof window !== 'undefined') {
       window.location.assign(buildRoomProjectorUrl(normalizedJoinCode))
     }
@@ -291,8 +292,8 @@ export function RoomProjectionModal({
                 aria-label="輸入房號"
                 value={normalizedJoinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="輸入 6 碼房號"
-                maxLength={6}
+                placeholder={`輸入 ${ROOM_CODE_LENGTH} 碼房號`}
+                maxLength={ROOM_CODE_LENGTH}
                 autoCapitalize="characters"
                 className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-center font-mono text-sm tracking-[0.25em] uppercase outline-none"
                 style={{
@@ -303,7 +304,7 @@ export function RoomProjectionModal({
               />
               <ActionButton
                 type="submit"
-                disabled={normalizedJoinCode.length < 4}
+                disabled={normalizedJoinCode.length < ROOM_CODE_LENGTH}
               >
                 加入房間
               </ActionButton>

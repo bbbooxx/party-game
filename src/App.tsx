@@ -1138,7 +1138,7 @@ function App({
   const handleOpenRoom = useCallback(
     (config?: RosterConfig) => {
       if (hostRoomId) return
-      const nextRoomId = generateRoomId(6)
+      const nextRoomId = generateRoomId()
       const token = generateHostToken()
       const factory = createRoomTransport ?? createSupabaseRoomTransport
       const transport = factory(nextRoomId, 'host', `host-${token}`)

@@ -10,9 +10,9 @@ import {
 } from './roomSync'
 
 describe('roomSync helpers', () => {
-  it('generates 6-character unambiguous room IDs', () => {
-    const id = generateRoomId(6)
-    expect(id).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
+  it('generates 4-character unambiguous room IDs', () => {
+    const id = generateRoomId()
+    expect(id).toMatch(/^[A-HJ-NP-Z2-9]{4}$/)
   })
 
   it('builds a projector share URL containing room and mode=projector', () => {

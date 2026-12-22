@@ -12,7 +12,7 @@
 
 ## Decisions
 
-1. **單一主持人模型**：1 個房間（6 碼隨機英數房號，如 `AB3K9Q`）同一時間只有 1 位主持人；要換人當主持人直接重開新房。
+1. **單一主持人模型**：1 個房間（4 碼隨機英數房號，如 `AB3K`）同一時間只有 1 位主持人；要換人當主持人直接重開新房。
 2. **保留本地模式**：現有 `BroadcastChannel` 完整保留，離線／HDMI 投影零影響。
 3. **跨裝置傳輸層**：使用 **Supabase Realtime Broadcast**（純 WebSocket 轉發 JSON，**不建資料表、不用 Auth、不寫 RLS**）。
    - 環境變數：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`（缺漏時安全降級並於彈窗顯示設定提示，不 crash）。
@@ -34,7 +34,7 @@
 
 ### Phase 1: 跨裝置同步 + QR Code 房間
 - 抽象 `src/platform/roomSync.ts`（介面：`local` / `supabase` / `mock`），並與現有 `syncChannel` 整合或橋接（不破壞既有 `BroadcastChannel` 測試）。
-- 產生 6 碼隨機 `roomId` 與 URL `?room=XXXXXX&mode=projector`。
+- 產生 4 碼隨機 `roomId` 與 URL `?room=XXXX&mode=projector`。
 - 頂部導航列右側新增 `手機投影` 按鈕與 QR Code Modal（內含 `qrcode` SVG 繪製、複製連結、房號、連線狀態、關閉房間）。
 - 觀眾端掃碼進入時，自動依 `room` 參數連線並發送 `PROJECTOR_READY`，接收主持人目前遊戲與畫面狀態。
 

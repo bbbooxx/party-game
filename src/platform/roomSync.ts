@@ -157,7 +157,10 @@ export interface RoomTransport {
 
 export type RoomPeerRole = 'host' | 'viewer' | 'roster' | 'screen'
 
-export function generateRoomId(length = 6): string {
+/** Short enough to read out loud: about 1 million codes, and only rooms open right now can clash. */
+export const ROOM_CODE_LENGTH = 4
+
+export function generateRoomId(length = ROOM_CODE_LENGTH): string {
   const bytes = new Uint8Array(length)
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes)
