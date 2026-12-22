@@ -6,6 +6,9 @@ import { PAPER_THEME } from '../../../platform/theme'
 import type { LiveVoteProjectorState } from '../types'
 import { VOTE_OPTION_LABELS } from '../voteEngine'
 
+/** Phones only: a square cannot show 4 options under a 2-line question while the clock runs. */
+const PHONE_FRAME_CLASS = 'max-sm:portrait:aspect-[3/4] max-sm:portrait:max-h-full'
+
 export interface LiveVoteStageProps {
   state: LiveVoteProjectorState
   variant?: 'host' | 'projector'
@@ -41,6 +44,7 @@ export function LiveVoteStage({
     return (
       <StageFrame
         variant={variant}
+        className={isProjector ? PHONE_FRAME_CLASS : ''}
         role="region"
         ariaLabel={isProjector ? '選我正解投影待機畫面' : '選我正解舞台'}
         dataAttributes={{ 'data-phase': 'standby' }}
@@ -68,6 +72,7 @@ export function LiveVoteStage({
   return (
     <StageFrame
       variant={variant}
+      className={isProjector ? PHONE_FRAME_CLASS : ''}
       role="region"
       ariaLabel={isProjector ? '選我正解投影舞台' : '選我正解舞台'}
       dataAttributes={{ 'data-phase': state.mode, 'data-round-id': state.roundId }}

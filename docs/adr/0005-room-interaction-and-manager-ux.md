@@ -24,7 +24,7 @@
    - `ProjectorRouter` 在有房號時必須使用隔離通道 `${channelName}:room:${roomId}`，避免遠端 `SYNC_STATE` / `PROJECTOR_READY` echo 回 Host。
    - Realtime-only Supabase client 一律設定 `auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }`，並對非主動 `close()` 的斷線加入上限 10s 的指數退避重連。
 4. **寬版舞台共用 `StageFrame`**
-   - 單題遊戲維持正方形 `StageFrame`（`layout="square"`）。
+   - 單題遊戲維持正方形 `StageFrame`（`layout="square"`）；例外：`選我正解` 的手機直向畫面為 3:4，避免作答時選項被擋住。
    - 多欄戰績排行（`AwardsPodiumView`）與多人抽人舞台（`DrawStageView`）統一使用 `StageFrame` 的 `layout="wide"`（不手刻重複外框），並在 `overflow-y-auto` 容器內以 `my-auto` 避免溢位裁切頂部。
 5. **主控台分類與最多 5 欄**
    - `RosterManagerView` 分為 4 個 `<section>`：**投影與場控** / **戰績與頒獎** / **隨機抽人** / **名單管理**。
