@@ -5,7 +5,8 @@ import {
   type TeamCount,
   type TeamId,
 } from '../../platform/roomRoster'
-import { emitUcRoster, hasUcPlayed, markUcPlayed } from './bridge'
+import { emitHostRoster } from '../../platform/hostRoom'
+import { hasUcPlayed, markUcPlayed } from './bridge'
 import {
   buildRepGroups,
   getDrawBlocker,
@@ -100,9 +101,9 @@ describe('representatives', () => {
     const [player, other] = makeRoster({ A: ['a1', 'a2'] }).members
     const rejoined = { ...player, id: 'new-id' }
     markUcPlayed([{ id: 'a1', clientId: 'c-a1' }])
-    emitUcRoster(makeRoster({ A: ['a1'] }))
+    emitHostRoster(makeRoster({ A: ['a1'] }))
     expect([player, rejoined, other].map(hasUcPlayed)).toEqual([true, true, false])
-    emitUcRoster(null)
+    emitHostRoster(null)
     expect(hasUcPlayed(player)).toBe(false)
   })
 })

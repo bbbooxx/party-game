@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { GuessEntry } from '../games/bulls-and-cows/types'
+import type { CardAction, CardHandSync } from '../games/card-dealer/types'
 import type { UcAssignment } from '../games/undercover/types'
 import type {
   DrawScope,
@@ -138,6 +139,8 @@ export type RoomMessage =
   | { kind: 'uc_signup'; clientId: string; joined: boolean }
   | { kind: 'uc_vote'; clientId: string; targetId: string; voteRound: number }
   | { kind: 'uc_whiteboard_guess'; clientId: string; guess: string }
+  | ({ kind: 'card_hand_sync'; hostToken: string } & CardHandSync)
+  | { kind: 'card_action'; clientId: string; dealId: number; action: CardAction }
 
 export interface BuzzEntry {
   clientId: string
@@ -324,6 +327,18 @@ export function hasSupabaseConfig(): boolean {
   return readSupabaseEnv() !== null
 }
 
+function isCardAction(value: unknown): value is CardAction {
+  if (!value || typeof value !== 'object') return false
+  const action = value as Record<string, unknown>
+  if (action.type === 'pick') return Number.isInteger(action.pile)
+  if (action.type === 'draw') return Number.isInteger(action.have)
+  return (
+    action.type === 'reveal' &&
+    Array.isArray(action.cardIds) &&
+    action.cardIds.every((id) => typeof id === 'string')
+  )
+}
+
 export function isRoomMessage(value: unknown): value is RoomMessage {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
@@ -412,6 +427,20 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   }
   if (record.kind === 'uc_whiteboard_guess') {
     return typeof record.clientId === 'string' && typeof record.guess === 'string'
+  }
+  if (record.kind === 'card_hand_sync') {
+    return (
+      typeof record.hostToken === 'string' &&
+      typeof record.dealId === 'number' &&
+      Boolean(record.hands && typeof record.hands === 'object')
+    )
+  }
+  if (record.kind === 'card_action') {
+    return (
+      typeof record.clientId === 'string' &&
+      typeof record.dealId === 'number' &&
+      isCardAction(record.action)
+    )
   }
   return false
 }

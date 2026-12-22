@@ -10,12 +10,14 @@ import type {
   BullsAndCowsProjectorState,
   GuessEntry,
 } from './games/bulls-and-cows/types'
-import {
-  emitUcAction,
-  emitUcRoster,
-  emitUcSyncRequest,
-  registerUcHostBridge,
-} from './games/undercover/bridge'
+import { emitCardAction } from './games/card-dealer/bridge'
+import { CardDealerViewerPanel } from './games/card-dealer/components/CardDealerViewerPanel'
+import type {
+  CardAction,
+  CardProjectorState,
+  HandCard,
+} from './games/card-dealer/types'
+import { emitUcAction } from './games/undercover/bridge'
 import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
 import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
 import type {
@@ -27,11 +29,17 @@ import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import {
   BULLS_AND_COWS_GAME_ID,
+  CARD_DEALER_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
   UNDERCOVER_GAME_ID,
 } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
+import {
+  emitHostRoster,
+  emitRoomSyncRequest,
+  registerHostRoom,
+} from './platform/hostRoom'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
@@ -427,6 +435,11 @@ function ProjectorRouter({
     dealId: number
     assignment: UcAssignment | null
   }>({ dealId: 0, assignment: null })
+  const [cardHand, setCardHand] = useState<{
+    dealId: number
+    memberId: string | null
+    cards: HandCard[] | null
+  }>({ dealId: 0, memberId: null, cards: null })
   const [clientId] = useState<string>(getOrCreateClientId)
   const isScreenView = resolveIsScreenView()
   // Isolate room viewer/screen BroadcastChannel from the Host's default channel
@@ -637,6 +650,14 @@ function ProjectorRouter({
           dealId: msg.dealId,
           assignment: ownId ? (msg.assignments[ownId] ?? null) : null,
         })
+      } else if (msg.kind === 'card_hand_sync') {
+        // Same rule: never keep another player's hand
+        const ownId = claimedMemberIdRef.current
+        setCardHand({
+          dealId: msg.dealId,
+          memberId: ownId,
+          cards: ownId ? (msg.hands[ownId] ?? null) : null,
+        })
       }
     })
 
@@ -758,6 +779,13 @@ function ProjectorRouter({
     [clientId],
   )
 
+  const handleCardAction = useCallback(
+    (dealId: number, action: CardAction) => {
+      transportRef.current?.send({ kind: 'card_action', clientId, dealId, action })
+    },
+    [clientId],
+  )
+
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
   const bacState =
     projectedGameId === BULLS_AND_COWS_GAME_ID
@@ -786,6 +814,18 @@ function ProjectorRouter({
       (!roster?.draw || roster.draw.phase === 'idle') &&
       ucState &&
       (ucState.phase !== 'lobby' || ucState.entry) &&
+      claimedMember,
+  )
+  const cardState =
+    projectedGameId === CARD_DEALER_GAME_ID
+      ? ((lastStateByGame[CARD_DEALER_GAME_ID] as CardProjectorState | undefined) ?? null)
+      : null
+  const showCardPanel = Boolean(
+    !isScreenView &&
+      !roster?.showPodium &&
+      (!roster?.draw || roster.draw.phase === 'idle') &&
+      cardState &&
+      cardState.phase !== 'lobby' &&
       claimedMember,
   )
   const bacTeamSolved = Boolean(
@@ -898,6 +938,20 @@ function ProjectorRouter({
             onGuess={handleUcGuess}
           />
         )}
+        {showCardPanel && cardState && claimedMember && (
+          <CardDealerViewerPanel
+            // A new deal, or looking being switched off and on, turns every card face down again
+            key={`${cardState.dealId}-${cardState.canPeek}`}
+            state={cardState}
+            memberId={claimedMember.id}
+            hand={
+              cardHand.dealId === cardState.dealId && cardHand.memberId === claimedMember.id
+                ? cardHand.cards
+                : null
+            }
+            onAction={(action) => handleCardAction(cardState.dealId, action)}
+          />
+        )}
         {!isScreenView &&
           !roster?.showPodium &&
           (!roster?.draw || roster.draw.phase === 'idle') && (
@@ -950,7 +1004,7 @@ function App({
 
   const broadcastRoster = useCallback((nextRoster: RosterState) => {
     rosterRef.current = nextRoster
-    emitUcRoster(nextRoster)
+    emitHostRoster(nextRoster)
     setClaimedCount(
       nextRoster.members.filter((m) => Boolean(m.claimedByClientId)).length,
     )
@@ -1024,19 +1078,14 @@ function App({
         })
       },
     })
-    registerUcHostBridge({
+    registerHostRoom({
       getRoster: () => rosterRef.current,
       applyRosterCommands: (commands) => {
         if (!rosterRef.current || commands.length === 0) return
         broadcastRoster(commands.reduce(applyRosterCommand, rosterRef.current))
       },
-      sendDealSync: (dealId, assignments) => {
-        roomTransportRef.current?.send({
-          kind: 'uc_deal_sync',
-          hostToken: hostTokenRef.current,
-          dealId,
-          assignments,
-        })
+      sendPrivate: (message) => {
+        roomTransportRef.current?.send({ ...message, hostToken: hostTokenRef.current })
       },
     })
     registerVoteHostBridge({
@@ -1057,7 +1106,7 @@ function App({
     return () => {
       registerVoteHostBridge(null)
       registerBacHostBridge(null)
-      registerUcHostBridge(null)
+      registerHostRoom(null)
     }
   }, [broadcastRoster, viewMode])
 
@@ -1090,7 +1139,7 @@ function App({
       hostTokenRef.current = token
       roomTransportRef.current = transport
       rosterRef.current = initialRoster
-      emitUcRoster(initialRoster)
+      emitHostRoster(initialRoster)
       emitVoteRoomOpened()
       setHostRoomId(nextRoomId)
       setBuzzEntries([])
@@ -1117,7 +1166,7 @@ function App({
             open: buzzOpenRef.current,
           })
           emitBacSyncRequest()
-          emitUcSyncRequest()
+          emitRoomSyncRequest()
           if (rosterRef.current) {
             transport.send({
               kind: 'roster_sync',
@@ -1144,7 +1193,7 @@ function App({
             open: buzzOpenRef.current,
           })
           emitBacSyncRequest()
-          emitUcSyncRequest()
+          emitRoomSyncRequest()
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
           if (!current) return
@@ -1245,6 +1294,8 @@ function App({
           })
         } else if (msg.kind === 'uc_whiteboard_guess') {
           emitUcAction({ type: 'guess', clientId: msg.clientId, guess: msg.guess })
+        } else if (msg.kind === 'card_action') {
+          emitCardAction({ clientId: msg.clientId, dealId: msg.dealId, action: msg.action })
         }
       })
     },
@@ -1257,7 +1308,7 @@ function App({
     roomTransportRef.current = null
     hostTokenRef.current = ''
     rosterRef.current = null
-    emitUcRoster(null)
+    emitHostRoster(null)
     setClaimedCount(0)
     setHostRoomId(null)
     setRoomStatus('idle')

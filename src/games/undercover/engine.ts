@@ -1,3 +1,4 @@
+import { type Rng, shuffle } from '../../platform/math'
 import type {
   UcAssignment,
   UcCandidate,
@@ -12,19 +13,8 @@ import type {
   UndercoverProjectorState,
 } from './types'
 
-type Rng = () => number
-
 export const MIN_PLAYERS = 4
 export const UNDERCOVER_COUNT_OPTIONS: readonly UndercoverCount[] = [1, 2, 3]
-
-export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
-  const out = [...items]
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}
 
 /** 4–6 → 1 臥底；7–12 → 2；13+ → 3。白板預設不加（主持人手動開）。 */
 export function suggestRoleConfig(playerCount: number): UcRoleConfig {

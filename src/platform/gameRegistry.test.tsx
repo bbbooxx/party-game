@@ -27,6 +27,7 @@ describe('Platform game registry & navigation', () => {
       '頭尾拼字',
       '選我正解',
       '誰是臥底',
+      '發牌員',
     ])
 
     for (const game of PARTY_GAMES) {
@@ -61,6 +62,7 @@ describe('Platform game registry & navigation', () => {
       '頭尾拼字',
       '選我正解',
       '誰是臥底',
+      '發牌員',
     ])
   })
 })

@@ -13,27 +13,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { UNDERCOVER_GAME_ID } from '../../platform/games'
+import {
+  closeRoomOverlays,
+  getHostRoom,
+  subscribeHostRoster,
+  subscribeRoomSyncRequest,
+} from '../../platform/hostRoom'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import type { RosterState } from '../../platform/roomRoster'
 import type { RosterCommand } from '../../platform/roomSync'
-import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
   type SyncChannel,
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
+import { ToggleRow } from '../../platform/ToggleRow'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
-import {
-  getUcHostBridge,
-  hasUcPlayed,
-  markUcPlayed,
-  subscribeUcAction,
-  subscribeUcRoster,
-  subscribeUcSyncRequest,
-} from './bridge'
+import { hasUcPlayed, markUcPlayed, subscribeUcAction } from './bridge'
 import { RepresentativeCard } from './components/RepresentativeCard'
 import { UndercoverStage } from './components/UndercoverStage'
 import {
@@ -104,46 +103,11 @@ function getLineupTotal(lineup: Lineup | null): number {
   return lineup ? lineup.count * Math.max(1, lineup.teams.length) : 0
 }
 
-function ToggleRow({
-  label,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  disabled?: boolean
-  onChange: (next: boolean) => void
-}) {
-  return (
-    <label
-      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider ${
-        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-      }`}
-      style={{
-        backgroundColor: PAPER_THEME.pageBackground,
-        borderColor: PAPER_THEME.frameInnerGold,
-      }}
-    >
-      <span>{label}</span>
-      <input
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-        className="peer sr-only"
-      />
-      <SwitchTrack checked={checked} />
-    </label>
-  )
-}
-
 export function UndercoverApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: UndercoverAppProps) {
   const [roster, setRoster] = useState<RosterState | null>(
-    () => getUcHostBridge()?.getRoster() ?? null,
+    () => getHostRoom()?.getRoster() ?? null,
   )
   const candidates = useMemo(() => toCandidates(roster), [roster])
 
@@ -213,7 +177,7 @@ export function UndercoverApp({
     // Every way to win passes here exactly once; 結束揭曉 has no winner and scores nothing
     const { winner } = next
     if (isScoredRef.current && winner && prev.phase !== 'finished' && next.phase === 'finished') {
-      getUcHostBridge()?.applyRosterCommands(
+      getHostRoom()?.applyRosterCommands(
         next.players
           .filter((p) => p.role === winner)
           .map((p) => ({
@@ -261,7 +225,7 @@ export function UndercoverApp({
 
   useEffect(
     () =>
-      subscribeUcRoster((next) => {
+      subscribeHostRoster((next) => {
         setRoster(next)
         if (next) {
           setSignupClientIds((prev) =>
@@ -332,14 +296,18 @@ export function UndercoverApp({
   const sendDealSync = useCallback(() => {
     const current = gameRef.current
     if (current.dealId === 0 || current.phase === 'lobby') return
-    getUcHostBridge()?.sendDealSync(current.dealId, toAssignments(current))
+    getHostRoom()?.sendPrivate({
+      kind: 'uc_deal_sync',
+      dealId: current.dealId,
+      assignments: toAssignments(current),
+    })
   }, [])
 
   useEffect(() => {
     sendDealSync()
   }, [game.dealId, sendDealSync])
 
-  useEffect(() => subscribeUcSyncRequest(sendDealSync), [sendDealSync])
+  useEffect(() => subscribeRoomSyncRequest(sendDealSync), [sendDealSync])
 
   // Authoritative handling of phone actions
   useEffect(
@@ -348,7 +316,7 @@ export function UndercoverApp({
         const current = gameRef.current
         const playerId =
           current.players.find((p) => p.clientId === action.clientId)?.id ??
-          getUcHostBridge()
+          getHostRoom()
             ?.getRoster()
             ?.members.find((m) => m.claimedByClientId === action.clientId)?.id
         if (!playerId) return
@@ -380,16 +348,9 @@ export function UndercoverApp({
     : '請先開啟「裝置互動」房間，讓玩家用手機加入'
 
   const isDrawShown = Boolean(roster?.draw && roster.draw.phase !== 'idle')
-  /** The draw animation and the podium cover the phone panel, so steps that need phones close them. */
-  const closeOverlays = () => {
-    const commands: RosterCommand[] = []
-    if (isDrawShown) commands.push({ action: 'close_draw' })
-    if (roster?.showPodium) commands.push({ action: 'set_show_podium', showPodium: false })
-    getUcHostBridge()?.applyRosterCommands(commands)
-  }
 
   const handleDrawReps = () => {
-    const bridge = getUcHostBridge()
+    const bridge = getHostRoom()
     if (!roster || !emptyLineup || drawBlocker || !bridge) return
     const command: RosterCommand = {
       action: 'run_draw',
@@ -411,7 +372,7 @@ export function UndercoverApp({
 
   const handleRefillReps = () => {
     if (!roster || !lineup) return
-    closeOverlays()
+    closeRoomOverlays()
     const order = getDrawOrder(roster, signupIds, hasUcPlayed)
     setLineup({
       ...lineup,
@@ -422,21 +383,21 @@ export function UndercoverApp({
   const handleAddRep = (memberId: string) => {
     const member = roster?.members.find((m) => m.id === memberId)
     if (!shownLineup || !member) return
-    closeOverlays()
+    closeRoomOverlays()
     setLineup({ ...shownLineup, members: [...picked, member] })
     setExcludedIds((prev) => prev.filter((id) => id !== memberId))
   }
 
   const handleRemoveRep = (memberId: string) => {
     if (!lineup) return
-    closeOverlays()
+    closeRoomOverlays()
     setLineup({ ...lineup, members: picked.filter((m) => m.id !== memberId) })
     setExcludedIds((prev) => [...prev, memberId])
   }
 
   const handleChangeEntryMode = (next: UcEntryMode) => {
     if (next === entryMode) return
-    closeOverlays()
+    closeRoomOverlays()
     resetReps()
     setEntryMode(next)
   }
@@ -444,7 +405,7 @@ export function UndercoverApp({
   const handleDeal = () => {
     if (dealBlocker) return
     const words = (!hostPlaying && customWords) || pickWordPair(gameRef.current.words)
-    closeOverlays()
+    closeRoomOverlays()
     markUcPlayed(participants)
     isScoredRef.current = isRepMode
     commit((s) => dealGame({ ...s, revealRoleOnOut }, participants, words, roleConfig))
@@ -453,7 +414,7 @@ export function UndercoverApp({
 
   // Keep dealId / voteRound monotonic (stale phone messages are dropped) and last words (avoid repeats)
   const handleNewGame = () => {
-    closeOverlays()
+    closeRoomOverlays()
     resetReps()
     commit((s) => ({
       ...createLobbyState(revealRoleOnOut),
@@ -668,14 +629,14 @@ export function UndercoverApp({
           isDrawShown={isDrawShown}
           onCountChange={(count) => {
             if (count === shownLineup.count) return
-            closeOverlays()
+            closeRoomOverlays()
             setManualRepCount(count)
             setLineup(null)
             setExcludedIds([])
           }}
           onDraw={handleDrawReps}
           onRefill={handleRefillReps}
-          onCloseDraw={closeOverlays}
+          onCloseDraw={closeRoomOverlays}
           onAdd={handleAddRep}
           onRemove={handleRemoveRep}
         />
