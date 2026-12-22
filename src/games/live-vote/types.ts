@@ -88,8 +88,10 @@ export type LiveVoteProjectorState =
       eliminatedIds?: string[]
       /** 淘汰制 with an answer only */
       elimination?: EliminationResult
-      /** Fastest first; empty when nobody in the room earned points */
-      awards: QuizAward[]
+      /** Fastest first. Optional: a host page still on an older build does not send it */
+      awards?: QuizAward[]
+      /** Clients whose counted answer is correct; the phone's own memory may differ */
+      correctIds?: string[]
       /** Present only when host enables 公開投票名單 */
       votersByOption?: string[][]
     })

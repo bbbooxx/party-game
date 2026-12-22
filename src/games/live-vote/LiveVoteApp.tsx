@@ -132,6 +132,8 @@ export function LiveVoteApp({
     bank[0]?.options ?? BLANK_OPTIONS,
   )
   const [points, setPoints] = useState(bank[0]?.points ?? 1)
+  /** Time is up but answers may still be in flight: 截止並揭曉 waits for them. */
+  const [isCollecting, setIsCollecting] = useState(false)
   const [stageState, setStageState] = useState<LiveVoteProjectorState>({
     mode: 'standby',
   })
@@ -145,8 +147,10 @@ export function LiveVoteApp({
   const roundSeqRef = useRef(0)
   /** Answers of the open round, frozen at 開放投票 and kept off the wire until reveal. */
   const correctIndicesRef = useRef<number[]>([])
-  /** Epoch ms when the open question closes; null = no limit. */
+  /** Epoch ms when the open question closes; null = no limit, or paused. */
   const deadlineRef = useRef<number | null>(null)
+  /** Time left while 同步投影 is off: nobody can see the question, so the clock stops. */
+  const pausedMsRef = useRef<number | null>(null)
   /** Players in the room at 開放投票; later joiners are not out for staying silent. */
   const openedWithRef = useRef<ReadonlySet<string>>(new Set())
   /** Everyone who took part since the last reset, to tell a winner from a solo player. */
@@ -176,6 +180,13 @@ export function LiveVoteApp({
     const next = !isProjectingRef.current
     isProjectingRef.current = next
     setIsProjecting(next)
+    if (next && pausedMsRef.current !== null) {
+      deadlineRef.current = Date.now() + pausedMsRef.current
+      pausedMsRef.current = null
+    } else if (!next && deadlineRef.current !== null && deadlineRef.current > Date.now()) {
+      pausedMsRef.current = deadlineRef.current - Date.now()
+      deadlineRef.current = null
+    }
     if (!next || stageStateRef.current.mode === 'standby') {
       channelRef.current?.postMessage({
         type: 'SET_STANDBY',
@@ -248,9 +259,12 @@ export function LiveVoteApp({
     }
   }, [broadcastState, channelName])
 
-  const votingRoundId = stageState.mode === 'voting' ? stageState.roundId : null
+  const timedRoundId =
+    stageState.mode === 'voting' && stageState.remainingSeconds !== undefined
+      ? stageState.roundId
+      : null
   useEffect(() => {
-    if (votingRoundId === null || deadlineRef.current === null) return
+    if (timedRoundId === null) return
     // Derived from the deadline, so a throttled background tab still ends on time
     const timer = window.setInterval(() => {
       const current = stageStateRef.current
@@ -262,10 +276,16 @@ export function LiveVoteApp({
       if (remainingSeconds !== current.remainingSeconds) {
         broadcastState({ ...current, remainingSeconds })
       }
-      if (remainingSeconds === 0) window.clearInterval(timer)
+      if (remainingSeconds > 0) return
+      const inGrace = Date.now() <= deadlineRef.current + LATE_VOTE_GRACE_MS
+      setIsCollecting(inGrace)
+      if (!inGrace) window.clearInterval(timer)
     }, 200)
-    return () => window.clearInterval(timer)
-  }, [broadcastState, votingRoundId])
+    return () => {
+      window.clearInterval(timer)
+      setIsCollecting(false)
+    }
+  }, [broadcastState, timedRoundId])
 
   const resetElimination = useCallback(() => {
     setEliminatedIds(new Set())
@@ -295,7 +315,8 @@ export function LiveVoteApp({
         elimination?: EliminationResult
         points?: number
         speedBonus?: boolean
-        awards: QuizAward[]
+        awards?: QuizAward[]
+        correctIds?: string[]
       },
       includeVoters: boolean,
     ): LiveVoteProjectorState => {
@@ -313,6 +334,7 @@ export function LiveVoteApp({
         totalVotes: result.totalVotes,
         correctIndices: correctIndicesRef.current,
         awards: base.awards,
+        correctIds: base.correctIds,
         ...(base.points ? { points: base.points } : {}),
         ...(base.speedBonus ? { speedBonus: true } : {}),
         ...(base.eliminatedIds ? { eliminatedIds: base.eliminatedIds } : {}),
@@ -343,7 +365,10 @@ export function LiveVoteApp({
       (getVoteHostBridge()?.getPlayers() ?? []).map((p) => p.clientId),
     )
     for (const id of openedWithRef.current) matchIdsRef.current.add(id)
-    deadlineRef.current = answerSeconds > 0 ? Date.now() + answerSeconds * 1000 : null
+    const limitMs = answerSeconds > 0 ? answerSeconds * 1000 : null
+    const canStartClock = limitMs !== null && isProjectingRef.current
+    deadlineRef.current = canStartClock ? Date.now() + limitMs : null
+    pausedMsRef.current = canStartClock ? null : limitMs
     broadcastState({
       mode: 'voting',
       roundId: roundSeqRef.current,
@@ -360,7 +385,7 @@ export function LiveVoteApp({
 
   const handleRevealVote = () => {
     const current = stageStateRef.current
-    if (current.mode !== 'voting') return
+    if (current.mode !== 'voting' || isCollecting) return
     // Score and eliminate here only: this runs once per round, unlike rebuilding the revealed state
     const winners = getCorrectClientIds(
       votesByClientRef.current,
@@ -391,13 +416,16 @@ export function LiveVoteApp({
       setEliminatedIds(nextOut)
       broadcastState(
         buildRevealedState(
-          { ...current, eliminatedIds: [...nextOut], elimination, awards },
+          { ...current, eliminatedIds: [...nextOut], elimination, awards, correctIds: winners },
           showVoterNamesRef.current,
         ),
       )
     } else {
       broadcastState(
-        buildRevealedState({ ...current, awards }, showVoterNamesRef.current),
+        buildRevealedState(
+          { ...current, awards, correctIds: winners },
+          showVoterNamesRef.current,
+        ),
       )
     }
     if (awards.length > 0) getVoteHostBridge()?.awardPoints(awards)
@@ -506,10 +534,11 @@ export function LiveVoteApp({
           <>
             <ActionButton
               variant="primary"
+              disabled={isCollecting}
               onClick={handleRevealVote}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>截止並揭曉</span>
+              <span>{isCollecting ? '收票中…' : '截止並揭曉'}</span>
             </ActionButton>
             <ActionButton
               onClick={handleResetStandby}
@@ -529,6 +558,12 @@ export function LiveVoteApp({
           </ActionButton>
         )}
       </div>
+
+      {stageState.mode === 'voting' && !isProjecting && Boolean(stageState.remainingSeconds) && (
+        <p role="note" className="text-center text-xs" style={{ color: PAPER_THEME.danger }}>
+          「同步投影」已關閉，倒數暫停中
+        </p>
+      )}
 
       {/* Spoiler-free progress: never shows the question or its answer */}
       {(bank.length > 0 || !isReadyToOpen) && !isVoting && (

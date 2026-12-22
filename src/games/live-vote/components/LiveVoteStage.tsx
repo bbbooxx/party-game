@@ -73,13 +73,46 @@ export function LiveVoteStage({
     ...(state.points && state.points > 1 ? [`${state.points} 分`] : []),
     ...(state.speedBonus ? ['搶快'] : []),
   ].join('・')
-  const fastest = isRevealed ? state.awards.filter((a) => a.bonus > 0) : []
-  const earned = isRevealed
-    ? (state.awards.find((a) => a.clientId === clientId)?.points ?? 0)
-    : 0
+  const awards = isRevealed ? (state.awards ?? []) : []
+  const fastest = awards.filter((a) => a.bonus > 0)
+  const earned = awards.find((a) => a.clientId === clientId)?.points ?? 0
+  const pickedCorrect =
+    isRevealed &&
+    selectedOptionIndex !== null &&
+    state.correctIndices.includes(selectedOptionIndex)
+  // The host's record wins: this phone may have reloaded, or its answer arrived too late
+  const isCorrect =
+    isRevealed && state.correctIds && clientId
+      ? state.correctIds.includes(clientId)
+      : pickedCorrect
+  const isTooLate = pickedCorrect && !isCorrect
   const elimination = isRevealed ? state.elimination : undefined
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
+
+  const getFooterText = (): string => {
+    if (isTooLate) {
+      return isWatching ? '答案太晚送達，未計入，你已被淘汰' : '答案太晚送達，未計入'
+    }
+    if (isWatching) return '你已被淘汰，請繼續觀戰'
+    if (isRevealed) {
+      if (isCorrect) {
+        const praise = elimination ? '答對了，晉級！' : '答對了！'
+        return earned > 0 ? `${praise}+${earned} 分` : praise
+      }
+      if (state.totalVotes === 0) return '本輪尚無人投票'
+      if (hasAnswer && selectedOptionIndex !== null) return '答錯了，下一題加油'
+      return state.votersByOption ? '投票結果與名單已公開' : '投票結果已揭曉（匿名）'
+    }
+    const picked =
+      selectedOptionIndex !== null ? VOTE_OPTION_LABELS[selectedOptionIndex] : null
+    if (isTimeUp) {
+      return picked ? `已選擇選項 ${picked}，等待主持人揭曉` : '作答已截止，等待主持人揭曉'
+    }
+    if (!canInteract) return '觀眾請於手機輸入暱稱並點擊選項投票'
+    if (!hasVoterName) return '請先在下方輸入暱稱即可點擊投票'
+    return picked ? `已選擇選項 ${picked}（截止前可點擊改選）` : '點擊上方選項投票'
+  }
 
   return (
     <StageFrame
@@ -180,17 +213,17 @@ export function LiveVoteStage({
               if (isRevealed) {
                 const count = state.counts[idx] ?? 0
                 const pct = state.percentages[idx] ?? 0
-                const isCorrect = state.correctIndices.includes(idx)
+                const isAnswer = state.correctIndices.includes(idx)
                 const voters = state.votersByOption?.[idx]
                 return (
                   <div
                     key={`${letter}-${idx}`}
                     data-testid={`vote-result-${idx}`}
-                    data-correct={isCorrect ? 'true' : 'false'}
+                    data-correct={isAnswer ? 'true' : 'false'}
                     className="relative overflow-hidden rounded-xl border px-3 py-2 sm:px-4 sm:py-2.5"
                     style={{
                       backgroundColor: PAPER_THEME.pageBackground,
-                      borderColor: isCorrect
+                      borderColor: isAnswer
                         ? PAPER_THEME.frameOuter
                         : PAPER_THEME.frameInnerGold,
                     }}
@@ -201,7 +234,7 @@ export function LiveVoteStage({
                       className="absolute inset-y-0 left-0 transition-all duration-500"
                       style={{
                         width: `${pct}%`,
-                        backgroundColor: isCorrect
+                        backgroundColor: isAnswer
                           ? 'rgba(47, 59, 82, 0.18)'
                           : 'rgba(214, 194, 143, 0.25)',
                       }}
@@ -212,10 +245,10 @@ export function LiveVoteStage({
                           <span
                             className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-semibold"
                             style={{
-                              backgroundColor: isCorrect
+                              backgroundColor: isAnswer
                                 ? PAPER_THEME.frameOuter
                                 : PAPER_THEME.canvasBackground,
-                              color: isCorrect
+                              color: isAnswer
                                 ? PAPER_THEME.canvasBackground
                                 : PAPER_THEME.inkDefault,
                             }}
@@ -223,7 +256,7 @@ export function LiveVoteStage({
                             {letter}
                           </span>
                           <span className="truncate tracking-wider">{label}</span>
-                          {isCorrect && (
+                          {isAnswer && (
                             <CircleCheck
                               className="h-4 w-4 shrink-0"
                               style={{ color: '#2F6B3A' }}
@@ -334,29 +367,7 @@ export function LiveVoteStage({
           className="text-center text-xs tracking-wider"
           style={{ color: PAPER_THEME.inkMuted }}
         >
-          {isWatching
-            ? '你已被淘汰，請繼續觀戰'
-            : isTimeUp
-              ? selectedOptionIndex !== null
-                ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}，等待主持人揭曉`
-                : '作答已截止，等待主持人揭曉'
-            : isRevealed
-              ? state.totalVotes === 0
-                ? '本輪尚無人投票'
-                : hasAnswer && selectedOptionIndex !== null
-                  ? state.correctIndices.includes(selectedOptionIndex)
-                    ? `${elimination ? '答對了，晉級！' : '答對了！'}${earned > 0 ? `+${earned} 分` : ''}`
-                    : '答錯了，下一題加油'
-                  : state.votersByOption
-                    ? '投票結果與名單已公開'
-                    : '投票結果已揭曉（匿名）'
-              : canInteract
-                ? !hasVoterName
-                  ? '請先在下方輸入暱稱即可點擊投票'
-                  : selectedOptionIndex !== null
-                    ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}（截止前可點擊改選）`
-                    : '點擊上方選項投票'
-                : '觀眾請於手機輸入暱稱並點擊選項投票'}
+          {getFooterText()}
         </p>
       </div>
     </StageFrame>

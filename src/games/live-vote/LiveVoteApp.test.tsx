@@ -4,7 +4,9 @@ import App from '../../App'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import { getTeamTotalScore } from '../../platform/roomRoster'
 import { createMockRoomHub, type RoomMessage } from '../../platform/roomSync'
+import { LiveVoteStage, type LiveVoteStageProps } from './components/LiveVoteStage'
 import { LiveVoteApp } from './LiveVoteApp'
+import type { LiveVoteProjectorState } from './types'
 
 class MockBroadcastChannel {
   static channels = new Map<string, Set<MockBroadcastChannel>>()
@@ -501,6 +503,8 @@ describe('LiveVoteApp & remote room voting', () => {
 
       act(() => vi.advanceTimersByTime(6000))
       expect(screen.getByTestId('live-vote-countdown')).toHaveTextContent('時間到')
+      // An answer is still on its way, so the host cannot reveal over it
+      expect(screen.getByRole('button', { name: '收票中…' })).toBeDisabled()
       vote('in-flight')
       expect(screen.getByTestId('live-vote-total')).toHaveTextContent('已截止 · 已收 2 票')
       act(() => vi.advanceTimersByTime(2000))
@@ -513,5 +517,62 @@ describe('LiveVoteApp & remote room voting', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('stops the clock while 同步投影 is off, including when opened that way', () => {
+    window.localStorage.setItem('party-game-quiz-bank', '# 一\n1. 甲\n2*. 乙')
+    vi.useFakeTimers()
+    try {
+      render(<LiveVoteApp channelName="quiz-pause" />)
+      const toggle = () => fireEvent.click(screen.getByRole('checkbox', { name: '同步投影' }))
+      const clock = () => screen.getByTestId('live-vote-countdown')
+      fireEvent.click(screen.getByRole('button', { name: '10 秒' }))
+      toggle()
+      fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
+      act(() => vi.advanceTimersByTime(20_000))
+      expect(clock()).toHaveTextContent('10 秒')
+      expect(screen.getByRole('note')).toHaveTextContent('倒數暫停中')
+      toggle()
+      act(() => vi.advanceTimersByTime(3000))
+      expect(clock()).toHaveTextContent('7 秒')
+      toggle()
+      act(() => vi.advanceTimersByTime(20_000))
+      expect(clock()).toHaveTextContent('7 秒')
+      toggle()
+      act(() => vi.advanceTimersByTime(7000))
+      expect(clock()).toHaveTextContent('時間到')
+      act(() => vi.advanceTimersByTime(2000))
+      expect(screen.getByRole('button', { name: /截止並揭曉/ })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('phone result follows the host record, and survives a host on an older build', () => {
+    const revealed: LiveVoteProjectorState = {
+      mode: 'revealed',
+      roundId: 1,
+      question: '一',
+      options: ['甲', '乙'],
+      counts: [0, 1],
+      percentages: [0, 100],
+      totalVotes: 1,
+      correctIndices: [1],
+    }
+    const award = { clientId: 'me', name: '我', points: 6, bonus: 3 }
+    const show = (props: Partial<LiveVoteStageProps>) =>
+      render(<LiveVoteStage state={revealed} variant="projector" clientId="me" {...props} />)
+
+    // Older host: no awards or correctIds
+    const old = show({ selectedOptionIndex: 1 })
+    expect(screen.getByText('答對了！')).toBeInTheDocument()
+    old.unmount()
+    // Reloaded phone forgot its choice
+    const reloaded = show({ state: { ...revealed, awards: [award], correctIds: ['me'] } })
+    expect(screen.getByText('答對了！+6 分')).toBeInTheDocument()
+    reloaded.unmount()
+    // Tapped the answer, but it reached the host after the deadline
+    show({ state: { ...revealed, awards: [], correctIds: ['x'] }, selectedOptionIndex: 1 })
+    expect(screen.getByText('答案太晚送達，未計入')).toBeInTheDocument()
   })
 })
