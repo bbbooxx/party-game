@@ -73,6 +73,15 @@ const BLANK_OPTIONS: QuizOption[] = [
   { text: '', correct: false },
 ]
 
+const ANSWER_SECONDS_OPTIONS = [
+  { value: 0, label: '不限' },
+  { value: 10, label: '10 秒' },
+  { value: 20, label: '20 秒' },
+  { value: 30, label: '30 秒' },
+]
+/** Answers tapped just before 0 are still in flight when the host's clock hits it. */
+const LATE_VOTE_GRACE_MS = 1500
+
 const BANK_PLACEHOLDER = `# 台灣最高的山是？
 1. 雪山
 2. 合歡山
@@ -97,6 +106,7 @@ export function LiveVoteApp({
 }: LiveVoteAppProps) {
   const [quizMode, setQuizMode] = useState<QuizMode>('score')
   const [eliminatedIds, setEliminatedIds] = useState<ReadonlySet<string>>(new Set())
+  const [answerSeconds, setAnswerSeconds] = useState(0)
   const [showVoterNames, setShowVoterNames] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
@@ -128,6 +138,8 @@ export function LiveVoteApp({
   const roundSeqRef = useRef(0)
   /** Answers of the open round, frozen at 開放投票 and kept off the wire until reveal. */
   const correctIndicesRef = useRef<number[]>([])
+  /** Epoch ms when the open question closes; null = no limit. */
+  const deadlineRef = useRef<number | null>(null)
   /** Players in the room at 開放投票; later joiners are not out for staying silent. */
   const openedWithRef = useRef<ReadonlySet<string>>(new Set())
   /** Everyone who took part since the last reset, to tell a winner from a solo player. */
@@ -195,6 +207,12 @@ export function LiveVoteApp({
         if (current.mode !== 'voting' || current.roundId !== message.roundId) {
           return
         }
+        if (
+          deadlineRef.current !== null &&
+          Date.now() > deadlineRef.current + LATE_VOTE_GRACE_MS
+        ) {
+          return
+        }
         // Players who are out may still join plain polls
         if (current.hasAnswer && current.eliminatedIds?.includes(message.clientId)) return
         const nextVotes = recordClientVote(
@@ -222,6 +240,25 @@ export function LiveVoteApp({
       }
     }
   }, [broadcastState, channelName])
+
+  const votingRoundId = stageState.mode === 'voting' ? stageState.roundId : null
+  useEffect(() => {
+    if (votingRoundId === null || deadlineRef.current === null) return
+    // Derived from the deadline, so a throttled background tab still ends on time
+    const timer = window.setInterval(() => {
+      const current = stageStateRef.current
+      if (current.mode !== 'voting' || deadlineRef.current === null) return
+      const remainingSeconds = Math.max(
+        0,
+        Math.ceil((deadlineRef.current - Date.now()) / 1000),
+      )
+      if (remainingSeconds !== current.remainingSeconds) {
+        broadcastState({ ...current, remainingSeconds })
+      }
+      if (remainingSeconds === 0) window.clearInterval(timer)
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [broadcastState, votingRoundId])
 
   const resetElimination = useCallback(() => {
     setEliminatedIds(new Set())
@@ -292,6 +329,7 @@ export function LiveVoteApp({
       (getVoteHostBridge()?.getPlayers() ?? []).map((p) => p.clientId),
     )
     for (const id of openedWithRef.current) matchIdsRef.current.add(id)
+    deadlineRef.current = answerSeconds > 0 ? Date.now() + answerSeconds * 1000 : null
     broadcastState({
       mode: 'voting',
       roundId: roundSeqRef.current,
@@ -299,6 +337,7 @@ export function LiveVoteApp({
       options: cleanedOptions.map((option) => option.text),
       totalVotes: 0,
       hasAnswer: correctIndicesRef.current.length > 0,
+      ...(answerSeconds > 0 ? { remainingSeconds: answerSeconds } : {}),
       ...(quizMode === 'elimination' ? { eliminatedIds: [...eliminatedIds] } : {}),
     })
   }
@@ -492,7 +531,7 @@ export function LiveVoteApp({
             : stageState.mode === 'standby'
               ? '待機中'
               : stageState.mode === 'voting'
-                ? `投票進行中・已收 ${stageState.totalVotes} 票`
+                ? `${stageState.remainingSeconds === 0 ? '作答已截止' : '投票進行中'}・已收 ${stageState.totalVotes} 票`
                 : `已揭曉・共 ${stageState.totalVotes} 票`
         }
         isFullscreen={isFullscreen}
@@ -534,6 +573,13 @@ export function LiveVoteApp({
             </ActionButton>
           </div>
         )}
+        <ModeToggleBar
+          label="作答時間"
+          value={answerSeconds}
+          disabled={isVoting}
+          onChange={setAnswerSeconds}
+          options={ANSWER_SECONDS_OPTIONS}
+        />
         {/* Public voter names toggle */}
         <div className="border-t pt-3" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
           <label

@@ -49,6 +49,8 @@ export type LiveVoteProjectorState =
       totalVotes: number
       /** Only whether an answer exists; which one stays on the host until reveal. */
       hasAnswer: boolean
+      /** Timed questions only, ticked by the host; 0 = answers closed, waiting for the reveal */
+      remainingSeconds?: number
       /** 淘汰制 only: clients already out, who may just watch */
       eliminatedIds?: string[]
     }

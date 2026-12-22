@@ -1,4 +1,5 @@
 import { Check, CircleCheck } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
@@ -25,6 +26,16 @@ export function LiveVoteStage({
   onCastVote,
 }: LiveVoteStageProps) {
   const isProjector = variant === 'projector'
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // On phones the list can be taller than the square stage: bring the answer into view.
+  // scrollTop instead of scrollIntoView, which would also move the page.
+  useEffect(() => {
+    const list = listRef.current
+    const answer = list?.querySelector<HTMLElement>('[data-correct="true"]')
+    if (!list || !answer) return
+    list.scrollTop = answer.offsetTop - (list.clientHeight - answer.offsetHeight) / 2
+  }, [state])
 
   if (state.mode === 'standby') {
     return (
@@ -46,7 +57,10 @@ export function LiveVoteStage({
   const isRevealed = state.mode === 'revealed'
   const hasAnswer = isRevealed ? state.correctIndices.length > 0 : state.hasAnswer
   const isWatching = isEliminated && hasAnswer
-  const canInteract = state.mode === 'voting' && Boolean(onCastVote) && !isWatching
+  const remainingSeconds = state.mode === 'voting' ? state.remainingSeconds : undefined
+  const isTimeUp = remainingSeconds === 0
+  const canInteract =
+    state.mode === 'voting' && Boolean(onCastVote) && !isWatching && !isTimeUp
   const elimination = isRevealed ? state.elimination : undefined
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
@@ -71,6 +85,17 @@ export function LiveVoteStage({
           >
             {!hasAnswer ? '投票' : state.eliminatedIds ? '問答題・淘汰制' : '問答題'}
           </span>
+          {remainingSeconds !== undefined && (
+            <span
+              data-testid="live-vote-countdown"
+              className="text-lg font-semibold tabular-nums sm:text-2xl"
+              style={{
+                color: remainingSeconds <= 5 ? PAPER_THEME.danger : PAPER_THEME.frameOuter,
+              }}
+            >
+              {isTimeUp ? '時間到' : `${remainingSeconds} 秒`}
+            </span>
+          )}
           <span
             data-testid="live-vote-total"
             className="text-xs tracking-wider tabular-nums sm:text-sm"
@@ -78,7 +103,7 @@ export function LiveVoteStage({
           >
             {isRevealed
               ? `總票數 ${state.totalVotes} 票`
-              : `投票中 · 已收 ${state.totalVotes} 票`}
+              : `${isTimeUp ? '已截止' : '投票中'} · 已收 ${state.totalVotes} 票`}
           </span>
         </div>
 
@@ -115,7 +140,7 @@ export function LiveVoteStage({
 
         {/* Options list / voting buttons / reveal bars */}
         {/* my-auto centers short lists; long ones scroll instead of squeezing the rows */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div ref={listRef} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div
             className={`my-auto flex flex-col ${
               optionCount >= 4 ? 'gap-1.5' : 'gap-2 sm:gap-2.5'
@@ -284,6 +309,10 @@ export function LiveVoteStage({
         >
           {isWatching
             ? '你已被淘汰，請繼續觀戰'
+            : isTimeUp
+              ? selectedOptionIndex !== null
+                ? `已選擇選項 ${VOTE_OPTION_LABELS[selectedOptionIndex]}，等待主持人揭曉`
+                : '作答已截止，等待主持人揭曉'
             : isRevealed
               ? state.totalVotes === 0
                 ? '本輪尚無人投票'

@@ -467,4 +467,46 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.click(screen.getByRole('button', { name: /建立互動房間/ }))
     expect(host.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 0 人')
   })
+
+  it('counts down, closes answers at 0 with a short grace, and waits for the host to reveal', () => {
+    window.localStorage.setItem('party-game-quiz-bank', '# 一\n1. 甲\n2*. 乙')
+    vi.useFakeTimers()
+    try {
+      render(<LiveVoteApp channelName="quiz-timer" />)
+      const phone = new MockBroadcastChannel('quiz-timer')
+      const vote = (clientId: string) =>
+        act(() =>
+          phone.postMessage({
+            type: 'VOTE_CAST',
+            gameId: LIVE_VOTE_GAME_ID,
+            clientId,
+            name: clientId,
+            roundId: 1,
+            optionIndex: 1,
+          }),
+        )
+      fireEvent.click(screen.getByRole('button', { name: '10 秒' }))
+      fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
+      expect(screen.getByTestId('live-vote-countdown')).toHaveTextContent('10 秒')
+      act(() => vi.advanceTimersByTime(4000))
+      expect(screen.getByTestId('live-vote-countdown')).toHaveTextContent('6 秒')
+      vote('early')
+      // A vote update must not disturb the clock
+      expect(screen.getByTestId('live-vote-countdown')).toHaveTextContent('6 秒')
+
+      act(() => vi.advanceTimersByTime(6000))
+      expect(screen.getByTestId('live-vote-countdown')).toHaveTextContent('時間到')
+      vote('in-flight')
+      expect(screen.getByTestId('live-vote-total')).toHaveTextContent('已截止 · 已收 2 票')
+      act(() => vi.advanceTimersByTime(2000))
+      vote('too-late')
+      expect(screen.getByTestId('live-vote-total')).toHaveTextContent('已收 2 票')
+
+      expect(screen.queryByTestId('vote-result-0')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /截止並揭曉/ }))
+      expect(screen.getByTestId('vote-result-1')).toHaveTextContent('2 票')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
