@@ -3,6 +3,8 @@
 - **Status**: resolved
 - **Related**: `docs/adr/0001-ready-cover-and-round-flow.md`, `.scratch/viewer-mobile-ux/spec.md`
 
+> 下方 Goals 與 Acceptance Criteria 是當時的紀錄；其中 `單機遊玩` 模式切換已由 ADR 0004 移除。現行規則從「主操作列按鈕規則」開始看。
+
 ## Goals
 
 1. **待機畫面小灰字隱藏**：`BopomofoStage`、`WordCueStage` 在 `covered === true` 時不顯示左上角 `詞擅團體` / `頭尾拼字` 水印。
@@ -63,7 +65,7 @@
 | `danger-outline`（紅框） | 結束或關閉的入口 | `結束投影戰績`、`結束抽人`、`關閉房間` |
 
 - 紅色按鈕只用 `PAPER_THEME.danger`，不得另寫色碼。
-- 開新視窗的按鈕用 `ExternalLink`，複製連結用 `Copy`（成功後換 `Check`），結束投影用 `X`。
+- 開新視窗的按鈕用 `ExternalLink`，複製連結或範本用 `Copy`（成功後換 `Check`），結束投影用 `X`。
 - 自訂內容的送出鈕（`出題`、`設定謎底`、`下一局使用`）一律 `primary` + `sm` + `Send`。
 - 搶答控制只用 `BuzzControls`，主持頁與主控台共用同一份。
 - `Eye` 在主操作列只代表 `翻開題目`；主控台的 `預覽戰績` 可沿用。

@@ -17,7 +17,7 @@
 1. **房間角色隔離（`RoomPeerRole`）**
    - 支援四種角色：`'host' | 'viewer' | 'roster' | 'screen'`。
    - 導航列的人數是**已加入的成員數**（`claimedCount`）；`viewerCount` 是開著房間頁的連線數，含還沒輸入名稱、已按離開和剛關掉尚未逾時的頁面，只在 `裝置互動` 視窗標示為「台連線」。
-   - `viewerCount` 與關房二次確認 **僅計算 `'viewer'`**；主控台（`'roster'`）與純投影幕（`'screen'`）皆不列入觀眾人數。
+   - 有人加入或有觀眾連線時，關房要二次確認。`viewerCount` **僅計算 `'viewer'`**；主控台（`'roster'`）與純投影幕（`'screen'`）皆不列入觀眾人數。
 2. **純大螢幕投影模式（`?room=XXXXXX&mode=projector&view=screen`）**
    - 跳過 `ViewerIdentityGate`、隱藏頂部身分列與底部舉手／競速面板，專供現場大螢幕與投影機使用。
    - 統一透過 `openRoomProjectorWindow(roomId)`（`useProjectorWindow.ts`）開啟 `1280×800` 視窗；當 Host 已開房時，各遊戲內的「開啟投影視窗」會自動導向同一個房間大螢幕 URL。
