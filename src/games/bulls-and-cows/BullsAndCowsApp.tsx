@@ -37,16 +37,17 @@ import {
   subscribeBacGuess,
   subscribeBacSyncRequest,
 } from './raceBridge'
-import type {
-  BullsAndCowsProjectorState,
-  DigitLength,
-  GuessEntry,
-  GuessHint,
-  MaxAttemptsOption,
-  NoteState,
-  PlayMode,
-  RaceTeamProgress,
-  TurnSecondsOption,
+import {
+  PLAY_MODE_LABELS,
+  type BullsAndCowsProjectorState,
+  type DigitLength,
+  type GuessEntry,
+  type GuessHint,
+  type MaxAttemptsOption,
+  type NoteState,
+  type PlayMode,
+  type RaceTeamProgress,
+  type TurnSecondsOption,
 } from './types'
 
 export interface BullsAndCowsAppProps {
@@ -539,21 +540,10 @@ export function BullsAndCowsApp({
       title="1A2B"
       subtitle="猜出不重複的秘密數字，A 對位、B 對數"
     >
-      {/* Layer 2: In-game mode toggle bar (ADR 0002) */}
-      <ModeToggleBar<PlayMode>
-        ariaLabel="對戰模式"
-        value={playMode}
-        onChange={handleChangePlayMode}
-        options={[
-          { value: 'relay', label: '輪流接力' },
-          { value: 'race', label: '各組競速' },
-        ]}
-      />
-
-      {/* Layer 3: Stage */}
+      {/* Layer 2: Stage */}
       <BullsAndCowsStage state={stageState} variant="host" />
 
-      {/* Layer 4: Primary actions directly under stage (ADR 0001 / 0002) */}
+      {/* Layer 3: Primary actions directly under stage (ADR 0001 / 0002) */}
       <div className="flex w-full flex-col gap-3">
         <div className="flex w-full flex-wrap items-center justify-center gap-2">
           {phase === 'standby' ? (
@@ -692,9 +682,19 @@ export function BullsAndCowsApp({
           borderColor: PAPER_THEME.frameInnerGold,
         }}
       >
+        <ModeToggleBar<PlayMode>
+          label="對戰模式"
+          value={playMode}
+          onChange={handleChangePlayMode}
+          options={[
+            { value: 'relay', label: PLAY_MODE_LABELS.relay },
+            { value: 'race', label: PLAY_MODE_LABELS.race },
+          ]}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-sm tracking-wider whitespace-nowrap"
+            className="text-xs tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             位數長度
@@ -728,7 +728,7 @@ export function BullsAndCowsApp({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-sm tracking-wider whitespace-nowrap"
+            className="text-xs tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             次數上限
@@ -762,7 +762,7 @@ export function BullsAndCowsApp({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-sm tracking-wider whitespace-nowrap"
+            className="text-xs tracking-wider whitespace-nowrap"
             style={{ color: PAPER_THEME.inkMuted }}
           >
             單回合倒數（輪流接力用）

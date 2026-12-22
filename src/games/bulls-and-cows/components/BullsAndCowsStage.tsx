@@ -3,16 +3,19 @@ import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
 import { isBetterHint } from '../engine'
-import type { BullsAndCowsProjectorState } from '../types'
+import { PLAY_MODE_LABELS, type BullsAndCowsProjectorState } from '../types'
 
 export interface BullsAndCowsStageProps {
   state: BullsAndCowsProjectorState
   variant?: 'host' | 'projector'
+  /** Projector has no host state yet, so the mode is unknown */
+  awaitingHost?: boolean
 }
 
 export function BullsAndCowsStage({
   state,
   variant = 'host',
+  awaitingHost = false,
 }: BullsAndCowsStageProps) {
   const isProjector = variant === 'projector'
   const latestGuess =
@@ -29,9 +32,9 @@ export function BullsAndCowsStage({
         <ReadyCover
           title="1A2B"
           subtitle={
-            isProjector
+            awaitingHost
               ? '準備中，請稍候'
-              : `猜出 ${state.digitLength} 位不重複數字！`
+              : `${PLAY_MODE_LABELS[state.playMode]}・猜出 ${state.digitLength} 位不重複數字！`
           }
           size={variant}
         />
@@ -49,7 +52,7 @@ export function BullsAndCowsStage({
                 }}
               >
                 {state.digitLength} 位數 ·{' '}
-                {state.playMode === 'relay' ? '輪流接力' : '各組競速'}
+                {PLAY_MODE_LABELS[state.playMode]}
               </span>
               {state.maxAttempts > 0 && state.playMode === 'relay' && (
                 <span

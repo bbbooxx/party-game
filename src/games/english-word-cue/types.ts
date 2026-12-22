@@ -1,5 +1,10 @@
 export type WordCueMode = 'bookend' | 'topic'
 
+export const WORD_CUE_MODE_LABELS: Record<WordCueMode, string> = {
+  bookend: '開頭＋結尾',
+  topic: '主題＋單字母',
+}
+
 export interface WordCueRound {
   roundId: number
   mode: WordCueMode

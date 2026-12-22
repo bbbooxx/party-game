@@ -1,5 +1,10 @@
 export type BopomofoMode = 'pair' | 'topic'
 
+export const BOPOMOFO_MODE_LABELS: Record<BopomofoMode, string> = {
+  pair: '雙注音',
+  topic: '主題＋單注音',
+}
+
 export interface BopomofoRound {
   roundId: number
   mode: BopomofoMode

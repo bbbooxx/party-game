@@ -26,11 +26,17 @@ import {
   rerollTopicSymbol,
 } from './bopomofoEngine'
 import { BopomofoStage } from './components/BopomofoStage'
-import type {
-  BopomofoMode,
-  BopomofoProjectorState,
-  BopomofoRound,
+import {
+  BOPOMOFO_MODE_LABELS,
+  type BopomofoMode,
+  type BopomofoProjectorState,
+  type BopomofoRound,
 } from './types'
+
+const MODE_OPTIONS = [
+  { value: 'pair', label: BOPOMOFO_MODE_LABELS.pair },
+  { value: 'topic', label: BOPOMOFO_MODE_LABELS.topic },
+] as const
 
 export interface BopomofoPartyAppProps {
   channelName?: string
@@ -270,16 +276,6 @@ export function BopomofoPartyApp({
           : '依主題與單一注音符號搶答說出符合的詞彙'
       }
     >
-      <ModeToggleBar
-        ariaLabel="玩法模式切換"
-        value={mode}
-        onChange={handleModeChange}
-        options={[
-          { value: 'pair', label: '雙注音' },
-          { value: 'topic', label: '主題＋單注音' },
-        ]}
-      />
-
       <BopomofoStage round={round} variant="host" covered={covered} />
 
       <div className="flex w-full flex-col items-center gap-4">
@@ -375,6 +371,57 @@ export function BopomofoPartyApp({
           windowNotice={windowNotice}
         />
 
+        <section
+          aria-label="注音規則設定"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <ModeToggleBar
+            label="玩法模式"
+            value={mode}
+            onChange={handleModeChange}
+            options={MODE_OPTIONS}
+          />
+          <div className="flex w-full flex-wrap items-center justify-center gap-3">
+            <label
+              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={allowDuplicate}
+                onChange={(e) => setAllowDuplicate(e.target.checked)}
+                className="peer sr-only"
+              />
+              <SwitchTrack checked={allowDuplicate} />
+              <span>允許重複注音</span>
+            </label>
+
+            <label
+              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeAllZhuyin}
+                onChange={(e) => setIncludeAllZhuyin(e.target.checked)}
+                className="peer sr-only"
+              />
+              <SwitchTrack checked={includeAllZhuyin} />
+              <span>含全部 37 個注音</span>
+            </label>
+          </div>
+        </section>
+
         {mode === 'topic' && (
           <TopicSelector
             topics={DEFAULT_TOPICS}
@@ -386,49 +433,6 @@ export function BopomofoPartyApp({
             onChangeCustomTopic={handleCustomTopicChange}
           />
         )}
-
-        <section
-          aria-label="注音規則設定"
-          className="flex w-full flex-wrap items-center justify-center gap-3 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          <label
-            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={allowDuplicate}
-              onChange={(e) => setAllowDuplicate(e.target.checked)}
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={allowDuplicate} />
-            <span>允許重複注音</span>
-          </label>
-
-          <label
-            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={includeAllZhuyin}
-              onChange={(e) => setIncludeAllZhuyin(e.target.checked)}
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={includeAllZhuyin} />
-            <span>含全部 37 個注音</span>
-          </label>
-        </section>
       </div>
     </GamePageLayout>
   )

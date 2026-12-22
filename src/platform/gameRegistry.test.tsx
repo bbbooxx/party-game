@@ -2,7 +2,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { getRegisteredGame, isRegisteredGameId } from './gameRegistry'
-import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './games'
+import {
+  BOPOMOFO_PARTY_GAME_ID,
+  BULLS_AND_COWS_GAME_ID,
+  ENGLISH_WORD_CUE_GAME_ID,
+  PARTY_GAMES,
+  TEXT_DISASSEMBLE_GAME_ID,
+} from './games'
 import { ModeToggleBar } from './ModeToggleBar'
 import { ProjectorControlCard } from './ProjectorControlCard'
 
@@ -58,11 +64,36 @@ describe('Platform game registry & navigation', () => {
 })
 
 describe('ModeToggleBar', () => {
+  it.each([
+    [BOPOMOFO_PARTY_GAME_ID, '玩法模式', '雙注音', '主題＋單注音'],
+    [ENGLISH_WORD_CUE_GAME_ID, '玩法模式', '開頭＋結尾', '主題＋單字母'],
+    [BULLS_AND_COWS_GAME_ID, '對戰模式', '輪流接力', '各組競速'],
+  ])('%s: sits below 裝置投影 and the cover names the current mode (ADR 0002)', (id, label, first, second) => {
+    render(getRegisteredGame(id).renderHost(`mode-row-${id}`))
+    const cover = () => screen.getByRole('region', { name: '準備畫面' })
+    const projectorSwitch = screen.getByRole('checkbox', { name: /同步投影/ })
+    const group = screen.getByRole('group', { name: label })
+    expect(
+      projectorSwitch.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    expect(cover()).toHaveTextContent(`${first}・`)
+    fireEvent.click(within(group).getByRole('button', { name: second }))
+    expect(cover()).toHaveTextContent(`${second}・`)
+    // The stage only names the mode; it must not offer a switch to the audience
+    expect(within(cover()).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('1A2B projector does not guess a mode before the host syncs', () => {
+    render(getRegisteredGame(BULLS_AND_COWS_GAME_ID).renderProjector('bac-await', undefined))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toHaveTextContent('準備中，請稍候')
+  })
+
   it('toggles active option and exposes aria-pressed accurately', () => {
     const onChange = vi.fn()
     render(
       <ModeToggleBar
-        ariaLabel="測試模式"
+        label="測試模式"
         value="a"
         onChange={onChange}
         options={[

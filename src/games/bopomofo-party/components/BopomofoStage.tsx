@@ -2,7 +2,7 @@ import { motion, MotionConfig } from 'framer-motion'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
-import type { BopomofoRound } from '../types'
+import { BOPOMOFO_MODE_LABELS, type BopomofoRound } from '../types'
 
 export interface BopomofoStageProps {
   round: BopomofoRound
@@ -34,7 +34,7 @@ export function BopomofoStage({
           {covered ? (
             <ReadyCover
               title="詞擅團體"
-              subtitle="下一題準備好了嗎？"
+              subtitle={`${BOPOMOFO_MODE_LABELS[round.mode]}・下一題準備好了嗎？`}
               size={variant}
             />
           ) : (
@@ -43,7 +43,7 @@ export function BopomofoStage({
             className="pointer-events-none absolute top-4 left-5 text-xs tracking-[0.28em] opacity-55 select-none sm:text-sm"
             style={{ color: PAPER_THEME.inkMuted }}
           >
-            詞擅團體
+            詞擅團體・{BOPOMOFO_MODE_LABELS[round.mode]}
           </span>
           {round.mode === 'topic' && round.topic && (
             <motion.div

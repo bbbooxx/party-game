@@ -1,5 +1,9 @@
 export type DigitLength = 3 | 4 | 5
 export type PlayMode = 'relay' | 'race'
+export const PLAY_MODE_LABELS: Record<PlayMode, string> = {
+  relay: '輪流接力',
+  race: '各組競速',
+}
 export type NoteState = 'none' | 'excluded' | 'confirmed'
 export type MaxAttemptsOption = 0 | 7 | 8 | 10
 export type TurnSecondsOption = 0 | 15 | 20 | 30 | 45 | 60

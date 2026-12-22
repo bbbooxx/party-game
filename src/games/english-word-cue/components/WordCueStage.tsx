@@ -2,7 +2,7 @@ import { motion, MotionConfig } from 'framer-motion'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
-import type { WordCueRound } from '../types'
+import { WORD_CUE_MODE_LABELS, type WordCueRound } from '../types'
 
 export interface WordCueStageProps {
   round: WordCueRound
@@ -34,7 +34,7 @@ export function WordCueStage({
           {covered ? (
             <ReadyCover
               title="頭尾拼字"
-              subtitle="下一題準備好了嗎？"
+              subtitle={`${WORD_CUE_MODE_LABELS[round.mode]}・下一題準備好了嗎？`}
               size={variant}
             />
           ) : (
@@ -43,7 +43,7 @@ export function WordCueStage({
             className="pointer-events-none absolute top-4 left-5 text-xs tracking-[0.28em] opacity-55 select-none sm:text-sm"
             style={{ color: PAPER_THEME.inkMuted }}
           >
-            頭尾拼字
+            頭尾拼字・{WORD_CUE_MODE_LABELS[round.mode]}
           </span>
           {round.mode === 'topic' && round.topic && (
             <motion.div

@@ -70,7 +70,11 @@ export function BullsAndCowsProjector({
         fontFamily: PAPER_THEME.fontFamily,
       }}
     >
-      <BullsAndCowsStage state={projectorState} variant="projector" />
+      <BullsAndCowsStage
+        state={projectorState}
+        variant="projector"
+        awaitingHost={projectorState === DEFAULT_STANDBY_STATE}
+      />
 
       <FullscreenButton
         isFullscreen={isFullscreen}

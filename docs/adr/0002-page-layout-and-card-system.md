@@ -21,21 +21,21 @@
    - Host：`w-full max-w-[min(92vw,560px)] aspect-square shrink-0`
    - Projector：`w-full max-w-[min(88vw,78dvh,640px)] aspect-square shrink-0 landscape:max-w-[min(68dvh,560px)]`
    - 內外層皆加 `overflow-hidden`，避免 iOS Safari flex-col 下 `aspect-square` 溢位。
-4. **固定垂直層級順序**（第 6 層見 [ADR 0004](./0004-unified-single-mode-and-collapsible-host-tools.md)）：
+4. **固定垂直層級順序**（第 5 層見 [ADR 0004](./0004-unified-single-mode-and-collapsible-host-tools.md)）：
    1. 標題區（`GameHeader`）
-   2. 遊戲內玩法切換列（僅 `詞擅團體` / `頭尾拼字` 有，共用 `src/platform/ModeToggleBar.tsx`：`w-full rounded-2xl border p-1 shadow-sm`，按鈕 `flex-1 py-2 text-sm whitespace-nowrap`）
-   3. 正方形舞台（`StageFrame`）
-   4. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
-   5. 常駐控制與設定卡：**`裝置投影`（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡／示範題庫在下**
-   6. 預設收合的進階工具卡：`自訂出題`、`答案預覽`／`答案核對`、`單字拆解微調`
+   2. 正方形舞台（`StageFrame`）
+   3. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
+   4. 常駐控制與設定卡：**`裝置投影`（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡／示範題庫在下**
+   5. 預設收合的進階工具卡：`自訂出題`、`答案預覽`／`答案核對`、`單字拆解微調`
+   - **玩法模式**（`1A2B`／`詞擅團體`／`頭尾拼字`，2026-12-22 修訂）：用 `ModeToggleBar`（左標題、右膠囊按鈕）放在設定卡第一列，不得放在舞台上方，讓所有遊戲的舞台同高。舞台只以文字顯示目前模式（封面副標與題目左上角），不放可點的切換鈕。因模式而出現的卡片（如主題選擇）放在設定卡下方，避免切換時按鈕位移。
 5. **統一卡片與開關樣式**：
    - 所有白底卡片：`rounded-2xl border p-4 shadow-sm`（`canvasBackground` + `frameInnerGold`），卡片間距一律 `gap-4`。
    - 卡片內按鈕與開關 pill：米白底金框（`pageBackground` + `frameInnerGold`）、`text-sm whitespace-nowrap`。
    - 在 `560px` 寬度內，長文案開關群組採 `grid-cols-2 gap-2.5`（避免 `sm:grid-cols-4` 撐爆）。
 6. **待機畫面一致性**：`ReadyCover` 統一含星星 icon 與 `whitespace-nowrap` 自適應標題；`covered === true` 時不顯示左上角水印小灰字。
-7. **遊戲註冊表與頂部導航分群**：遊戲清單定義於 `src/platform/games.ts`（含 `category: 'puzzle' | 'prompt'`，左區為有正解／控制台遊戲，右區為開放搶答遊戲，導航列以細分隔線區隔），Host／Projector 元件映射集中於 `src/platform/gameRegistry.tsx`，`App.tsx` 不手寫個別遊戲分支。
+7. **遊戲註冊表與頂部導航**：遊戲清單定義於 `src/platform/games.ts`（陣列順序即導航順序，不分群），Host／Projector 元件映射集中於 `src/platform/gameRegistry.tsx`，`App.tsx` 不手寫個別遊戲分支。
 
 ## Consequences
 
-- 瀏覽器 `1280×900` 實測切換 5 個頂部分頁，標題、模式切換列、舞台與主操作按鈕 `top` 與尺寸 **0px 跳動**。
+- 瀏覽器 `1280×900` 實測切換 5 個頂部分頁，標題、舞台與主操作按鈕 `top` 與尺寸 **0px 跳動**。
 - 未來新增遊戲直接註冊於 `games.ts` / `gameRegistry.tsx` 並套用 `GamePageLayout`、`ModeToggleBar`、`StageFrame`、`ProjectorControlCard`、`ReadyCover` 即可保持全站一致。

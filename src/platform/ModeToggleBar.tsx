@@ -8,53 +8,57 @@ export interface ModeToggleOption<T extends string> {
 }
 
 export interface ModeToggleBarProps<T extends string> {
-  ariaLabel: string
+  /** Shown on the left and used as the group's accessible name */
+  label: string
   value: T
   options: readonly ModeToggleOption<T>[]
   onChange: (value: T) => void
 }
 
 /**
- * Shared segmented mode toggle bar rendered directly above the square stage
- * for games with in-game play modes (e.g. 雙注音 / 主題＋單注音, 開頭＋結尾 / 主題＋單字母).
+ * In-game mode row (e.g. 雙注音 / 主題＋單注音): first row of the settings card below
+ * the stage, never above it, so every game's stage starts at the same height (ADR 0002).
  */
 export function ModeToggleBar<T extends string>({
-  ariaLabel,
+  label,
   value,
   options,
   onChange,
 }: ModeToggleBarProps<T>) {
   return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className="inline-flex w-full items-center rounded-2xl border p-1 shadow-sm"
-      style={{
-        backgroundColor: PAPER_THEME.canvasBackground,
-        borderColor: PAPER_THEME.frameInnerGold,
-      }}
-    >
-      {options.map((opt) => {
-        const isActive = value === opt.value
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            aria-pressed={isActive}
-            onClick={() => onChange(opt.value)}
-            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 active:scale-[0.99]"
-            style={{
-              backgroundColor: isActive ? PAPER_THEME.frameOuter : 'transparent',
-              color: isActive
-                ? PAPER_THEME.canvasBackground
-                : PAPER_THEME.inkDefault,
-            }}
-          >
-            {opt.icon}
-            <span>{opt.label}</span>
-          </button>
-        )
-      })}
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <span className="text-xs tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
+        {label}
+      </span>
+      <div
+        role="group"
+        aria-label={label}
+        className="inline-flex items-center gap-1 rounded-xl border p-0.5"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          borderColor: PAPER_THEME.frameInnerGold,
+        }}
+      >
+        {options.map((opt) => {
+          const isActive = value === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => onChange(opt.value)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm tracking-wider whitespace-nowrap transition"
+              style={{
+                backgroundColor: isActive ? PAPER_THEME.frameOuter : 'transparent',
+                color: isActive ? PAPER_THEME.canvasBackground : PAPER_THEME.inkDefault,
+              }}
+            >
+              {opt.icon}
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

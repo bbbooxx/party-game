@@ -26,11 +26,17 @@ import {
   rerollBookendSlot,
   rerollTopicLetter,
 } from './englishWordCueEngine'
-import type {
-  WordCueMode,
-  WordCueProjectorState,
-  WordCueRound,
+import {
+  WORD_CUE_MODE_LABELS,
+  type WordCueMode,
+  type WordCueProjectorState,
+  type WordCueRound,
 } from './types'
+
+const MODE_OPTIONS = [
+  { value: 'bookend', label: WORD_CUE_MODE_LABELS.bookend },
+  { value: 'topic', label: WORD_CUE_MODE_LABELS.topic },
+] as const
 
 export interface EnglishWordCueAppProps {
   channelName?: string
@@ -274,16 +280,6 @@ export function EnglishWordCueApp({
           : '依主題與開頭字母搶答符合的英文單字（例如：食物／飲料 + P → Pizza）'
       }
     >
-      <ModeToggleBar
-        ariaLabel="玩法模式切換"
-        value={mode}
-        onChange={handleModeChange}
-        options={[
-          { value: 'bookend', label: '開頭＋結尾' },
-          { value: 'topic', label: '主題＋單字母' },
-        ]}
-      />
-
       <WordCueStage round={round} variant="host" covered={covered} />
 
       <div className="flex w-full flex-col items-center gap-4">
@@ -379,6 +375,59 @@ export function EnglishWordCueApp({
           windowNotice={windowNotice}
         />
 
+        <section
+          aria-label="字母規則設定"
+          className="flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm"
+          style={{
+            backgroundColor: PAPER_THEME.canvasBackground,
+            borderColor: PAPER_THEME.frameInnerGold,
+          }}
+        >
+          <ModeToggleBar
+            label="玩法模式"
+            value={mode}
+            onChange={handleModeChange}
+            options={MODE_OPTIONS}
+          />
+          <div className="flex w-full flex-wrap items-center justify-center gap-3">
+            {mode === 'bookend' && (
+              <label
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+                style={{
+                  backgroundColor: PAPER_THEME.pageBackground,
+                  borderColor: PAPER_THEME.frameInnerGold,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={allowDuplicate}
+                  onChange={(e) => setAllowDuplicate(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <SwitchTrack checked={allowDuplicate} />
+                <span>允許重複字母</span>
+              </label>
+            )}
+
+            <label
+              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              style={{
+                backgroundColor: PAPER_THEME.pageBackground,
+                borderColor: PAPER_THEME.frameInnerGold,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={includeAllLetters}
+                onChange={(e) => setIncludeAllLetters(e.target.checked)}
+                className="peer sr-only"
+              />
+              <SwitchTrack checked={includeAllLetters} />
+              <span>含全部 26 個字母</span>
+            </label>
+          </div>
+        </section>
+
         {mode === 'topic' && (
           <TopicSelector
             topics={DEFAULT_TOPICS}
@@ -390,51 +439,6 @@ export function EnglishWordCueApp({
             onChangeCustomTopic={handleCustomTopicChange}
           />
         )}
-
-        <section
-          aria-label="字母規則設定"
-          className="flex w-full flex-wrap items-center justify-center gap-3 rounded-2xl border p-4 shadow-sm"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-          }}
-        >
-          {mode === 'bookend' && (
-            <label
-              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
-              style={{
-                backgroundColor: PAPER_THEME.pageBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={allowDuplicate}
-                onChange={(e) => setAllowDuplicate(e.target.checked)}
-                className="peer sr-only"
-              />
-              <SwitchTrack checked={allowDuplicate} />
-              <span>允許重複字母</span>
-            </label>
-          )}
-
-          <label
-            className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
-            style={{
-              backgroundColor: PAPER_THEME.pageBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={includeAllLetters}
-              onChange={(e) => setIncludeAllLetters(e.target.checked)}
-              className="peer sr-only"
-            />
-            <SwitchTrack checked={includeAllLetters} />
-            <span>含全部 26 個字母</span>
-          </label>
-        </section>
       </div>
     </GamePageLayout>
   )
