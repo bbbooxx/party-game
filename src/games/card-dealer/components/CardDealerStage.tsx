@@ -1,3 +1,4 @@
+import { motion, MotionConfig } from 'framer-motion'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { TEAM_META } from '../../../platform/roomRoster'
 import { StageFrame } from '../../../platform/StageFrame'
@@ -72,57 +73,72 @@ export function CardDealerStage({
             })}
           </ol>
         ) : (
-          <>
-            <ul aria-label="公牌" className="flex min-h-14 shrink-0 flex-wrap justify-center gap-2">
+          <MotionConfig reducedMotion="user">
+            {/* Takes the free space, so the first card lands in the middle and later ones push it aside */}
+            <ul
+              aria-label="公牌"
+              className="flex min-h-14 flex-[1_0_auto] flex-wrap content-center items-center justify-center gap-2"
+            >
               {community.length === 0 ? (
-                <li className="self-center text-sm" style={{ color: PAPER_THEME.inkMuted }}>
+                <li className="text-sm" style={{ color: PAPER_THEME.inkMuted }}>
                   還沒翻公牌
                 </li>
               ) : (
                 community.map((card) => (
-                  <li key={card.id}>
-                    <PlayingCard face={card.face} size="lg" />
-                  </li>
+                  <motion.li
+                    key={card.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.35 }}
+                  >
+                    <PlayingCard
+                      face={card.face}
+                      size={isProjector && players.length === 0 ? 'xl' : 'lg'}
+                    />
+                  </motion.li>
                 ))
               )}
             </ul>
-            <ul
-              aria-label="玩家的牌"
-              className={`grid grid-cols-2 gap-2 ${isProjector ? 'md:grid-cols-3 lg:grid-cols-4' : ''}`}
-            >
-              {players.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex min-w-0 flex-col gap-1.5 rounded-xl border px-2.5 py-1.5"
-                  style={TILE_STYLE}
-                >
-                  <span className={`flex items-center gap-1.5 text-sm ${isProjector ? 'lg:text-xl' : ''}`}>
-                    {p.teamId && (
+            {players.length > 0 && (
+              <ul
+                aria-label="玩家的牌"
+                className={`grid grid-cols-2 gap-2 ${isProjector ? 'md:grid-cols-3 lg:grid-cols-4' : ''}`}
+              >
+                {players.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex min-w-0 flex-col gap-1.5 rounded-xl border px-2.5 py-1.5"
+                    style={TILE_STYLE}
+                  >
+                    <span className={`flex items-center gap-1.5 text-sm ${isProjector ? 'lg:text-xl' : ''}`}>
+                      {p.teamId && (
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: TEAM_META[p.teamId].color }}
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
                       <span
-                        aria-hidden="true"
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: TEAM_META[p.teamId].color }}
-                      />
+                        className={`shrink-0 text-xs tabular-nums ${isProjector ? 'lg:text-base' : ''}`}
+                        style={{ color: PAPER_THEME.inkMuted }}
+                      >
+                        {p.count} 張
+                      </span>
+                    </span>
+                    {p.revealed.length > 0 && (
+                      <span className="flex flex-wrap gap-1">
+                        {p.revealed.map((card) => (
+                          <PlayingCard key={card.id} face={card.face} size={isRoomy ? 'tv' : 'sm'} />
+                        ))}
+                      </span>
                     )}
-                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                    <span
-                      className={`shrink-0 text-xs tabular-nums ${isProjector ? 'lg:text-base' : ''}`}
-                      style={{ color: PAPER_THEME.inkMuted }}
-                    >
-                      {p.count} 張
-                    </span>
-                  </span>
-                  {p.revealed.length > 0 && (
-                    <span className="flex flex-wrap gap-1">
-                      {p.revealed.map((card) => (
-                        <PlayingCard key={card.id} face={card.face} size={isRoomy ? 'tv' : 'sm'} />
-                      ))}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </MotionConfig>
         )}
       </div>
     </StageFrame>

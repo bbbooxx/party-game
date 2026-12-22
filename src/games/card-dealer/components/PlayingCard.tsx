@@ -18,6 +18,12 @@ const SIZE = {
     text: 'text-2xl sm:text-4xl',
     icon: 'h-5 w-5 sm:h-8 sm:w-8',
   },
+  /** 公牌 alone on the big screen */
+  xl: {
+    box: 'h-[4.25rem] w-12 rounded-lg sm:h-28 sm:w-20 lg:h-56 lg:w-40 lg:rounded-2xl',
+    text: 'text-2xl sm:text-4xl lg:text-8xl',
+    icon: 'h-5 w-5 sm:h-8 sm:w-8 lg:h-16 lg:w-16',
+  },
   /** Big screen with few players; stays small on phones */
   tv: {
     box: 'h-14 w-10 rounded-md lg:h-24 lg:w-16 lg:rounded-lg',
