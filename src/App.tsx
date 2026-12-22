@@ -1385,7 +1385,7 @@ function App({
             <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {hostRoomId ? (
               <span className="tabular-nums">
-                {hostRoomId} · {viewerCount}
+                {hostRoomId} · {claimedCount} 人
               </span>
             ) : (
               <span>裝置互動</span>

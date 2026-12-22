@@ -326,7 +326,7 @@ export function RoomProjectionModal({
                 style={{ color: PAPER_THEME.inkMuted }}
               >
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                {viewerCount} 台連線 · {STATUS_LABELS[status]}
+                {claimedCount} 人加入 · {viewerCount} 台連線 · {STATUS_LABELS[status]}
               </span>
             </div>
 
@@ -409,7 +409,10 @@ export function RoomProjectionModal({
                 }}
               >
                 <p className="text-xs tracking-wider" style={{ color: '#8C3E26' }}>
-                  目前房內已有 {Math.max(viewerCount, claimedCount)} 人，確定要關閉房間並中斷連線嗎？
+                  {claimedCount > 0
+                    ? `目前有 ${claimedCount} 人加入`
+                    : `目前有 ${viewerCount} 台裝置連線`}
+                  ，確定要關閉房間並中斷連線嗎？
                 </p>
                 <div className="flex items-center gap-2">
                   <ActionButton

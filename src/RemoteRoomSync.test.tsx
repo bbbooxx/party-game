@@ -125,6 +125,8 @@ describe('Remote QR room projection and buzz ordering', () => {
     expect(
       viewer.getByRole('region', { name: '加入房間身分選擇' }),
     ).toBeInTheDocument()
+    // The nav badge counts people who joined, not open pages
+    expect(host.getByRole('button', { name: /· 0 人$/ })).toBeInTheDocument()
     await user.type(
       viewer.getByRole('textbox', { name: /輸入你的名稱/ }),
       '阿明',
@@ -133,6 +135,7 @@ describe('Remote QR room projection and buzz ordering', () => {
     expect(
       viewer.getByRole('region', { name: '我的身分列' }),
     ).toHaveTextContent('阿明')
+    expect(host.getByRole('button', { name: /· 1 人$/ })).toBeInTheDocument()
 
     expect(
       viewer.queryByRole('region', { name: '舉手搶答控制列' }),
