@@ -279,7 +279,7 @@ describe('Dual-window sync and projector mode', () => {
     )
 
     // Replay animation -> revealRunId increments on projector
-    await user.click(host.getByRole('button', { name: /重播組裝動畫/ }))
+    await user.click(host.getByRole('button', { name: /重播動畫/ }))
     expect(projectorCanvas).toHaveAttribute('data-reveal-run', '2')
 
     // Restore scrambled -> projector hides answer and returns to scrambled positions
@@ -357,7 +357,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('明')
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('好')
 
-    await user.click(host.getByRole('button', { name: /重播組裝動畫/ }))
+    await user.click(host.getByRole('button', { name: /重播動畫/ }))
     await user.click(host.getByRole('button', { name: /復原打亂/ }))
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),

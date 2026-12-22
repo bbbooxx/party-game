@@ -346,7 +346,7 @@ export function StroopColorApp({
 
       {/* Collapsible answer check card (layer 6 per ADR 0004) */}
       <CollapsibleCard
-        title="答案核對"
+        title="答案預覽"
         label="當下正解核對"
         open={showAnswer}
         onToggle={() => setShowAnswer((prev) => !prev)}

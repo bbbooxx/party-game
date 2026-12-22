@@ -311,7 +311,7 @@ describe('TextDisassembleApp', () => {
     expect(drawnParts).not.toEqual(initialParts)
   })
 
-  it('reveals answer on 公布解答, replays animation on 重播組裝動畫, and restores exact scrambled layout on 復原打亂', async () => {
+  it('reveals answer on 公布解答, replays animation on 重播動畫, and restores exact scrambled layout on 復原打亂', async () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
@@ -325,7 +325,7 @@ describe('TextDisassembleApp', () => {
 
     expect(canvas).toHaveAttribute('data-phase', 'scrambled')
     expect(
-      screen.queryByRole('button', { name: /重播組裝動畫/ }),
+      screen.queryByRole('button', { name: /重播動畫/ }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /復原打亂/ }),
@@ -340,7 +340,7 @@ describe('TextDisassembleApp', () => {
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
 
     // Replay reveal animation
-    await user.click(screen.getByRole('button', { name: /重播組裝動畫/ }))
+    await user.click(screen.getByRole('button', { name: /重播動畫/ }))
     expect(canvas).toHaveAttribute('data-phase', 'revealed')
     expect(canvas).toHaveAttribute('data-reveal-run', '2')
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('松江南京')
@@ -376,13 +376,13 @@ describe('TextDisassembleApp', () => {
     expect(within(nextCanvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
   })
 
-  it('allows toggling 組裝動畫 to override system prefers-reduced-motion or switch to reduced motion mode', async () => {
+  it('allows toggling 揭曉動畫 to override system prefers-reduced-motion or switch to reduced motion mode', async () => {
     mockReducedMotion(true)
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
     const canvas = screen.getByRole('region', { name: '題目畫布' })
-    const animationToggle = screen.getByRole('checkbox', { name: '組裝動畫' })
+    const animationToggle = screen.getByRole('checkbox', { name: '揭曉動畫' })
     expect(animationToggle).toBeChecked()
     expect(canvas).toHaveAttribute('data-motion-mode', 'full')
 
@@ -522,7 +522,7 @@ describe('TextDisassembleApp', () => {
     expect(screen.getByRole('button', { name: /下載 PNG/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /公布解答/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /重新打亂/ })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: '組裝動畫' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '揭曉動畫' })).toBeInTheDocument()
   })
 
   it('expands and collapses 單字拆解微調 and 自訂出題 panels cleanly', async () => {

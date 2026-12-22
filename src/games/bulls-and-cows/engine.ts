@@ -2,13 +2,13 @@ import type { DigitLength, GuessHint, NoteState } from './types'
 
 export const DIGIT_LENGTH_OPTIONS: readonly DigitLength[] = [3, 4, 5]
 export const MAX_ATTEMPTS_OPTIONS: readonly { value: 0 | 7 | 8 | 10; label: string }[] = [
-  { value: 0, label: '無上限' },
+  { value: 0, label: '不限' },
   { value: 7, label: '7 次' },
   { value: 8, label: '8 次' },
   { value: 10, label: '10 次' },
 ]
 export const TURN_SECONDS_OPTIONS: readonly { value: 0 | 15 | 20 | 30 | 45 | 60; label: string }[] = [
-  { value: 0, label: '關閉' },
+  { value: 0, label: '不限' },
   { value: 15, label: '15 秒' },
   { value: 20, label: '20 秒' },
   { value: 30, label: '30 秒' },

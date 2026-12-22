@@ -574,7 +574,7 @@ export function TextDisassembleApp({
                   onClick={handleReveal}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  重播組裝動畫
+                  重播動畫
                 </ActionButton>
                 <ActionButton
                   onClick={handleRestoreScrambled}
@@ -593,7 +593,7 @@ export function TextDisassembleApp({
               color: PAPER_THEME.inkDefault,
             }}
           >
-            <span>組裝動畫</span>
+            <span>揭曉動畫</span>
             <input
               type="checkbox"
               checked={enableRevealAnimation}

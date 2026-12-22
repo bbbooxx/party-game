@@ -668,7 +668,7 @@ export function EnglishScrambleApp({
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
-              <span>揭曉歸位動畫</span>
+              <span>揭曉動畫</span>
               <input
                 type="checkbox"
                 checked={enableRevealAnimation}
