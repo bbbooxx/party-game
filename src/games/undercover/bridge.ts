@@ -1,4 +1,4 @@
-import type { RosterState } from '../../platform/roomRoster'
+import type { RosterMember, RosterState } from '../../platform/roomRoster'
 import type { RosterCommand } from '../../platform/roomSync'
 import type { UcAssignment } from './types'
 
@@ -20,7 +20,7 @@ type Listener<T> = (value: T) => void
 
 let hostBridge: UcHostBridge | null = null
 /** Kept here because the host page unmounts when switching games; cleared when the room closes. */
-const playedMemberIds = new Set<string>()
+const playedIds = new Set<string>()
 const actionListeners = new Set<Listener<UcViewerAction>>()
 const syncRequestListeners = new Set<Listener<void>>()
 const rosterListeners = new Set<Listener<RosterState | null>>()
@@ -32,12 +32,16 @@ function subscribe<T>(set: Set<Listener<T>>, listener: Listener<T>): () => void 
   }
 }
 
-export function markUcPlayed(memberIds: readonly string[]): void {
-  for (const id of memberIds) playedMemberIds.add(id)
+/** Remembers the phone too: someone who types their name again gets a new member id. */
+export function markUcPlayed(players: readonly { id: string; clientId: string }[]): void {
+  for (const p of players) {
+    playedIds.add(p.id)
+    playedIds.add(p.clientId)
+  }
 }
 
-export function hasUcPlayed(memberId: string): boolean {
-  return playedMemberIds.has(memberId)
+export function hasUcPlayed(member: RosterMember): boolean {
+  return playedIds.has(member.id) || playedIds.has(member.claimedByClientId ?? '')
 }
 
 export function registerUcHostBridge(bridge: UcHostBridge | null): void {
@@ -62,6 +66,6 @@ export function emitUcSyncRequest(): void {
 
 /** Host roster changed (room opened / claims / kicks / room closed → null). */
 export function emitUcRoster(roster: RosterState | null): void {
-  if (!roster) playedMemberIds.clear()
+  if (!roster) playedIds.clear()
   for (const l of rosterListeners) l(roster)
 }

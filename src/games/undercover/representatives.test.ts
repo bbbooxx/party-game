@@ -47,7 +47,7 @@ describe('representatives', () => {
   it('skips empty teams and explains why a draw is impossible', () => {
     const blockerOf = (teams: Partial<Record<TeamId, string[]>>, count: number) => {
       const roster = makeRoster(teams)
-      const lineup = { teams: getRepTeams(roster), count, memberIds: [] }
+      const lineup = { teams: getRepTeams(roster), count, members: [] }
       return getDrawBlocker(buildRepGroups(roster, lineup), count)
     }
     expect(blockerOf({}, 2)).toContain('至少需要 4 位')
@@ -56,30 +56,53 @@ describe('representatives', () => {
     expect(blockerOf({ A: ['1', '2'], C: ['3', '4'] }, 2)).toBeNull()
   })
 
-  it('drops people who left or changed team, and ignores teams that joined later', () => {
-    const roster = makeRoster({ A: ['a1'], B: ['b1', 'b2', 'a2'], C: ['late'] })
-    const lineup = { teams: ['A', 'B'] as TeamId[], count: 2, memberIds: ['a1', 'a2', 'b1', 'b2', 'gone'] }
-    const groups = buildRepGroups(roster, lineup)
-    expect(groups.map((g) => g.picked.map((m) => m.id))).toEqual([['a1'], ['a2', 'b1']])
-    expect(getLineupBlocker(groups, 2)).toBe('A 組還缺 1 人，請補抽或指定上場')
+  it('drops people who left, changed team or phone, without touching the others', () => {
+    const drawn = makeRoster({ A: ['a1', 'a2'], B: ['b1', 'b2'] })
+    const lineup = { teams: ['A', 'B'] as TeamId[], count: 2, members: drawn.members }
+    const pickedOf = (roster: RosterState) =>
+      buildRepGroups(roster, lineup).map((g) => g.picked.map((m) => m.id))
+
+    const moved = makeRoster({ A: ['a1', 'a3'], B: ['a2', 'b1', 'b2'], C: ['late'] })
+    expect(pickedOf(moved)).toEqual([['a1'], ['b1', 'b2']])
+    expect(getLineupBlocker(buildRepGroups(moved, lineup), 2)).toBe(
+      'A 組還缺 1 人，請補抽或指定上場',
+    )
+
+    // Nobody left to fill the gap: do not suggest 補抽
+    const left = makeRoster({ A: ['a1'], B: ['b1', 'b2'] })
+    expect(getLineupBlocker(buildRepGroups(left, lineup), 2)).toContain('A 組只剩 1 人，請把每組人數調低')
+
+    const newPhone = {
+      ...drawn,
+      members: drawn.members.map((m) => (m.id === 'b1' ? { ...m, claimedByClientId: 'other' } : m)),
+    }
+    expect(pickedOf(newPhone)).toEqual([['a1', 'a2'], ['b2']])
   })
 
   it('refills only the gaps: 報名 first, then 沒上場過, never someone just removed', () => {
     const roster = makeRoster({ A: ['keep', 'removed', 'played', 'fresh', 'idle'], B: ['b1', 'b2'] })
-    const lineup = { teams: ['A', 'B'] as TeamId[], count: 2, memberIds: ['keep', 'b1', 'b2'] }
-    const order = getDrawOrder(roster, ['removed', 'played', 'fresh'], (id) => id === 'played')
+    const members = roster.members.filter((m) => ['keep', 'b1', 'b2'].includes(m.id))
+    const lineup = { teams: ['A', 'B'] as TeamId[], count: 2, members }
+    const order = getDrawOrder(roster, ['removed', 'played', 'fresh'], (m) => m.id === 'played')
     expect(order).toMatchObject({ fresh: 0, played: 1, idle: 2 })
     const groups = buildRepGroups(roster, lineup)
     for (let i = 0; i < 20; i += 1) {
-      expect(refillLineup(groups, 2, ['removed'], order)).toEqual(['keep', 'fresh', 'b1', 'b2'])
+      expect(refillLineup(groups, 2, ['removed'], order).map((m) => m.id)).toEqual([
+        'keep',
+        'fresh',
+        'b1',
+        'b2',
+      ])
     }
   })
 
-  it('remembers who played until the room closes', () => {
-    markUcPlayed(['a1'])
+  it('remembers who played, also after rejoining under a new id, until the room closes', () => {
+    const [player, other] = makeRoster({ A: ['a1', 'a2'] }).members
+    const rejoined = { ...player, id: 'new-id' }
+    markUcPlayed([{ id: 'a1', clientId: 'c-a1' }])
     emitUcRoster(makeRoster({ A: ['a1'] }))
-    expect(hasUcPlayed('a1')).toBe(true)
+    expect([player, rejoined, other].map(hasUcPlayed)).toEqual([true, true, false])
     emitUcRoster(null)
-    expect(hasUcPlayed('a1')).toBe(false)
+    expect(hasUcPlayed(player)).toBe(false)
   })
 })

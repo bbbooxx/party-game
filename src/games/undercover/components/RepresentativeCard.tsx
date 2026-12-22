@@ -13,6 +13,8 @@ export interface RepresentativeCardProps {
   hasLineup: boolean
   count: number
   countOptions: readonly number[]
+  /** What 重抽 would use; differs from `count` once more teams have joined */
+  redrawCount: number
   canDraw: boolean
   canRefill: boolean
   isDrawShown: boolean
@@ -31,6 +33,7 @@ export function RepresentativeCard({
   hasLineup,
   count,
   countOptions,
+  redrawCount,
   canDraw,
   canRefill,
   isDrawShown,
@@ -103,6 +106,12 @@ export function RepresentativeCard({
           </div>
         )
       })}
+
+      {hasLineup && redrawCount !== count && (
+        <p className="text-xs" style={{ color: PAPER_THEME.danger }}>
+          參加的組數變了，重抽會改成每組 {redrawCount} 人
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton

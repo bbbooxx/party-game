@@ -18,7 +18,8 @@ export interface Lineup {
   teams: TeamId[]
   /** Per team, or in total without teams */
   count: number
-  memberIds: string[]
+  /** As they were when chosen: a new phone or team means the place is open again */
+  members: RosterMember[]
 }
 
 export interface RepGroup {
@@ -58,9 +59,15 @@ export function buildRepGroups(roster: RosterState, lineup: Lineup): RepGroup[] 
   const groupIds: (TeamId | null)[] = roster.teamsEnabled ? lineup.teams : [null]
   return groupIds.map((teamId) => {
     const pool = teamId ? joined.filter((m) => m.teamId === teamId) : joined
-    const picked = lineup.memberIds
-      .flatMap((id) => pool.find((m) => m.id === id) ?? [])
-      .slice(0, lineup.count)
+    const picked = lineup.members.flatMap(
+      (chosen) =>
+        pool.find(
+          (m) =>
+            m.id === chosen.id &&
+            m.claimedByClientId === chosen.claimedByClientId &&
+            m.teamId === chosen.teamId,
+        ) ?? [],
+    )
     return { teamId, pool, picked }
   })
 }
@@ -85,6 +92,11 @@ export function getDrawBlocker(groups: readonly RepGroup[], count: number): stri
 export function getLineupBlocker(groups: readonly RepGroup[], count: number): string | null {
   const short = groups.find((g) => g.picked.length < count)
   if (!short) return null
+  if (short.pool.length < count) {
+    return short.teamId
+      ? `${groupLabel(short)}只剩 ${short.pool.length} 人，請把每組人數調低，或到主控台調整組別`
+      : `只剩 ${short.pool.length} 人，請把人數調低`
+  }
   return `${groupLabel(short)}還缺 ${count - short.picked.length} 人，請補抽或指定上場`
 }
 
@@ -92,31 +104,29 @@ export function getLineupBlocker(groups: readonly RepGroup[], count: number): st
 export function getDrawOrder(
   roster: RosterState,
   signupIds: readonly string[],
-  hasPlayed: (memberId: string) => boolean,
+  hasPlayed: (member: RosterMember) => boolean,
 ): Record<string, number> {
   return Object.fromEntries(
     roster.members.map((m) => [
       m.id,
-      (signupIds.includes(m.id) ? 0 : 2) + (hasPlayed(m.id) ? 1 : 0),
+      (signupIds.includes(m.id) ? 0 : 2) + (hasPlayed(m) ? 1 : 0),
     ]),
   )
 }
 
-/** Fills only the open places; returns the whole lineup's member ids. */
+/** Fills only the open places; returns the whole lineup. */
 export function refillLineup(
   groups: readonly RepGroup[],
   count: number,
   excludedIds: readonly string[],
   order: Readonly<Record<string, number>>,
-): string[] {
-  return groups
-    .flatMap((g) => [
-      ...g.picked,
-      ...pickRandomMembers(
-        g.pool.filter((m) => !g.picked.includes(m) && !excludedIds.includes(m.id)),
-        count - g.picked.length,
-        order,
-      ),
-    ])
-    .map((m) => m.id)
+): RosterMember[] {
+  return groups.flatMap((g) => [
+    ...g.picked,
+    ...pickRandomMembers(
+      g.pool.filter((m) => !g.picked.includes(m) && !excludedIds.includes(m.id)),
+      count - g.picked.length,
+      order,
+    ),
+  ])
 }

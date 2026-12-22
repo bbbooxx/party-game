@@ -149,13 +149,26 @@ export function UndercoverApp({
 
   const [entryMode, setEntryMode] = useState<UcEntryMode>('all')
   const isRepMode = entryMode === 'representatives'
-  const [signupIds, setSignupIds] = useState<string[]>([])
+  /** Phones, not names: whoever claims the same name next has not signed up */
+  const [signupClientIds, setSignupClientIds] = useState<string[]>([])
+  const signupIds = useMemo(
+    () =>
+      (roster?.members ?? [])
+        .filter(
+          (m) =>
+            m.claimedByClientId &&
+            signupClientIds.includes(m.claimedByClientId) &&
+            (!roster?.teamsEnabled || m.teamId),
+        )
+        .map((m) => m.id),
+    [roster, signupClientIds],
+  )
   const [lineup, setLineup] = useState<Lineup | null>(null)
   /** Removed by the host this game, so 補抽 does not bring them back */
   const [excludedIds, setExcludedIds] = useState<string[]>([])
   const [manualRepCount, setManualRepCount] = useState<number | null>(null)
   const resetReps = useCallback(() => {
-    setSignupIds([])
+    setSignupClientIds([])
     setLineup(null)
     setExcludedIds([])
   }, [])
@@ -169,17 +182,17 @@ export function UndercoverApp({
         : 6
   /** What a fresh draw would use; `lineup` keeps the values of the last one */
   const emptyLineup: Lineup | null = roster
-    ? { teams: getRepTeams(roster), count: nextRepCount, memberIds: [] }
+    ? { teams: getRepTeams(roster), count: nextRepCount, members: [] }
     : null
   const shownLineup = lineup ?? emptyLineup
   const repGroups = roster && shownLineup ? buildRepGroups(roster, shownLineup) : []
-  const pickedIds = repGroups.flatMap((g) => g.picked.map((m) => m.id))
+  const picked = repGroups.flatMap((g) => g.picked)
   const drawBlocker =
     roster && emptyLineup
       ? getDrawBlocker(buildRepGroups(roster, emptyLineup), nextRepCount)
       : null
   const participants = isRepMode
-    ? pickedIds.flatMap((id) => candidates.find((c) => c.id === id) ?? [])
+    ? picked.flatMap((m) => candidates.find((c) => c.id === m.id) ?? [])
     : candidates
   const plannedCount = isRepMode ? getLineupTotal(shownLineup) : candidates.length
 
@@ -228,13 +241,13 @@ export function UndercoverApp({
   const publicState = useMemo<UndercoverProjectorState>(() => {
     const base = toPublicState(game)
     if (!isRepMode) return base
-    const picked =
+    const chosen =
       roster && lineup ? buildRepGroups(roster, lineup).flatMap((g) => g.picked) : []
     return {
       ...base,
       entry: {
-        signupIds: signupIds.filter((id) => candidates.some((c) => c.id === id)),
-        lineup: picked.map((m) => ({
+        signupIds,
+        lineup: chosen.map((m) => ({
           id: m.id,
           name: m.name,
           teamId: m.teamId,
@@ -243,14 +256,22 @@ export function UndercoverApp({
         })),
       },
     }
-  }, [candidates, game, isRepMode, lineup, roster, signupIds])
+  }, [game, isRepMode, lineup, roster, signupIds])
   const publicStateRef = useRef(publicState)
 
   useEffect(
     () =>
       subscribeUcRoster((next) => {
         setRoster(next)
-        if (!next) resetReps()
+        if (next) {
+          setSignupClientIds((prev) =>
+            prev.filter((id) => next.members.some((m) => m.claimedByClientId === id)),
+          )
+        } else {
+          resetReps()
+          // Same preset names get the same ids in the next room: the old game must not score there
+          isScoredRef.current = false
+        }
       }),
     [resetReps],
   )
@@ -333,9 +354,9 @@ export function UndercoverApp({
         if (!playerId) return
         if (action.type === 'signup') {
           if (!isRepMode || current.phase !== 'lobby') return
-          setSignupIds((prev) => [
-            ...prev.filter((id) => id !== playerId),
-            ...(action.joined ? [playerId] : []),
+          setSignupClientIds((prev) => [
+            ...prev.filter((id) => id !== action.clientId),
+            ...(action.joined ? [action.clientId] : []),
           ])
         } else if (action.type === 'ack') {
           commit((s) => ackWord(s, playerId))
@@ -381,7 +402,10 @@ export function UndercoverApp({
     bridge.applyRosterCommands([command])
     // Copy the result: a later draw from 主控台 must not replace the lineup
     const winners = bridge.getRoster()?.draw?.winners ?? []
-    setLineup({ ...emptyLineup, memberIds: winners.map((w) => w.memberId) })
+    setLineup({
+      ...emptyLineup,
+      members: winners.flatMap((w) => roster.members.find((m) => m.id === w.memberId) ?? []),
+    })
     setExcludedIds([])
   }
 
@@ -391,21 +415,22 @@ export function UndercoverApp({
     const order = getDrawOrder(roster, signupIds, hasUcPlayed)
     setLineup({
       ...lineup,
-      memberIds: refillLineup(repGroups, lineup.count, excludedIds, order),
+      members: refillLineup(repGroups, lineup.count, excludedIds, order),
     })
   }
 
   const handleAddRep = (memberId: string) => {
-    if (!shownLineup) return
+    const member = roster?.members.find((m) => m.id === memberId)
+    if (!shownLineup || !member) return
     closeOverlays()
-    setLineup({ ...shownLineup, memberIds: [...pickedIds, memberId] })
+    setLineup({ ...shownLineup, members: [...picked, member] })
     setExcludedIds((prev) => prev.filter((id) => id !== memberId))
   }
 
   const handleRemoveRep = (memberId: string) => {
     if (!lineup) return
     closeOverlays()
-    setLineup({ ...lineup, memberIds: pickedIds.filter((id) => id !== memberId) })
+    setLineup({ ...lineup, members: picked.filter((m) => m.id !== memberId) })
     setExcludedIds((prev) => [...prev, memberId])
   }
 
@@ -420,7 +445,7 @@ export function UndercoverApp({
     if (dealBlocker) return
     const words = (!hostPlaying && customWords) || pickWordPair(gameRef.current.words)
     closeOverlays()
-    markUcPlayed(participants.map((p) => p.id))
+    markUcPlayed(participants)
     isScoredRef.current = isRepMode
     commit((s) => dealGame({ ...s, revealRoleOnOut }, participants, words, roleConfig))
     setCustomWords(null)
@@ -632,12 +657,13 @@ export function UndercoverApp({
           signupIds={signupIds}
           hasLineup={lineup !== null}
           count={shownLineup.count}
-          countOptions={repCountOptions}
+          countOptions={[...new Set([...repCountOptions, shownLineup.count])].sort((a, b) => a - b)}
+          redrawCount={nextRepCount}
           canDraw={!drawBlocker}
           canRefill={repGroups.some(
             (g) =>
               g.picked.length < shownLineup.count &&
-              g.pool.some((m) => !pickedIds.includes(m.id) && !excludedIds.includes(m.id)),
+              g.pool.some((m) => !g.picked.includes(m) && !excludedIds.includes(m.id)),
           )}
           isDrawShown={isDrawShown}
           onCountChange={(count) => {

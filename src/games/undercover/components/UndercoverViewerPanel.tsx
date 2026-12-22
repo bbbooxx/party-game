@@ -9,6 +9,8 @@ export interface UndercoverViewerPanelProps {
   memberId: string
   /** This phone's own word for the current deal (null until synced). */
   assignment: UcAssignment | null
+  /** Teams are on but this player has none, so they cannot be drawn */
+  needsTeam: boolean
   onSignup: (joined: boolean) => void
   onAck: () => void
   onVote: (targetId: string, voteRound: number) => void
@@ -23,6 +25,7 @@ export function UndercoverViewerPanel({
   state,
   memberId,
   assignment,
+  needsTeam,
   onSignup,
   onAck,
   onVote,
@@ -56,6 +59,8 @@ export function UndercoverViewerPanel({
           <span className="text-lg tracking-widest" style={{ color: PAPER_THEME.inkDefault }}>
             你上場了！等待主持人發詞
           </span>
+        ) : needsTeam ? (
+          '請主持人先幫你分組，才能報名上場'
         ) : (
           <ActionButton
             variant={isSignedUp ? 'secondary' : 'primary'}

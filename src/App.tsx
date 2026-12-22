@@ -891,6 +891,7 @@ function ProjectorRouter({
             assignment={
               ucDeal.dealId === ucState.dealId ? ucDeal.assignment : null
             }
+            needsTeam={Boolean(roster?.teamsEnabled && !claimedMember.teamId)}
             onSignup={handleUcSignup}
             onAck={handleUcAck}
             onVote={handleUcVote}
@@ -1327,6 +1328,11 @@ function App({
   }
 
   const handleSelectGame = (gameId: string) => {
+    // The draw stage covers every game, and the page that opened it is about to unmount
+    const roster = rosterRef.current
+    if (gameId !== activeGameId && roster?.draw && roster.draw.phase !== 'idle') {
+      broadcastRoster(applyRosterCommand(roster, { action: 'close_draw' }))
+    }
     setActiveGameId(gameId)
     const msg = { type: 'SWITCH_GAME' as const, gameId }
     syncChannelRef.current?.postMessage(msg)

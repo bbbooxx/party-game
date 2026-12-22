@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
@@ -260,5 +260,125 @@ describe('誰是臥底 room flow', () => {
     await user.click(within(row).getByRole('button', { name: '手動淘汰' }))
     expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent('平民每人 +1 分')
     expect(scores()).toEqual([0, 0, 0, 1, 1, 1])
+  })
+
+  it('代表戰 with teams: needs a team, forgets leavers, follows team changes, and never scores into a new room', async () => {
+    const user = userEvent.setup()
+    const hub = createMockRoomHub()
+    const factory = (_roomId: string, role: RoomPeerRole) => hub.connect(role)
+    const tree = (withViewer: boolean) => (
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="uc-team-host" createRoomTransport={factory} />
+        </div>
+        {withViewer && (
+          <div data-testid="viewer-pane">
+            <App mode="projector" channelName="uc-team-viewer" roomId="ROOM01" createRoomTransport={factory} />
+          </div>
+        )}
+      </div>
+    )
+    const { rerender } = render(tree(false))
+    const host = within(screen.getByTestId('host-pane'))
+    const names = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']
+    const openRoom = async () => {
+      await user.click(host.getByRole('button', { name: /裝置互動/ }))
+      const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+      const teams = dialog.getByRole('checkbox', { name: '啟用分組' })
+      if (!(teams as HTMLInputElement).checked) await user.click(teams)
+      fireEvent.change(document.querySelector('[role=dialog] textarea')!, {
+        target: { value: names.map((n) => `${n},${n[0].toUpperCase()}`).join('\n') },
+      })
+      await user.click(dialog.getByRole('button', { name: '建立互動房間' }))
+      await user.click(dialog.getByRole('button', { name: '關閉視窗' }))
+    }
+    await openRoom()
+    await user.click(host.getByRole('button', { name: '誰是臥底' }))
+    rerender(tree(true))
+    const viewer = within(screen.getByTestId('viewer-pane'))
+
+    const received: RoomMessage[] = []
+    const fake = hub.connect('viewer')
+    fake.subscribe((m) => received.push(m))
+    const manager = hub.connect('roster')
+    const roster = () =>
+      [...received]
+        .reverse()
+        .find((m): m is Extract<RoomMessage, { kind: 'roster_sync' }> => m.kind === 'roster_sync')!
+        .roster
+    const idOf = (name: string) => roster().members.find((m) => m.name === name)!.id
+    const claimAll = () =>
+      act(() => {
+        for (const n of names) {
+          fake.send({
+            kind: 'claim_member',
+            clientId: `c-${n}`,
+            memberId: `p-${names.indexOf(n) + 1}-${n}`,
+            teamId: n.startsWith('a') ? 'A' : 'B',
+          })
+        }
+      })
+    const setTeam = (name: string, teamId: 'A' | 'B' | null) =>
+      act(() => {
+        manager.send({
+          kind: 'roster_command',
+          command: { action: 'update_member_team', memberId: idOf(name), teamId },
+        })
+      })
+    claimAll()
+    expect(roster().members.every((m) => m.claimedByClientId)).toBe(true)
+    await user.type(viewer.getByRole('textbox', { name: /臨時名稱/ }), '阿明')
+    await user.click(viewer.getByRole('button', { name: /A 組/ }))
+    await user.click(viewer.getByRole('button', { name: '加入房間' }))
+    await user.click(host.getByRole('button', { name: '抽代表' }))
+
+    // Without a team nobody can sign up
+    setTeam('阿明', null)
+    expect(viewer.getByText(/請主持人先幫你分組/)).toBeInTheDocument()
+
+    // Leaving drops the sign-up; the next phone on that name starts fresh
+    const card = () => within(host.getByRole('region', { name: '出場代表' }))
+    act(() => fake.send({ kind: 'uc_signup', clientId: 'c-a1', joined: true }))
+    expect(card().getByText(/A 組/)).toHaveTextContent('報名 1 / 3 人')
+    act(() => {
+      fake.send({ kind: 'leave_room', clientId: 'c-a1' })
+      fake.send({ kind: 'claim_member', clientId: 'c-new', memberId: idOf('a1'), teamId: 'A' })
+    })
+    expect(card().getByText(/A 組/)).toHaveTextContent('報名 0 / 3 人')
+
+    // Moving a representative opens a place in the old team only
+    await user.click(host.getByRole('button', { name: '抽出代表' }))
+    const chosen = () =>
+      within(host.getByRole('list', { name: '本局代表' })).getAllByRole('listitem').map((li) => li.textContent!)
+    const before = chosen()
+    setTeam(before[0], 'B')
+    expect(chosen()).toEqual(before.slice(1))
+    setTeam(before[0], 'A')
+
+    // Switching games takes the draw off every screen
+    expect(roster().draw?.phase).toBe('spinning')
+    await user.click(host.getByRole('button', { name: '選我正解' }))
+    expect(roster().draw?.phase).toBe('idle')
+
+    // Close mid-game, reopen with the same names, then finish the old game
+    await user.click(host.getByRole('button', { name: '誰是臥底' }))
+    await user.click(host.getByRole('button', { name: '抽代表' }))
+    await user.click(host.getByRole('button', { name: '抽出代表' }))
+    await user.click(host.getByRole('button', { name: '開始發詞' }))
+    await user.click(host.getByRole('button', { name: '進入描述階段' }))
+    await user.click(host.getByRole('button', { name: /裝置互動|ROOM|·/ }))
+    const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+    await user.click(dialog.getByRole('button', { name: '關閉房間' }))
+    const confirm = dialog.queryByRole('button', { name: /確定關閉/ })
+    if (confirm) await user.click(confirm)
+    const close = screen.queryByRole('button', { name: '關閉視窗' })
+    if (close) await user.click(close)
+    await openRoom()
+    claimAll()
+    for (let i = 0; i < 4 && !host.queryByRole('button', { name: '新局' }); i += 1) {
+      await user.click(host.getAllByRole('button', { name: '手動淘汰' })[0])
+    }
+    expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent(/勝利/)
+    expect(roster().members.map((m) => m.score)).toEqual(names.map(() => 0))
   })
 })
