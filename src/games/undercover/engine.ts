@@ -402,6 +402,13 @@ export const ROLE_LABEL: Record<UcRole, string> = {
   whiteboard: '白板',
 }
 
+/** 代表戰 points for each player on the winning side */
+export const WIN_POINTS: Record<UcWinner, number> = {
+  civilian: 1,
+  undercover: 3,
+  whiteboard: 3,
+}
+
 export const WINNER_LABEL: Record<UcWinner, string> = {
   civilian: '平民勝利',
   undercover: '臥底勝利',

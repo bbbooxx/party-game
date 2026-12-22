@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Send } from 'lucide-react'
+import { Eye, EyeOff, Hand, Send } from 'lucide-react'
 import { useState } from 'react'
 import { PAPER_THEME } from '../../../platform/theme'
 import { ActionButton } from '../../../platform/ActionButton'
@@ -9,6 +9,7 @@ export interface UndercoverViewerPanelProps {
   memberId: string
   /** This phone's own word for the current deal (null until synced). */
   assignment: UcAssignment | null
+  onSignup: (joined: boolean) => void
   onAck: () => void
   onVote: (targetId: string, voteRound: number) => void
   onGuess: (guess: string) => void
@@ -22,6 +23,7 @@ export function UndercoverViewerPanel({
   state,
   memberId,
   assignment,
+  onSignup,
   onAck,
   onVote,
   onGuess,
@@ -33,8 +35,11 @@ export function UndercoverViewerPanel({
   const [guess, setGuess] = useState('')
   const [guessSent, setGuessSent] = useState(false)
 
+  const isLobby = state.phase === 'lobby'
   const me = state.players.find((p) => p.id === memberId)
-  if (!me) {
+  if (!me || isLobby) {
+    const isSignedUp = state.entry?.signupIds.includes(memberId) ?? false
+    const isChosen = state.entry?.lineup.some((p) => p.id === memberId) ?? false
     return (
       <section
         aria-label="誰是臥底 手機面板"
@@ -45,7 +50,23 @@ export function UndercoverViewerPanel({
           color: PAPER_THEME.inkMuted,
         }}
       >
-        本局進行中，下一局再加入
+        {!isLobby ? (
+          state.entry ? '本局觀戰中，下一局可以報名上場' : '本局進行中，下一局再加入'
+        ) : isChosen ? (
+          <span className="text-lg tracking-widest" style={{ color: PAPER_THEME.inkDefault }}>
+            你上場了！等待主持人發詞
+          </span>
+        ) : (
+          <ActionButton
+            variant={isSignedUp ? 'secondary' : 'primary'}
+            className="w-full"
+            aria-pressed={isSignedUp}
+            onClick={() => onSignup(!isSignedUp)}
+          >
+            <Hand className="h-4 w-4" aria-hidden="true" />
+            {isSignedUp ? '已報名，點我取消' : '我要上場'}
+          </ActionButton>
+        )}
       </section>
     )
   }

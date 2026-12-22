@@ -1,23 +1,17 @@
 import type { ReactNode } from 'react'
-import { Check, Mic, Trophy, Vote } from 'lucide-react'
+import { Mic, Trophy, Vote } from 'lucide-react'
 import { ReadyCover } from '../../../platform/ReadyCover'
-import { TEAM_META } from '../../../platform/roomRoster'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
-import { ROLE_LABEL, WINNER_LABEL } from '../engine'
-import type { UcPublicPlayer, UcRole, UndercoverProjectorState } from '../types'
+import { ROLE_LABEL, WIN_POINTS, WINNER_LABEL } from '../engine'
+import type { UcPublicPlayer, UndercoverProjectorState } from '../types'
+import { PlayerChip } from './PlayerChip'
 
 export interface UndercoverStageProps {
   state: UndercoverProjectorState
   variant?: 'host' | 'projector'
   /** Host-only lobby subtitle (e.g. joined count / room hint). */
   lobbySubtitle?: string
-}
-
-const ROLE_COLOR: Record<UcRole, string> = {
-  civilian: '#2F855A',
-  undercover: '#C53030',
-  whiteboard: '#5A6475',
 }
 
 function Pill({ children }: { children: ReactNode }) {
@@ -32,62 +26,6 @@ function Pill({ children }: { children: ReactNode }) {
     >
       {children}
     </span>
-  )
-}
-
-function PlayerChip({
-  player,
-  index,
-  marked,
-  highlight,
-}: {
-  player: UcPublicPlayer
-  index?: number
-  marked?: boolean
-  highlight?: boolean
-}) {
-  const teamColor = player.teamId ? TEAM_META[player.teamId].color : null
-  return (
-    <li
-      className={`flex min-w-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm ${
-        player.alive ? '' : 'opacity-50'
-      }`}
-      style={{
-        backgroundColor: highlight ? '#FAF3E6' : PAPER_THEME.pageBackground,
-        borderColor: highlight ? '#B7791F' : PAPER_THEME.frameInnerGold,
-      }}
-    >
-      {index !== undefined && (
-        <span className="w-5 shrink-0 text-xs tabular-nums" style={{ color: PAPER_THEME.inkMuted }}>
-          {index}.
-        </span>
-      )}
-      {teamColor && (
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full"
-          style={{ backgroundColor: teamColor }}
-        />
-      )}
-      <span className={`min-w-0 flex-1 truncate ${player.alive ? '' : 'line-through'}`}>
-        {player.name}
-      </span>
-      {player.role && (
-        <span
-          className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-white"
-          style={{ backgroundColor: ROLE_COLOR[player.role] }}
-        >
-          {ROLE_LABEL[player.role]}
-        </span>
-      )}
-      {marked && (
-        <Check
-          className="h-4 w-4 shrink-0"
-          style={{ color: '#2F855A' }}
-          aria-label="已完成"
-        />
-      )}
-    </li>
   )
 }
 
@@ -133,12 +71,30 @@ export function UndercoverStage({
   const alive = state.players.filter((p) => p.alive)
   const out = state.players.filter((p) => !p.alive)
 
+  if (state.phase === 'lobby' && state.entry && state.entry.lineup.length > 0) {
+    return (
+      <StageFrame variant={variant} role="region" ariaLabel="誰是臥底舞台">
+        <div className="flex h-full w-full flex-col gap-3 overflow-y-auto p-3 sm:p-4">
+          <span className="shrink-0 text-center text-xl tracking-[0.2em] sm:text-2xl">本局代表</span>
+          <ul aria-label="本局代表" className="my-auto grid grid-cols-2 gap-1.5">
+            {state.entry.lineup.map((p) => (
+              <PlayerChip key={p.id} player={p} />
+            ))}
+          </ul>
+        </div>
+      </StageFrame>
+    )
+  }
+
   if (state.phase === 'lobby') {
+    const projectorSubtitle = state.entry
+      ? `手機按「我要上場」報名 · 已報名 ${state.entry.signupIds.length} 人`
+      : '等待主持人發詞'
     return (
       <StageFrame variant={variant} role="region" ariaLabel="誰是臥底舞台">
         <ReadyCover
           title="誰是臥底"
-          subtitle={isProjector ? '等待主持人發詞' : (lobbySubtitle ?? '準備好了嗎？')}
+          subtitle={isProjector ? projectorSubtitle : (lobbySubtitle ?? '準備好了嗎？')}
           size={variant}
         />
       </StageFrame>
@@ -240,6 +196,11 @@ export function UndercoverStage({
                 <Trophy className="h-5 w-5" aria-hidden="true" />
                 {state.winner ? WINNER_LABEL[state.winner] : '主持人提前揭曉'}
               </span>
+              {state.entry && state.winner && (
+                <span className="text-sm tracking-wider">
+                  {ROLE_LABEL[state.winner]}每人 +{WIN_POINTS[state.winner]} 分
+                </span>
+              )}
               {state.reveal && (
                 <span className="text-base tracking-wider">
                   平民詞「<b>{state.reveal.civilian}</b>」· 臥底詞「<b>{state.reveal.undercover}</b>」

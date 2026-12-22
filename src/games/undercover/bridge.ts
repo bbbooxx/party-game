@@ -1,20 +1,26 @@
 import type { RosterState } from '../../platform/roomRoster'
+import type { RosterCommand } from '../../platform/roomSync'
 import type { UcAssignment } from './types'
 
 /** Viewer → Host actions relayed by App.tsx from the room transport. */
 export type UcViewerAction =
   | { type: 'ack'; clientId: string }
+  | { type: 'signup'; clientId: string; joined: boolean }
   | { type: 'vote'; clientId: string; targetId: string; voteRound: number }
   | { type: 'guess'; clientId: string; guess: string }
 
 export interface UcHostBridge {
   getRoster: () => RosterState | null
+  /** Applies the commands in order and broadcasts the roster once. */
+  applyRosterCommands: (commands: readonly RosterCommand[]) => void
   sendDealSync: (dealId: number, assignments: Record<string, UcAssignment>) => void
 }
 
 type Listener<T> = (value: T) => void
 
 let hostBridge: UcHostBridge | null = null
+/** Kept here because the host page unmounts when switching games; cleared when the room closes. */
+const playedMemberIds = new Set<string>()
 const actionListeners = new Set<Listener<UcViewerAction>>()
 const syncRequestListeners = new Set<Listener<void>>()
 const rosterListeners = new Set<Listener<RosterState | null>>()
@@ -24,6 +30,14 @@ function subscribe<T>(set: Set<Listener<T>>, listener: Listener<T>): () => void 
   return () => {
     set.delete(listener)
   }
+}
+
+export function markUcPlayed(memberIds: readonly string[]): void {
+  for (const id of memberIds) playedMemberIds.add(id)
+}
+
+export function hasUcPlayed(memberId: string): boolean {
+  return playedMemberIds.has(memberId)
 }
 
 export function registerUcHostBridge(bridge: UcHostBridge | null): void {
@@ -48,5 +62,6 @@ export function emitUcSyncRequest(): void {
 
 /** Host roster changed (room opened / claims / kicks / room closed → null). */
 export function emitUcRoster(roster: RosterState | null): void {
+  if (!roster) playedMemberIds.clear()
   for (const l of rosterListeners) l(roster)
 }

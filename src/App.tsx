@@ -188,6 +188,7 @@ function applyRosterCommand(
           selectedTeams: command.selectedTeams,
           count: command.count,
           onlyClaimed: command.onlyClaimed,
+          order: command.order,
         }),
         updatedAt: Date.now(),
       }
@@ -732,6 +733,13 @@ function ProjectorRouter({
     [clientId],
   )
 
+  const handleUcSignup = useCallback(
+    (joined: boolean) => {
+      transportRef.current?.send({ kind: 'uc_signup', clientId, joined })
+    },
+    [clientId],
+  )
+
   const handleUcAck = useCallback(() => {
     transportRef.current?.send({ kind: 'uc_ack_word', clientId })
   }, [clientId])
@@ -777,7 +785,7 @@ function ProjectorRouter({
       !roster?.showPodium &&
       (!roster?.draw || roster.draw.phase === 'idle') &&
       ucState &&
-      ucState.phase !== 'lobby' &&
+      (ucState.phase !== 'lobby' || ucState.entry) &&
       claimedMember,
   )
   const bacTeamSolved = Boolean(
@@ -883,6 +891,7 @@ function ProjectorRouter({
             assignment={
               ucDeal.dealId === ucState.dealId ? ucDeal.assignment : null
             }
+            onSignup={handleUcSignup}
             onAck={handleUcAck}
             onVote={handleUcVote}
             onGuess={handleUcGuess}
@@ -1016,6 +1025,10 @@ function App({
     })
     registerUcHostBridge({
       getRoster: () => rosterRef.current,
+      applyRosterCommands: (commands) => {
+        if (!rosterRef.current || commands.length === 0) return
+        broadcastRoster(commands.reduce(applyRosterCommand, rosterRef.current))
+      },
       sendDealSync: (dealId, assignments) => {
         roomTransportRef.current?.send({
           kind: 'uc_deal_sync',
@@ -1220,6 +1233,8 @@ function App({
           emitBacGuess({ clientId: msg.clientId, guess: msg.guess })
         } else if (msg.kind === 'uc_ack_word') {
           emitUcAction({ type: 'ack', clientId: msg.clientId })
+        } else if (msg.kind === 'uc_signup') {
+          emitUcAction({ type: 'signup', clientId: msg.clientId, joined: msg.joined })
         } else if (msg.kind === 'uc_vote') {
           emitUcAction({
             type: 'vote',

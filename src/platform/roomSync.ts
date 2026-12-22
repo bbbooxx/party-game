@@ -39,6 +39,7 @@ export type RosterCommand =
       selectedTeams: TeamId[]
       count: number
       onlyClaimed: boolean
+      order?: Readonly<Record<string, number>>
     }
   | { action: 'close_draw' }
   | { action: 'set_buzz_enabled'; enabled: boolean }
@@ -134,6 +135,7 @@ export type RoomMessage =
       assignments: Record<string, UcAssignment>
     }
   | { kind: 'uc_ack_word'; clientId: string }
+  | { kind: 'uc_signup'; clientId: string; joined: boolean }
   | { kind: 'uc_vote'; clientId: string; targetId: string; voteRound: number }
   | { kind: 'uc_whiteboard_guess'; clientId: string; guess: string }
 
@@ -397,6 +399,9 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   }
   if (record.kind === 'uc_ack_word') {
     return typeof record.clientId === 'string'
+  }
+  if (record.kind === 'uc_signup') {
+    return typeof record.clientId === 'string' && typeof record.joined === 'boolean'
   }
   if (record.kind === 'uc_vote') {
     return (

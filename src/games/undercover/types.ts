@@ -34,6 +34,9 @@ export interface UcPlayer extends UcCandidate {
   alive: boolean
 }
 
+/** 全員上場 | 抽代表 */
+export type UcEntryMode = 'all' | 'representatives'
+
 export interface UcRoleConfig {
   undercoverCount: UndercoverCount
   whiteboardCount: WhiteboardCount
@@ -85,6 +88,13 @@ export interface UcPublicPlayer {
   role: UcRole | null
 }
 
+/** Public info of a 代表戰 game. */
+export interface UcEntryInfo {
+  signupIds: string[]
+  /** Chosen before dealing; afterwards `players` is the authority */
+  lineup: UcPublicPlayer[]
+}
+
 /**
  * Projection payload for projectors & audience phones.
  * SECURITY: carries no words until `reveal` is set at `finished`.
@@ -106,6 +116,8 @@ export interface UndercoverProjectorState {
   whiteboardGuess: string | null
   winner: UcWinner | null
   reveal: UcWordPair | null
+  /** Only in 抽代表 mode; an older host page never sends it */
+  entry?: UcEntryInfo
 }
 
 /** Private per-player payload broadcast in `uc_deal_sync` (UI-filtered on each phone). */

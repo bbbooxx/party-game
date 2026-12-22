@@ -15,6 +15,7 @@ import { GamePageLayout } from '../../platform/GamePageLayout'
 import { UNDERCOVER_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import type { RosterState } from '../../platform/roomRoster'
+import type { RosterCommand } from '../../platform/roomSync'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   createSyncChannel,
@@ -27,10 +28,13 @@ import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
 import {
   getUcHostBridge,
+  hasUcPlayed,
+  markUcPlayed,
   subscribeUcAction,
   subscribeUcRoster,
   subscribeUcSyncRequest,
 } from './bridge'
+import { RepresentativeCard } from './components/RepresentativeCard'
 import { UndercoverStage } from './components/UndercoverStage'
 import {
   ackWord,
@@ -52,16 +56,29 @@ import {
   toAssignments,
   toPublicState,
   UNDERCOVER_COUNT_OPTIONS,
+  WIN_POINTS,
 } from './engine'
+import {
+  buildRepGroups,
+  getDrawBlocker,
+  getDrawOrder,
+  getLineupBlocker,
+  getRepCountOptions,
+  getRepTeams,
+  type Lineup,
+  MAX_REPRESENTATIVES,
+  refillLineup,
+} from './representatives'
 import type {
   UcCandidate,
+  UcEntryMode,
   UcGameState,
   UcRoleConfig,
   UcWordPair,
   UndercoverProjectorState,
 } from './types'
 import { CollapsibleCard } from '../../platform/CollapsibleCard'
-import { PillGroup } from '../../platform/ModeToggleBar'
+import { ModeToggleBar, PillGroup } from '../../platform/ModeToggleBar'
 import { pickWordPair } from './wordBank'
 
 export interface UndercoverAppProps {
@@ -81,6 +98,10 @@ function toCandidates(roster: RosterState | null): UcCandidate[] {
       ? [{ id: m.id, clientId: m.claimedByClientId, name: m.name, teamId: m.teamId }]
       : [],
   )
+}
+
+function getLineupTotal(lineup: Lineup | null): number {
+  return lineup ? lineup.count * Math.max(1, lineup.teams.length) : 0
 }
 
 function ToggleRow({
@@ -126,17 +147,69 @@ export function UndercoverApp({
   )
   const candidates = useMemo(() => toCandidates(roster), [roster])
 
+  const [entryMode, setEntryMode] = useState<UcEntryMode>('all')
+  const isRepMode = entryMode === 'representatives'
+  const [signupIds, setSignupIds] = useState<string[]>([])
+  const [lineup, setLineup] = useState<Lineup | null>(null)
+  /** Removed by the host this game, so 補抽 does not bring them back */
+  const [excludedIds, setExcludedIds] = useState<string[]>([])
+  const [manualRepCount, setManualRepCount] = useState<number | null>(null)
+  const resetReps = useCallback(() => {
+    setSignupIds([])
+    setLineup(null)
+    setExcludedIds([])
+  }, [])
+
+  const repCountOptions = roster ? getRepCountOptions(roster) : []
+  const nextRepCount =
+    manualRepCount !== null && repCountOptions.includes(manualRepCount)
+      ? manualRepCount
+      : roster?.teamsEnabled
+        ? 2
+        : 6
+  /** What a fresh draw would use; `lineup` keeps the values of the last one */
+  const emptyLineup: Lineup | null = roster
+    ? { teams: getRepTeams(roster), count: nextRepCount, memberIds: [] }
+    : null
+  const shownLineup = lineup ?? emptyLineup
+  const repGroups = roster && shownLineup ? buildRepGroups(roster, shownLineup) : []
+  const pickedIds = repGroups.flatMap((g) => g.picked.map((m) => m.id))
+  const drawBlocker =
+    roster && emptyLineup
+      ? getDrawBlocker(buildRepGroups(roster, emptyLineup), nextRepCount)
+      : null
+  const participants = isRepMode
+    ? pickedIds.flatMap((id) => candidates.find((c) => c.id === id) ?? [])
+    : candidates
+  const plannedCount = isRepMode ? getLineupTotal(shownLineup) : candidates.length
+
   const [manualConfig, setManualConfig] = useState<UcRoleConfig | null>(null)
-  const roleConfig = manualConfig ?? suggestRoleConfig(candidates.length)
+  const roleConfig = manualConfig ?? suggestRoleConfig(plannedCount)
   const [revealRoleOnOut, setRevealRoleOnOut] = useState(true)
   const [hostPlaying, setHostPlaying] = useState(true)
 
   const [game, setGame] = useState<UcGameState>(() => createLobbyState(true))
   const gameRef = useRef(game)
+  /** Whether the dealt game is a 代表戰; the mode is locked until 新局 */
+  const isScoredRef = useRef(false)
   const commit = useCallback((update: (prev: UcGameState) => UcGameState) => {
-    const next = update(gameRef.current)
-    if (next === gameRef.current) return
+    const prev = gameRef.current
+    const next = update(prev)
+    if (next === prev) return
     gameRef.current = next
+    // Every way to win passes here exactly once; 結束揭曉 has no winner and scores nothing
+    const { winner } = next
+    if (isScoredRef.current && winner && prev.phase !== 'finished' && next.phase === 'finished') {
+      getUcHostBridge()?.applyRosterCommands(
+        next.players
+          .filter((p) => p.role === winner)
+          .map((p) => ({
+            action: 'adjust_member_score',
+            memberId: p.id,
+            delta: WIN_POINTS[winner],
+          })),
+      )
+    }
     setGame(next)
   }, [])
 
@@ -152,10 +225,35 @@ export function UndercoverApp({
   const { windowNotice, openProjector } = useProjectorWindow(UNDERCOVER_GAME_ID)
   const { isFullscreen, toggleFullscreen } = useFullscreen(false)
 
-  const publicState = useMemo(() => toPublicState(game), [game])
+  const publicState = useMemo<UndercoverProjectorState>(() => {
+    const base = toPublicState(game)
+    if (!isRepMode) return base
+    const picked =
+      roster && lineup ? buildRepGroups(roster, lineup).flatMap((g) => g.picked) : []
+    return {
+      ...base,
+      entry: {
+        signupIds: signupIds.filter((id) => candidates.some((c) => c.id === id)),
+        lineup: picked.map((m) => ({
+          id: m.id,
+          name: m.name,
+          teamId: m.teamId,
+          alive: true,
+          role: null,
+        })),
+      },
+    }
+  }, [candidates, game, isRepMode, lineup, roster, signupIds])
   const publicStateRef = useRef(publicState)
 
-  useEffect(() => subscribeUcRoster(setRoster), [])
+  useEffect(
+    () =>
+      subscribeUcRoster((next) => {
+        setRoster(next)
+        if (!next) resetReps()
+      }),
+    [resetReps],
+  )
 
   // Mirror public state to projectors / phones while 同步投影 is ON (ADR 0003)
   useEffect(() => {
@@ -201,12 +299,13 @@ export function UndercoverApp({
   // a phase needs phone input (host may still switch it off afterwards).
   useEffect(() => {
     if (
-      (game.phase === 'dealing' || game.phase === 'voting' || game.phase === 'whiteboard_guess') &&
+      ((game.phase === 'lobby' && isRepMode) ||
+        game.phase === 'dealing' || game.phase === 'voting' || game.phase === 'whiteboard_guess') &&
       !isProjectingRef.current
     ) {
       setProjecting(true)
     }
-  }, [game.phase, setProjecting])
+  }, [game.phase, isRepMode, setProjecting])
 
   // Private words: send on every new deal, and again whenever a phone (re)joins
   const sendDealSync = useCallback(() => {
@@ -232,7 +331,13 @@ export function UndercoverApp({
             ?.getRoster()
             ?.members.find((m) => m.claimedByClientId === action.clientId)?.id
         if (!playerId) return
-        if (action.type === 'ack') {
+        if (action.type === 'signup') {
+          if (!isRepMode || current.phase !== 'lobby') return
+          setSignupIds((prev) => [
+            ...prev.filter((id) => id !== playerId),
+            ...(action.joined ? [playerId] : []),
+          ])
+        } else if (action.type === 'ack') {
           commit((s) => ackWord(s, playerId))
         } else if (action.type === 'vote') {
           if (action.voteRound !== current.voteRound) return
@@ -241,28 +346,93 @@ export function UndercoverApp({
           commit((s) => submitWhiteboardGuess(s, playerId, action.guess))
         }
       }),
-    [commit],
+    [commit, isRepMode],
   )
 
+  const repBlocker = !isRepMode
+    ? null
+    : lineup
+      ? getLineupBlocker(repGroups, lineup.count)
+      : (drawBlocker ?? '請先抽出代表')
   const dealBlocker = roster
-    ? getDealBlocker(candidates.length, roleConfig)
+    ? (repBlocker ?? getDealBlocker(participants.length, roleConfig))
     : '請先開啟「裝置互動」房間，讓玩家用手機加入'
+
+  const isDrawShown = Boolean(roster?.draw && roster.draw.phase !== 'idle')
+  /** The draw animation covers the phone panel, so every later step has to close it. */
+  const closeDraw = () => {
+    if (isDrawShown) getUcHostBridge()?.applyRosterCommands([{ action: 'close_draw' }])
+  }
+
+  const handleDrawReps = () => {
+    const bridge = getUcHostBridge()
+    if (!roster || !emptyLineup || drawBlocker || !bridge) return
+    const command: RosterCommand = {
+      action: 'run_draw',
+      scope: roster.teamsEnabled ? 'by_team' : 'all',
+      selectedTeams: emptyLineup.teams,
+      count: emptyLineup.count,
+      onlyClaimed: true,
+      order: getDrawOrder(roster, signupIds, hasUcPlayed),
+    }
+    bridge.applyRosterCommands([command])
+    // Copy the result: a later draw from 主控台 must not replace the lineup
+    const winners = bridge.getRoster()?.draw?.winners ?? []
+    setLineup({ ...emptyLineup, memberIds: winners.map((w) => w.memberId) })
+    setExcludedIds([])
+  }
+
+  const handleRefillReps = () => {
+    if (!roster || !lineup) return
+    closeDraw()
+    const order = getDrawOrder(roster, signupIds, hasUcPlayed)
+    setLineup({
+      ...lineup,
+      memberIds: refillLineup(repGroups, lineup.count, excludedIds, order),
+    })
+  }
+
+  const handleAddRep = (memberId: string) => {
+    if (!shownLineup) return
+    closeDraw()
+    setLineup({ ...shownLineup, memberIds: [...pickedIds, memberId] })
+    setExcludedIds((prev) => prev.filter((id) => id !== memberId))
+  }
+
+  const handleRemoveRep = (memberId: string) => {
+    if (!lineup) return
+    closeDraw()
+    setLineup({ ...lineup, memberIds: pickedIds.filter((id) => id !== memberId) })
+    setExcludedIds((prev) => [...prev, memberId])
+  }
+
+  const handleChangeEntryMode = (next: UcEntryMode) => {
+    if (next === entryMode) return
+    closeDraw()
+    resetReps()
+    setEntryMode(next)
+  }
 
   const handleDeal = () => {
     if (dealBlocker) return
     const words = (!hostPlaying && customWords) || pickWordPair(gameRef.current.words)
-    commit((s) => dealGame({ ...s, revealRoleOnOut }, candidates, words, roleConfig))
+    closeDraw()
+    markUcPlayed(participants.map((p) => p.id))
+    isScoredRef.current = isRepMode
+    commit((s) => dealGame({ ...s, revealRoleOnOut }, participants, words, roleConfig))
     setCustomWords(null)
   }
 
   // Keep dealId / voteRound monotonic (stale phone messages are dropped) and last words (avoid repeats)
-  const handleNewGame = () =>
+  const handleNewGame = () => {
+    resetReps()
     commit((s) => ({
       ...createLobbyState(revealRoleOnOut),
       dealId: s.dealId,
       voteRound: s.voteRound,
       words: s.words,
     }))
+  }
 
   const handleForceReveal = () => commit((s) => finishGame(s, null))
 
@@ -302,7 +472,7 @@ export function UndercoverApp({
 
   const aliveCount = game.players.filter((p) => p.alive).length
   const lobbySubtitle = roster
-    ? `已加入 ${candidates.length} 人 · 臥底 ${roleConfig.undercoverCount}${
+    ? `${isRepMode ? `已報名 ${publicState.entry?.signupIds.length ?? 0}` : `已加入 ${candidates.length}`} 人 · 臥底 ${roleConfig.undercoverCount}${
         roleConfig.whiteboardCount ? ' · 白板 1' : ''
       }`
     : '請先開啟裝置互動房間'
@@ -422,6 +592,64 @@ export function UndercoverApp({
         onOpenProjector={() => void openProjector()}
         windowNotice={windowNotice}
       />
+
+      {/* Layer 5: Who plays */}
+      <section aria-label="出場方式" className={CARD_CLASS} style={CARD_STYLE}>
+        <ModeToggleBar
+          label="出場方式"
+          value={entryMode}
+          disabled={configLocked}
+          onChange={handleChangeEntryMode}
+          options={[
+            { value: 'all', label: '全員上場' },
+            { value: 'representatives', label: '抽代表' },
+          ]}
+        />
+        <p className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
+          {isRepMode
+            ? '玩家用手機報名，抽出代表上場，其他人觀戰。勝方加分：平民每人 +1，臥底或白板 +3。'
+            : '所有已加入的玩家一起玩，不計分。'}
+        </p>
+        {!isRepMode && phase === 'lobby' && candidates.length > MAX_REPRESENTATIVES && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs" style={{ color: PAPER_THEME.danger }}>
+              目前 {candidates.length} 人，全員上場會玩很久，建議改抽代表
+            </p>
+            <ActionButton size="sm" onClick={() => handleChangeEntryMode('representatives')}>
+              改抽代表
+            </ActionButton>
+          </div>
+        )}
+      </section>
+
+      {isRepMode && phase === 'lobby' && roster && shownLineup && (
+        <RepresentativeCard
+          groups={repGroups}
+          signupIds={signupIds}
+          hasLineup={lineup !== null}
+          count={shownLineup.count}
+          countOptions={repCountOptions}
+          canDraw={!drawBlocker}
+          canRefill={repGroups.some(
+            (g) =>
+              g.picked.length < shownLineup.count &&
+              g.pool.some((m) => !pickedIds.includes(m.id) && !excludedIds.includes(m.id)),
+          )}
+          isDrawShown={isDrawShown}
+          onCountChange={(count) => {
+            if (count === shownLineup.count) return
+            closeDraw()
+            setManualRepCount(count)
+            setLineup(null)
+            setExcludedIds([])
+          }}
+          onDraw={handleDrawReps}
+          onRefill={handleRefillReps}
+          onCloseDraw={closeDraw}
+          onAdd={handleAddRep}
+          onRemove={handleRemoveRep}
+        />
+      )}
 
       {/* Layer 5: Role config & players */}
       <section aria-label="角色配置" className={CARD_CLASS} style={CARD_STYLE}>

@@ -581,6 +581,17 @@ export function buildDrawLabel(
   return `${teamLabels} 各抽 ${count} 人`
 }
 
+/** Random pick; with `order`, lower numbers go first and ties stay random. */
+export function pickRandomMembers(
+  pool: readonly RosterMember[],
+  count: number,
+  order?: Readonly<Record<string, number>>,
+): RosterMember[] {
+  const shuffled = shuffleArray(pool)
+  if (order) shuffled.sort((a, b) => (order[a.id] ?? 0) - (order[b.id] ?? 0))
+  return shuffled.slice(0, count)
+}
+
 export function runRosterDraw(
   state: RosterState,
   options: {
@@ -588,6 +599,8 @@ export function runRosterDraw(
     selectedTeams: TeamId[]
     count: number
     onlyClaimed: boolean
+    /** Member id -> priority, see pickRandomMembers */
+    order?: Readonly<Record<string, number>>
   },
 ): DrawState {
   const effectiveScope: DrawScope = state.teamsEnabled ? options.scope : 'all'
@@ -605,7 +618,7 @@ export function runRosterDraw(
     for (const teamId of activeSelection) {
       const teamPool = poolBase.filter((m) => m.teamId === teamId)
       poolNames.push(...teamPool.map((m) => m.name))
-      for (const picked of shuffleArray(teamPool).slice(0, safeCount)) {
+      for (const picked of pickRandomMembers(teamPool, safeCount, options.order)) {
         winners.push({
           memberId: picked.id,
           name: picked.name,
@@ -615,7 +628,7 @@ export function runRosterDraw(
     }
   } else {
     poolNames = poolBase.map((m) => m.name)
-    for (const picked of shuffleArray(poolBase).slice(0, safeCount)) {
+    for (const picked of pickRandomMembers(poolBase, safeCount, options.order)) {
       winners.push({
         memberId: picked.id,
         name: picked.name,

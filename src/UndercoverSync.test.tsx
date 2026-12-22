@@ -142,4 +142,104 @@ describe('誰是臥底 room flow', () => {
     const stage = host.getByRole('region', { name: '誰是臥底舞台' })
     expect(stage).toHaveTextContent(/玩家f1 被投票淘汰|平民勝利/)
   })
+
+  it('代表戰: signs up, draws, deals straight over the animation, keeps spectators out, and scores once', async () => {
+    const user = userEvent.setup()
+    const hub = createMockRoomHub()
+    const factory = (_roomId: string, role: RoomPeerRole) => hub.connect(role)
+    const tree = (withViewer: boolean) => (
+      <div>
+        <div data-testid="host-pane">
+          <App mode="host" channelName="uc-rep-host" createRoomTransport={factory} />
+        </div>
+        {withViewer && (
+          <div data-testid="viewer-pane">
+            <App mode="projector" channelName="uc-rep-viewer" roomId="ROOM01" createRoomTransport={factory} />
+          </div>
+        )}
+      </div>
+    )
+    const { rerender } = render(tree(false))
+    const host = within(screen.getByTestId('host-pane'))
+    await user.click(host.getByRole('button', { name: '裝置互動' }))
+    const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
+    await user.click(within(dialog).getByRole('button', { name: '建立互動房間' }))
+    await user.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
+    await user.click(host.getByRole('button', { name: '誰是臥底' }))
+    rerender(tree(true))
+    const viewer = within(screen.getByTestId('viewer-pane'))
+    await user.type(viewer.getByRole('textbox', { name: /輸入你的名稱/ }), '阿明')
+    await user.click(viewer.getByRole('button', { name: '加入房間' }))
+
+    const received: RoomMessage[] = []
+    const fake = hub.connect('viewer')
+    fake.subscribe((m) => received.push(m))
+    act(() => {
+      for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) {
+        fake.send({ kind: 'claim_member', clientId: id, manualName: id, teamId: null })
+      }
+    })
+    const latest = <K extends RoomMessage['kind']>(kind: K) =>
+      [...received].reverse().find((m) => m.kind === kind) as Extract<RoomMessage, { kind: K }>
+    const scores = () =>
+      latest('roster_sync').roster.members.map((m) => m.score).sort((a, b) => a - b)
+
+    // 全員上場 shows no sign-up; 抽代表 turns projection on so phones can sign up
+    expect(viewer.queryByRole('button', { name: '我要上場' })).not.toBeInTheDocument()
+    await user.click(host.getByRole('button', { name: '抽代表' }))
+    await user.click(host.getByRole('button', { name: '4' }))
+    expect(host.getByRole('note')).toHaveTextContent('請先抽出代表')
+    await user.click(viewer.getByRole('button', { name: '我要上場' }))
+    expect(viewer.getByRole('button', { name: /已報名/ })).toBeInTheDocument()
+    act(() => {
+      for (const id of ['f1', 'f2', 'f3']) fake.send({ kind: 'uc_signup', clientId: id, joined: true })
+    })
+
+    // Exactly the four who signed up are drawn
+    await user.click(host.getByRole('button', { name: '抽出代表' }))
+    const chosen = () =>
+      within(host.getByRole('list', { name: '本局代表' })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(chosen().sort()).toEqual(['f1', 'f2', 'f3', '阿明'])
+    expect(host.getByRole('button', { name: '結束抽人' })).toBeInTheDocument()
+
+    // Dealing closes the animation, so the phone sees its word at once
+    await user.click(host.getByRole('button', { name: '開始發詞' }))
+    expect(viewer.getByRole('button', { name: /我的詞語/ })).toBeInTheDocument()
+    expect(Object.keys(latest('uc_deal_sync').assignments)).toHaveLength(4)
+
+    // 結束揭曉 scores nothing
+    await user.click(host.getByRole('button', { name: '結束揭曉' }))
+    expect(scores()).toEqual([0, 0, 0, 0, 0, 0])
+
+    // Next game: the two who have not played go first when nobody signs up
+    await user.click(host.getByRole('button', { name: '新局' }))
+    await user.click(host.getByRole('button', { name: '抽出代表' }))
+    expect(chosen()).toEqual(expect.arrayContaining(['f4', 'f5']))
+    // Make 阿明 a spectator
+    if (chosen().includes('阿明')) {
+      await user.click(host.getByRole('button', { name: '移除 阿明' }))
+      expect(host.getByRole('button', { name: '開始發詞' })).toBeDisabled()
+      await user.click(host.getByRole('button', { name: '補抽' }))
+      expect(chosen()).not.toContain('阿明')
+    }
+    await user.click(host.getByRole('button', { name: '開始發詞' }))
+    const panel = viewer.getByRole('region', { name: '誰是臥底 手機面板' })
+    expect(panel).toHaveTextContent('本局觀戰中')
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument()
+
+    // Vote the undercover out: three civilians score 1 each
+    await user.click(host.getByRole('button', { name: '進入描述階段' }))
+    const { assignments } = latest('uc_deal_sync')
+    const words = Object.values(assignments).map((a) => a.word)
+    const spyId = Object.keys(assignments).find(
+      (id) => words.filter((w) => w === assignments[id].word).length === 1,
+    )
+    const spyName = latest('roster_sync').roster.members.find((m) => m.id === spyId)!.name
+    const row = within(host.getByRole('list', { name: '玩家列表' }))
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith(spyName))!
+    await user.click(within(row).getByRole('button', { name: '手動淘汰' }))
+    expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent('平民每人 +1 分')
+    expect(scores()).toEqual([0, 0, 0, 1, 1, 1])
+  })
 })

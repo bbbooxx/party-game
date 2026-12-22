@@ -182,6 +182,17 @@ describe('roomRoster', () => {
     expect(byTeam.winners.map((w) => w.teamId).sort()).toEqual(['A', 'C'])
     expect(byTeam.label).toBe('A 組、C 組 各抽 1 人')
 
+    const ordered = runRosterDraw(state, {
+      scope: 'all',
+      selectedTeams: [],
+      count: 2,
+      onlyClaimed: false,
+      order: Object.fromEntries(state.members.map((m, i) => [m.id, -i])),
+    })
+    expect(ordered.winners.map((w) => w.memberId)).toEqual(
+      state.members.slice(-2).reverse().map((m) => m.id),
+    )
+
     const allDraw = runRosterDraw(state, {
       scope: 'all',
       selectedTeams: [],
