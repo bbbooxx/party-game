@@ -11,9 +11,11 @@ import type {
   Suit,
 } from './types'
 
+/** Dealt and drawn cards together, so every hand fits on the stage and on a phone. */
+export const MAX_HAND_SIZE = 5
 export const HAND_SIZE_OPTIONS = [1, 2, 3, 4, 5] as const
 export const DECK_OPTIONS = [1, 2, 3, 4] as const
-export const DRAW_LIMIT_OPTIONS = [0, 1, 2, 3, 5] as const
+export const DRAW_LIMIT_OPTIONS = [0, 1, 2, 3, 4] as const
 export const MAX_COMMUNITY = 5
 /** A second click this soon after dealing, flipping, drawing or revealing is a double click. */
 export const DOUBLE_CLICK_MS = 600
@@ -203,6 +205,7 @@ export function dealIn(state: CardGameState, candidate: CardCandidate): CardGame
 }
 
 function giveCard(state: CardGameState, player: CardPlayer, drawn: number): CardGameState {
+  if (player.hand.length >= MAX_HAND_SIZE) return state
   const next = patchPlayer(state, player.id, { hand: [...player.hand, state.deck[0]], drawn })
   return { ...next, deck: state.deck.slice(1) }
 }
@@ -225,7 +228,7 @@ export function drawCard(
   return giveCard(state, player, player.drawn + 1)
 }
 
-/** The host ignores the draw limit, and it does not use up the player's draws. */
+/** The host ignores the draw limit (not MAX_HAND_SIZE), and it does not use up the player's draws. */
 export function giveCardByHost(state: CardGameState, playerId: string): CardGameState {
   const player = state.players.find((p) => p.id === playerId)
   if (!player || state.phase !== 'playing' || state.deck.length === 0) return state

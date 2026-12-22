@@ -42,6 +42,7 @@ import {
   getDealBlocker,
   giveCardByHost,
   HAND_SIZE_OPTIONS,
+  MAX_HAND_SIZE,
   hasHiddenCards,
   pickPile,
   revealAll,
@@ -89,7 +90,9 @@ export function CardDealerApp({
   const participants = candidates.filter((c) => !excludedIds.includes(c.id))
 
   const [config, setConfig] = useState<CardConfig>(DEFAULT_CARD_CONFIG)
-  const [drawLimit, setDrawLimit] = useState<number>(0)
+  const [chosenDrawLimit, setDrawLimit] = useState<number>(0)
+  const maxDraws = MAX_HAND_SIZE - config.handSize
+  const drawLimit = Math.min(chosenDrawLimit, maxDraws)
   const [canPeek, setCanPeek] = useState(true)
   const [godViewOpen, setGodViewOpen] = useState(false)
 
@@ -350,7 +353,7 @@ export function CardDealerApp({
           value={drawLimit}
           disabled={!isLobby}
           onChange={setDrawLimit}
-          options={DRAW_LIMIT_OPTIONS.map((value) => ({
+          options={DRAW_LIMIT_OPTIONS.filter((value) => value <= maxDraws).map((value) => ({
             value,
             label: value === 0 ? '不開放' : `${value} 張`,
           }))}
@@ -415,7 +418,7 @@ export function CardDealerApp({
                         <ActionButton
                           size="sm"
                           aria-label={`幫 ${p.name} 補一張`}
-                          disabled={game.deck.length === 0}
+                          disabled={game.deck.length === 0 || p.hand.length >= MAX_HAND_SIZE}
                           onClick={() => guard(() => commit((s) => giveCardByHost(s, p.id)), p.id)}
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />

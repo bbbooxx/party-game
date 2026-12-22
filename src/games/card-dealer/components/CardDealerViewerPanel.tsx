@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { ActionButton } from '../../../platform/ActionButton'
 import { PAPER_THEME } from '../../../platform/theme'
-import { DOUBLE_CLICK_MS, getCardLabel } from '../engine'
+import { DOUBLE_CLICK_MS, getCardLabel, MAX_HAND_SIZE } from '../engine'
 import type { CardAction, CardProjectorState, HandCard } from '../types'
 import { PlayingCard } from './PlayingCard'
 
@@ -50,7 +50,10 @@ export function CardDealerViewerPanel({
 
     const isPlaying = state.phase === 'playing'
     const hiddenIds = hand.map((c) => c.id).filter((id) => !me.revealed.some((r) => r.id === id))
-    const drawsLeft = Math.max(0, state.drawLimit - me.drawn)
+    const drawsLeft = Math.max(
+      0,
+      Math.min(state.drawLimit - me.drawn, MAX_HAND_SIZE - hand.length),
+    )
     // 全部攤牌 by the host ends selecting, also for cards that arrive later
     if (selection && hiddenIds.length === 0) setSelection(null)
     const selectedIds = selection?.filter((id) => hiddenIds.includes(id)) ?? null

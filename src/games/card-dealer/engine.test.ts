@@ -117,6 +117,14 @@ describe('card dealer engine', () => {
     expect(giveCardByHost(empty, 'm0')).toBe(empty)
   })
 
+  it('no hand grows past five cards, whoever gives them', () => {
+    let s = deal(people(1), config({ handSize: 3 }), 1)
+    s = giveCardByHost(drawCard(s, 'm0', 3, 4), 'm0')
+    expect(s.players[0].hand).toHaveLength(5)
+    expect(drawCard(s, 'm0', 5, 4)).toBe(s)
+    expect(giveCardByHost(s, 'm0')).toBe(s)
+  })
+
   it('no drawing after revealing everything', () => {
     const s = revealAll(deal(people(1), config(), 1))
     expect(drawCard(s, 'm0', 1, 3)).toBe(s)

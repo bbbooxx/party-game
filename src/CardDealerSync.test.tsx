@@ -319,6 +319,21 @@ describe('發牌員 room flow', () => {
     expect(lastHands().hands[id('阿明')]).toHaveLength(3)
   })
 
+  it('最多補幾張 only offers what still fits in a five-card hand', async () => {
+    const { user, host } = await setup()
+    const options = (name: string) => within(host.getByRole('group', { name }))
+    const draws = () => options('最多補幾張').getAllByRole('button').map((b) => b.textContent)
+    expect(draws()).toEqual(['不開放', '1 張', '2 張', '3 張', '4 張'])
+    await user.click(options('最多補幾張').getByRole('button', { name: '4 張' }))
+    await user.click(options('每人張數').getByRole('button', { name: '3 張' }))
+    expect(draws()).toEqual(['不開放', '1 張', '2 張'])
+    expect(options('最多補幾張').getByRole('button', { name: '2 張' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(options('每人張數').getByRole('button', { name: '5 張' }))
+    expect(draws()).toEqual(['不開放'])
+    await user.click(host.getByRole('button', { name: '發牌' }))
+    expect(host.getByRole('button', { name: '幫 阿明 補一張' })).toBeDisabled()
+  })
+
   it('全部攤牌 by the host ends selecting on the phone', async () => {
     const { user, host, viewer } = await setup()
     await user.click(host.getByRole('button', { name: '發牌' }))
