@@ -1,8 +1,8 @@
 import { Plus } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { ActionButton } from '../../../platform/ActionButton'
 import { PAPER_THEME } from '../../../platform/theme'
-import { getCardLabel } from '../engine'
+import { DOUBLE_CLICK_MS, getCardLabel } from '../engine'
 import type { CardAction, CardProjectorState, HandCard } from '../types'
 import { PlayingCard } from './PlayingCard'
 
@@ -26,7 +26,8 @@ export function CardDealerViewerPanel({
   const [openIds, setOpenIds] = useState<string[]>([])
   const [triedPile, setTriedPile] = useState<number | null>(null)
   /** Revealing cannot be undone, so it has its own mode; a normal tap only turns the card. */
-  const [selectedIds, setSelectedIds] = useState<string[] | null>(null)
+  const [selection, setSelection] = useState<string[] | null>(null)
+  const lastSentAtRef = useRef(0)
 
   const me = state.players.find((p) => p.id === memberId)
   const myPile = state.piles.findIndex((p) => p.ownerId === memberId)
@@ -78,9 +79,21 @@ export function CardDealerViewerPanel({
     const isPlaying = state.phase === 'playing'
     const hiddenIds = hand.map((c) => c.id).filter((id) => !me.revealed.some((r) => r.id === id))
     const drawsLeft = Math.max(0, state.drawLimit - me.drawn)
+    // 全部攤牌 by the host ends selecting, also for cards that arrive later
+    if (selection && hiddenIds.length === 0) setSelection(null)
+    const selectedIds = selection?.filter((id) => hiddenIds.includes(id)) ?? null
+    const send = (action: CardAction) => {
+      lastSentAtRef.current = Date.now()
+      onAction(action)
+    }
+    // 補一張 appears where 攤開 was, and a fast sync can outrun the second tap, so `have` is not enough
+    const draw = () => {
+      if (Date.now() - lastSentAtRef.current < DOUBLE_CLICK_MS) return
+      send({ type: 'draw', have: hand.length })
+    }
     const reveal = (cardIds: string[]) => {
-      onAction({ type: 'reveal', cardIds })
-      setSelectedIds(null)
+      send({ type: 'reveal', cardIds })
+      setSelection(null)
     }
 
     return (
@@ -91,8 +104,8 @@ export function CardDealerViewerPanel({
             : hand.length > 0 && hiddenIds.length === 0
               ? '手牌已全部攤開'
               : state.canPeek
-              ? '點牌翻開，再點蓋回去'
-              : '主持人還沒開放看牌'}
+                ? '點牌翻開，再點蓋回去'
+                : '主持人還沒開放看牌'}
         </p>
         <ul aria-label="我的手牌" className="flex flex-wrap justify-center gap-2">
           {hand.map((card, i) => {
@@ -108,7 +121,7 @@ export function CardDealerViewerPanel({
                   disabled={Boolean(shown) || (!selectedIds && !card.face)}
                   onClick={() =>
                     selectedIds
-                      ? setSelectedIds(toggle(selectedIds, card.id))
+                      ? setSelection(toggle(selectedIds, card.id))
                       : setOpenIds((prev) => toggle(prev, card.id))
                   }
                   className={`cursor-pointer rounded-lg transition disabled:cursor-default ${
@@ -139,20 +152,20 @@ export function CardDealerViewerPanel({
                 >
                   攤開（{selectedIds.length}）
                 </ActionButton>
-                <ActionButton onClick={() => setSelectedIds(null)}>取消</ActionButton>
+                <ActionButton onClick={() => setSelection(null)}>取消</ActionButton>
               </Fragment>
             ) : (
               <Fragment key="hand">
                 {state.drawLimit > 0 && (
                   <ActionButton
                     disabled={drawsLeft === 0 || state.deckCount === 0}
-                    onClick={() => onAction({ type: 'draw', have: hand.length })}
+                    onClick={draw}
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     {state.deckCount === 0 ? '牌發完了' : `補一張（剩 ${drawsLeft} 次）`}
                   </ActionButton>
                 )}
-                <ActionButton variant="primary" onClick={() => setSelectedIds([])}>
+                <ActionButton variant="primary" onClick={() => setSelection([])}>
                   攤牌
                 </ActionButton>
               </Fragment>

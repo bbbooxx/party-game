@@ -35,6 +35,7 @@ import {
   dealIn,
   DECK_OPTIONS,
   DEFAULT_CARD_CONFIG,
+  DOUBLE_CLICK_MS,
   DRAW_LIMIT_OPTIONS,
   drawCard,
   flipCommunity,
@@ -51,8 +52,6 @@ import {
   toPublicState,
 } from './engine'
 import type { CardCandidate, CardConfig, CardGameState, CardProjectorState } from './types'
-
-const DOUBLE_CLICK_MS = 600
 
 const CARD_CLASS = 'flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm'
 const CARD_STYLE = {
@@ -90,11 +89,11 @@ export function CardDealerApp({
   const [game, setGame] = useState<CardGameState>(createLobbyState)
   const gameRef = useRef(game)
   /** Actions reduce over the ref, so two phones acting in the same tick cannot both win. */
-  const phaseChangedAtRef = useRef(0)
+  const lockRef = useRef({ at: 0, key: '' })
   const commit = useCallback((update: (prev: CardGameState) => CardGameState) => {
     const next = update(gameRef.current)
     if (next === gameRef.current) return
-    if (next.phase !== gameRef.current.phase) phaseChangedAtRef.current = Date.now()
+    if (next.phase !== gameRef.current.phase) lockRef.current = { at: Date.now(), key: '' }
     gameRef.current = next
     setGame(next)
   }, [])
@@ -193,11 +192,16 @@ export function CardDealerApp({
   )
 
   /**
-   * The action row swaps buttons when the phase changes. Without this the second click of a
-   * double click on 發牌 lands on 全部攤牌, which cannot be undone.
+   * Swallows the second click of a double click, because dealt or revealed cards cannot be taken
+   * back. A key only blocks the same action again (other players can get cards right away). ''
+   * blocks every button, for actions that move other buttons under the pointer.
    */
-  const guard = (action: () => void) => {
-    if (Date.now() - phaseChangedAtRef.current >= DOUBLE_CLICK_MS) action()
+  const guard = (action: () => void, key?: string) => {
+    const { at, key: locked } = lockRef.current
+    if (Date.now() - at < DOUBLE_CLICK_MS && (locked === '' || locked === key)) return
+    // Set first: a phase change inside the action widens the lock to every button
+    if (key !== undefined) lockRef.current = { at: Date.now(), key }
+    action()
   }
 
   const { phase } = game
@@ -223,7 +227,7 @@ export function CardDealerApp({
   }
 
   // Space never reveals hands, reshuffles or hands out piles: those cannot be undone
-  useSpaceShortcut(() => guard(canFlip ? handleFlip : handleDeal))
+  useSpaceShortcut(() => (canFlip ? guard(handleFlip, 'flip') : guard(handleDeal)))
 
   const updateConfig = (patch: Partial<CardConfig>) => setConfig((prev) => ({ ...prev, ...patch }))
   const waiting = candidates.filter((c) => !players.some((p) => p.id === c.id))
@@ -260,7 +264,7 @@ export function CardDealerApp({
               variant={canFlip ? 'primary' : 'secondary'}
               className="min-w-[136px]"
               disabled={!canFlip}
-              onClick={() => guard(handleFlip)}
+              onClick={() => guard(handleFlip, 'flip')}
             >
               <Layers className="h-4 w-4" aria-hidden="true" />
               翻一張公牌
@@ -400,7 +404,7 @@ export function CardDealerApp({
                           size="sm"
                           aria-label={`幫 ${p.name} 補一張`}
                           disabled={game.deck.length === 0}
-                          onClick={() => commit((s) => giveCardByHost(s, p.id))}
+                          onClick={() => guard(() => commit((s) => giveCardByHost(s, p.id)), p.id)}
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           補一張
@@ -416,7 +420,7 @@ export function CardDealerApp({
                           size="sm"
                           aria-label={`補發給 ${c.name}`}
                           disabled={!canDealIn(game)}
-                          onClick={() => commit((s) => dealIn(s, c))}
+                          onClick={() => guard(() => commit((s) => dealIn(s, c)), '')}
                         >
                           <Spade className="h-3.5 w-3.5" aria-hidden="true" />
                           補發

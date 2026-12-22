@@ -15,6 +15,8 @@ export const HAND_SIZE_OPTIONS = [1, 2, 3, 4, 5] as const
 export const DECK_OPTIONS = [1, 2, 3, 4] as const
 export const DRAW_LIMIT_OPTIONS = [0, 1, 2, 3, 5] as const
 export const MAX_COMMUNITY = 5
+/** A second click this soon after dealing, flipping, drawing or revealing is a double click. */
+export const DOUBLE_CLICK_MS = 600
 export const MAX_PICK_PLAYERS = 12
 /** Spare piles, so the last person to pick still has a choice */
 const EXTRA_PILES = 2

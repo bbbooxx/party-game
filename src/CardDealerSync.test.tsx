@@ -258,6 +258,58 @@ describe('發牌員 room flow', () => {
     expect(publicTraffic()).toMatch(/suit/)
   })
 
+  it('a double click never hands out or flips a second card', async () => {
+    const { user, host, viewer, send, lastHands, roster } = await setup()
+    fireEvent.click(
+      within(host.getByRole('group', { name: '最多補幾張' })).getByRole('button', { name: '3 張' }),
+    )
+    await user.click(host.getByRole('button', { name: '發牌' }))
+    send(join())
+    let now = Date.now() + 1000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const id = (name: string) => roster().members.find((m) => m.name === name)!.id
+    const stage = host.getByRole('region', { name: '發牌員舞台' })
+
+    await user.click(host.getByRole('button', { name: '補發給 小美' }))
+    await user.click(host.getByRole('button', { name: '幫 小美 補一張' }))
+    expect(lastHands().hands[id('小美')]).toHaveLength(1)
+
+    now += 1000
+    await user.dblClick(host.getByRole('button', { name: '翻一張公牌' }))
+    expect(within(stage).getByRole('list', { name: '公牌' }).children).toHaveLength(1)
+
+    now += 1000
+    await user.dblClick(host.getByRole('button', { name: '幫 小美 補一張' }))
+    await user.click(host.getByRole('button', { name: '幫 阿明 補一張' })) // another player is fine
+    expect(lastHands().hands[id('小美')]).toHaveLength(2)
+    expect(lastHands().hands[id('阿明')]).toHaveLength(2)
+
+    now += 1000
+    const panel = within(viewer.getByRole('region', { name: '發牌員 手機面板' }))
+    await user.dblClick(panel.getByRole('button', { name: /^補一張/ }))
+    expect(lastHands().hands[id('阿明')]).toHaveLength(3)
+
+    now += 1000
+    await user.click(panel.getByRole('button', { name: '攤牌' }))
+    await user.click(panel.getByRole('button', { name: /^第 1 張/ }))
+    await user.click(panel.getByRole('button', { name: '攤開（1）' }))
+    await user.click(panel.getByRole('button', { name: /^補一張/ }))
+    expect(lastHands().hands[id('阿明')]).toHaveLength(3)
+  })
+
+  it('全部攤牌 by the host ends selecting on the phone', async () => {
+    const { user, host, viewer } = await setup()
+    await user.click(host.getByRole('button', { name: '發牌' }))
+    const panel = within(viewer.getByRole('region', { name: '發牌員 手機面板' }))
+    await user.click(panel.getByRole('button', { name: '攤牌' }))
+    await user.click(panel.getByRole('button', { name: /^第 1 張/ }))
+    await user.click(host.getByRole('button', { name: '全部攤牌' }))
+    expect(panel.getByText('手牌已全部攤開')).toBeInTheDocument()
+    await user.click(host.getByRole('button', { name: '幫 阿明 補一張' }))
+    expect(panel.getByRole('button', { name: '攤牌' })).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: /^攤開/ })).not.toBeInTheDocument()
+  })
+
   it('a kicked player loses the hand', async () => {
     const { user, host, send, lastHands, roster } = await setup()
     send(join())
