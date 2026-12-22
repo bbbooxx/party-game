@@ -52,6 +52,8 @@ import {
 } from './engine'
 import type { CardCandidate, CardConfig, CardGameState, CardProjectorState } from './types'
 
+const DOUBLE_CLICK_MS = 600
+
 const CARD_CLASS = 'flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm'
 const CARD_STYLE = {
   backgroundColor: PAPER_THEME.canvasBackground,
@@ -88,9 +90,11 @@ export function CardDealerApp({
   const [game, setGame] = useState<CardGameState>(createLobbyState)
   const gameRef = useRef(game)
   /** Actions reduce over the ref, so two phones acting in the same tick cannot both win. */
+  const phaseChangedAtRef = useRef(0)
   const commit = useCallback((update: (prev: CardGameState) => CardGameState) => {
     const next = update(gameRef.current)
     if (next === gameRef.current) return
+    if (next.phase !== gameRef.current.phase) phaseChangedAtRef.current = Date.now()
     gameRef.current = next
     setGame(next)
   }, [])
@@ -110,18 +114,22 @@ export function CardDealerApp({
   )
   const audienceState = isProjecting ? publicState : STANDBY_STATE
   const projectedRef = useRef<CardProjectorState>(STANDBY_STATE)
+  const lastProjectingRef = useRef(isProjecting)
 
   // The only sender. Standby goes out as a state (not SET_STANDBY) so phones drop their panel too.
   useEffect(() => {
-    // Nothing new while still in standby: posting on load would take over the audience (ADR 0003)
-    if (projectedRef.current.phase === 'lobby' && audienceState.phase === 'lobby') return
+    // Nothing new while still in standby: posting on load would take over the audience (ADR 0003).
+    // Flipping 同步投影 always posts: a projector may still show cards from before a reload.
+    const isToggled = lastProjectingRef.current !== isProjecting
+    lastProjectingRef.current = isProjecting
+    if (!isToggled && projectedRef.current.phase === 'lobby' && audienceState.phase === 'lobby') return
     projectedRef.current = audienceState
     syncChannelRef.current?.postMessage({
       type: 'SYNC_STATE',
       gameId: CARD_DEALER_GAME_ID,
       state: audienceState,
     })
-  }, [audienceState])
+  }, [audienceState, isProjecting])
 
   useEffect(() => {
     const channel = createSyncChannel<CardProjectorState>(channelName)
@@ -184,6 +192,14 @@ export function CardDealerApp({
     [commit, drawLimit],
   )
 
+  /**
+   * The action row swaps buttons when the phase changes. Without this the second click of a
+   * double click on 發牌 lands on 全部攤牌, which cannot be undone.
+   */
+  const guard = (action: () => void) => {
+    if (Date.now() - phaseChangedAtRef.current >= DOUBLE_CLICK_MS) action()
+  }
+
   const { phase } = game
   const isLobby = phase === 'lobby'
   const dealBlocker = getDealBlocker(participants.length, config)
@@ -207,10 +223,7 @@ export function CardDealerApp({
   }
 
   // Space never reveals hands, reshuffles or hands out piles: those cannot be undone
-  useSpaceShortcut(() => {
-    if (canFlip) handleFlip()
-    else handleDeal()
-  })
+  useSpaceShortcut(() => guard(canFlip ? handleFlip : handleDeal))
 
   const updateConfig = (patch: Partial<CardConfig>) => setConfig((prev) => ({ ...prev, ...patch }))
   const waiting = candidates.filter((c) => !players.some((p) => p.id === c.id))
@@ -226,7 +239,7 @@ export function CardDealerApp({
               variant={canStartWithCommunity ? 'secondary' : 'primary'}
               className="min-w-[136px]"
               disabled={dealBlocker !== null}
-              onClick={handleDeal}
+              onClick={() => guard(handleDeal)}
             >
               <Spade className="h-4 w-4" aria-hidden="true" />
               發牌
@@ -236,7 +249,7 @@ export function CardDealerApp({
             <ActionButton
               variant="primary"
               className="min-w-[136px]"
-              onClick={() => commit((s) => assignRemainingPiles(s))}
+              onClick={() => guard(() => commit((s) => assignRemainingPiles(s)))}
             >
               <Dices className="h-4 w-4" aria-hidden="true" />
               剩下的自動分配
@@ -247,7 +260,7 @@ export function CardDealerApp({
               variant={canFlip ? 'primary' : 'secondary'}
               className="min-w-[136px]"
               disabled={!canFlip}
-              onClick={handleFlip}
+              onClick={() => guard(handleFlip)}
             >
               <Layers className="h-4 w-4" aria-hidden="true" />
               翻一張公牌
@@ -259,7 +272,7 @@ export function CardDealerApp({
                 <ActionButton
                   className="min-w-[136px]"
                   disabled={!hasHiddenCards(game)}
-                  onClick={() => commit(revealAll)}
+                  onClick={() => guard(() => commit(revealAll))}
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   全部攤牌
@@ -268,7 +281,7 @@ export function CardDealerApp({
               <ActionButton
                 variant={canFlip ? 'secondary' : 'primary'}
                 className="min-w-[136px]"
-                onClick={backToLobby}
+                onClick={() => guard(backToLobby)}
               >
                 <Shuffle className="h-4 w-4" aria-hidden="true" />
                 重新洗牌

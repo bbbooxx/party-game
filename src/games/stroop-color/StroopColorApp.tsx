@@ -58,6 +58,7 @@ export function StroopColorApp({
 
   const channelRef = useRef<SyncChannel<StroopProjectorState> | null>(null)
   const projectedRef = useRef<StroopProjectorState>({ mode: 'standby' })
+  const lastProjectingRef = useRef(isProjecting)
   const configRef = useRef<StroopConfig>(config)
   const cardRef = useRef<StroopCard>(card)
   const timerRef = useRef<number | null>(null)
@@ -115,7 +116,10 @@ export function StroopColorApp({
         : { mode: 'standby' }
     // Still covered, nothing new to say. Posting anyway on mount would let a second host tab
     // take over the audience screen; PROJECTOR_READY covers projectors that open later.
-    if (projectedRef.current.mode === 'standby' && next.mode === 'standby') return
+    // Flipping 同步投影 always posts: a projector may still show a question from before a reload.
+    const isToggled = lastProjectingRef.current !== isProjecting
+    lastProjectingRef.current = isProjecting
+    if (!isToggled && projectedRef.current.mode === 'standby' && next.mode === 'standby') return
     projectedRef.current = next
     channelRef.current?.postMessage({
       type: 'SYNC_STATE',

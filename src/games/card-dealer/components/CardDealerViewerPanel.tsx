@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ActionButton } from '../../../platform/ActionButton'
 import { PAPER_THEME } from '../../../platform/theme'
 import { getCardLabel } from '../engine'
@@ -128,8 +128,10 @@ export function CardDealerViewerPanel({
         </ul>
         {isPlaying && hiddenIds.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
+            {/* Keyed, with the disabled 攤開（0） in the middle: a double tap on 攤牌 must not reveal all */}
             {selectedIds ? (
-              <>
+              <Fragment key="reveal">
+                <ActionButton onClick={() => reveal(hiddenIds)}>全部攤開</ActionButton>
                 <ActionButton
                   variant="primary"
                   disabled={selectedIds.length === 0}
@@ -137,11 +139,10 @@ export function CardDealerViewerPanel({
                 >
                   攤開（{selectedIds.length}）
                 </ActionButton>
-                <ActionButton onClick={() => reveal(hiddenIds)}>全部攤開</ActionButton>
                 <ActionButton onClick={() => setSelectedIds(null)}>取消</ActionButton>
-              </>
+              </Fragment>
             ) : (
-              <>
+              <Fragment key="hand">
                 {state.drawLimit > 0 && (
                   <ActionButton
                     disabled={drawsLeft === 0 || state.deckCount === 0}
@@ -154,7 +155,7 @@ export function CardDealerViewerPanel({
                 <ActionButton variant="primary" onClick={() => setSelectedIds([])}>
                   攤牌
                 </ActionButton>
-              </>
+              </Fragment>
             )}
           </div>
         )}

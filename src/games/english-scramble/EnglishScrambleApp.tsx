@@ -229,6 +229,7 @@ export function EnglishScrambleApp({
   const syncChannelRef =
     useRef<SyncChannel<EnglishScrambleProjectorState> | null>(null)
   const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
+  const lastProjectingRef = useRef(isProjecting)
   const nextPuzzleSeqRef = useRef(1)
 
   useEffect(() => {
@@ -282,7 +283,10 @@ export function EnglishScrambleApp({
         : { mode: 'standby' }
     // Still covered, nothing new to say. Posting anyway on mount would let a second host tab
     // take over the audience screen; PROJECTOR_READY covers projectors that open later.
-    if (projectedRef.current.mode === 'standby' && next.mode === 'standby') return
+    // Flipping 同步投影 always posts: a projector may still show a question from before a reload.
+    const isToggled = lastProjectingRef.current !== isProjecting
+    lastProjectingRef.current = isProjecting
+    if (!isToggled && projectedRef.current.mode === 'standby' && next.mode === 'standby') return
     projectedRef.current = next
     syncChannelRef.current?.postMessage({
       type: 'SYNC_STATE',

@@ -153,6 +153,32 @@ describe('同步投影 default (ADR 0003)', () => {
     },
   )
 
+  it.each([
+    ...PARTY_GAMES.filter((g) => !['flash-math', 'live-vote', 'undercover', 'card-dealer'].includes(g.id)).map(
+      (g) => [g.id, '翻開題目'],
+    ),
+    ['card-dealer', '翻一張公牌'],
+  ])('%s: after a host reload, switching 同步投影 off clears the old picture', (id, open) => {
+    const restore = installMockBroadcastChannel()
+    window.history.replaceState({}, '', `/?game=${id}`)
+    try {
+      render(<div data-testid="audience"><App mode="projector" channelName="reload" /></div>)
+      const before = render(<App mode="host" channelName="reload" />)
+      const cover = () =>
+        within(screen.getByTestId('audience')).queryByRole('region', { name: '準備畫面' })
+      fireEvent.click(before.getByRole('button', { name: open }))
+      expect(cover()).not.toBeInTheDocument()
+      before.unmount()
+      render(<App mode="host" channelName="reload" />)
+      fireEvent.click(screen.getByRole('checkbox', { name: '同步投影' }))
+      expect(cover()).toBeInTheDocument()
+    } finally {
+      cleanup()
+      restore()
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
   it('不可以色色: changing settings behind the cover shows the audience nothing', () => {
     const restore = installMockBroadcastChannel()
     try {

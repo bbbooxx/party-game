@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { CardDealerViewerPanel } from './games/card-dealer/components/CardDealerViewerPanel'
 import { deal, DEFAULT_CARD_CONFIG, pickPile, toPublicState } from './games/card-dealer/engine'
@@ -16,12 +16,16 @@ import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
 let restoreBroadcastChannel: (() => void) | null = null
 
 beforeEach(() => {
+  // Every look at the clock is a second later, so test clicks never count as a double click
+  let now = Date.now()
+  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000))
   restoreBroadcastChannel = installMockBroadcastChannel()
   window.localStorage.clear()
   window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   restoreBroadcastChannel?.()
   restoreBroadcastChannel = null
   window.localStorage.clear()
@@ -231,6 +235,27 @@ describe('發牌員 room flow', () => {
     fireEvent.click(screen.getByRole('button', { name: '1 號' }))
     rerender(panel(pickPile(game, 'a', 0)))
     expect(screen.getByRole('status')).toHaveTextContent('1 號被選走了')
+  })
+
+  it('a double click on 發牌 or 攤牌 never reveals a hand', async () => {
+    const { user, host, viewer, publicTraffic } = await setup()
+    const frozen = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => frozen)
+    await user.click(host.getByRole('button', { name: '發牌' }))
+    await user.click(host.getByRole('button', { name: '全部攤牌' }))
+    expect(publicTraffic()).not.toMatch(/suit|joker/)
+
+    const panel = within(viewer.getByRole('region', { name: '發牌員 手機面板' }))
+    const reveal = panel.getByRole('button', { name: '攤牌' })
+    await user.click(reveal)
+    expect(reveal).not.toBeInTheDocument() // focus must not carry over to 全部攤開
+    const labels = panel.getAllByRole('button').map((b) => b.textContent)
+    expect(labels.slice(-3)).toEqual(['全部攤開', '攤開（0）', '取消'])
+    expect(panel.getByRole('button', { name: '攤開（0）' })).toBeDisabled()
+
+    vi.spyOn(Date, 'now').mockImplementation(() => frozen + 1000)
+    await user.click(host.getByRole('button', { name: '全部攤牌' }))
+    expect(publicTraffic()).toMatch(/suit/)
   })
 
   it('a kicked player loses the hand', async () => {
