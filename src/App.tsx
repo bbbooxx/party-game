@@ -69,6 +69,8 @@ import {
   saveNickname,
   saveViewerSession,
 } from './platform/roomSync'
+import { goHome } from './platform/goHome'
+import { RoomNoticeScreen } from './platform/RoomNoticeScreen'
 import { RosterManagerView } from './platform/RosterManagerView'
 import {
   createSyncChannel,
@@ -83,6 +85,12 @@ import {
   ViewerIdentityBar,
   ViewerIdentityGate,
 } from './platform/ViewerIdentityGate'
+
+/** Retry / give-up timing while waiting for the host's first roster snapshot. */
+const SYNC_RETRY_MS = 1500
+const SYNC_TIMEOUT_MS = 6000
+/** How long viewers see 找不到房間 before returning to the home page. */
+const ROOM_MISSING_REDIRECT_MS = 5000
 
 export interface AppProps {
   mode?: 'host' | 'projector'
@@ -268,12 +276,12 @@ function RosterWindowRouter({
       if (hasRosterRef.current) return
       requestSync()
       if (retryInterval === null) {
-        retryInterval = window.setInterval(requestSync, 1500)
+        retryInterval = window.setInterval(requestSync, SYNC_RETRY_MS)
       }
       if (timeoutTimer === null) {
         timeoutTimer = window.setTimeout(() => {
           if (!hasRosterRef.current) setSyncTimedOut(true)
-        }, 6000)
+        }, SYNC_TIMEOUT_MS)
       }
     }
 
@@ -347,11 +355,7 @@ function RosterWindowRouter({
             </button>
             <button
               type="button"
-              onClick={() => {
-                const url = new URL(window.location.href)
-                url.search = ''
-                window.location.assign(url.toString())
-              }}
+              onClick={goHome}
               className="cursor-pointer rounded-xl px-4 py-2 text-xs tracking-wider transition hover:opacity-90"
               style={{
                 backgroundColor: PAPER_THEME.frameOuter,
@@ -415,6 +419,7 @@ function ProjectorRouter({
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzed, setBuzzed] = useState(false)
   const [roomClosed, setRoomClosed] = useState(false)
+  const [roomMissing, setRoomMissing] = useState(false)
   const [viewerNickname, setViewerNickname] = useState<string>(loadSavedNickname)
   const [roster, setRoster] = useState<RosterState | null>(null)
   const [claimedMemberId, setClaimedMemberId] = useState<string | null>(() =>
@@ -540,6 +545,27 @@ function ProjectorRouter({
       }
     })
 
+    // A live host always answers with roster_sync; silence means the link is stale.
+    let hasRoster = false
+    let retryInterval: number | null = null
+    let missingTimer: number | null = null
+    const stopSyncWait = () => {
+      if (retryInterval !== null) window.clearInterval(retryInterval)
+      if (missingTimer !== null) window.clearTimeout(missingTimer)
+      retryInterval = null
+      missingTimer = null
+      setRoomMissing(false)
+    }
+    const startSyncWait = () => {
+      if (hasRoster || retryInterval !== null) return
+      // Keeps retrying after the notice appears, so a slow host still wins
+      retryInterval = window.setInterval(
+        () => transport.send({ kind: 'roster_request' }),
+        SYNC_RETRY_MS,
+      )
+      missingTimer = window.setTimeout(() => setRoomMissing(true), SYNC_TIMEOUT_MS)
+    }
+
     const unsubRemote = transport.subscribe((msg) => {
       if (msg.kind === 'game_sync') {
         const inner = msg.message
@@ -568,6 +594,8 @@ function ProjectorRouter({
       } else if (msg.kind === 'reset_buzz') {
         setBuzzed(false)
       } else if (msg.kind === 'roster_sync') {
+        hasRoster = true
+        stopSyncWait()
         setRoster(msg.roster)
       } else if (msg.kind === 'claim_ack' && msg.clientId === clientId) {
         setClaimSubmitting(false)
@@ -584,6 +612,7 @@ function ProjectorRouter({
         setClaimSubmitting(false)
         setClaimError(msg.reason)
       } else if (msg.kind === 'room_closed') {
+        stopSyncWait()
         setRoomClosed(true)
         setBuzzEnabled(false)
         setBuzzOpen(false)
@@ -630,12 +659,20 @@ function ProjectorRouter({
     }
     const unsubStatus = transport.onStatusChange?.((status) => {
       if (status === 'connected') {
+        startSyncWait()
         announceReady()
+      } else {
+        // Our own connection is down, which says nothing about the room
+        stopSyncWait()
       }
     })
-    if (!transport.onStatusChange) announceReady()
+    if (!transport.onStatusChange) {
+      startSyncWait()
+      announceReady()
+    }
 
     return () => {
+      stopSyncWait()
       unsubStatus?.()
       unsubRemote()
       unsubLocal()
@@ -646,6 +683,12 @@ function ProjectorRouter({
       }
     }
   }, [clientId, createRoomTransport, isScreenView, roomId, stageChannelName])
+
+  useEffect(() => {
+    if (!roomMissing) return
+    const timer = window.setTimeout(goHome, ROOM_MISSING_REDIRECT_MS)
+    return () => window.clearTimeout(timer)
+  }, [roomMissing])
 
   const handleClaim = useCallback(
     (payload: {
@@ -759,47 +802,21 @@ function ProjectorRouter({
 
   if (roomClosed) {
     return (
-      <div
-        role="region"
-        aria-label="房間已關閉"
-        className="flex h-dvh w-full flex-col items-center justify-center overflow-hidden overscroll-none p-6 text-center"
-        style={{
-          backgroundColor: PAPER_THEME.pageBackground,
-          color: PAPER_THEME.inkDefault,
-          fontFamily: PAPER_THEME.fontFamily,
-        }}
-      >
-        <div
-          className="flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl border-[8px] p-8 shadow-lg"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameOuter,
-            boxShadow: `inset 0 0 0 2px ${PAPER_THEME.frameInnerGold}`,
-          }}
-        >
-          <h1 className="text-2xl tracking-[0.2em]">主持人已關閉房間</h1>
-          <p className="text-sm leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
-            本場互動已結束，謝謝參與！
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                const url = new URL(window.location.href)
-                url.search = ''
-                window.location.assign(url.toString())
-              }
-            }}
-            className="inline-flex cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm tracking-widest transition hover:opacity-90"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              color: PAPER_THEME.canvasBackground,
-            }}
-          >
-            回到首頁
-          </button>
-        </div>
-      </div>
+      <RoomNoticeScreen
+        label="房間已關閉"
+        title="主持人已關閉房間"
+        message="本場互動已結束，謝謝參與！"
+      />
+    )
+  }
+
+  if (roomMissing) {
+    return (
+      <RoomNoticeScreen
+        label="找不到房間"
+        title="找不到房間"
+        message={`房間 ${roomId} 可能已關閉，即將自動回到首頁。`}
+      />
     )
   }
 
@@ -957,6 +974,12 @@ function App({
   useEffect(() => {
     buzzOpenRef.current = buzzOpen
   }, [buzzOpen])
+
+  useEffect(() => {
+    // 回到首頁 inside a popup keeps its window name; drop it so this host window is never
+    // the target of its own 開啟主控台 / 開啟投影視窗 (that would navigate the room away).
+    if (viewMode === 'host') window.name = ''
+  }, [viewMode])
 
   useEffect(() => {
     if (viewMode === 'projector') return

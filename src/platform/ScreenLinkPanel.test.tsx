@@ -62,9 +62,9 @@ describe('ScreenLinkPanel', () => {
     expectFallback('投影連結')
     unmount()
 
-    render(
+    const modal = (open: boolean) => (
       <RoomProjectionModal
-        open
+        open={open}
         onClose={vi.fn()}
         roomId="ROOM01"
         status="connected"
@@ -72,10 +72,16 @@ describe('ScreenLinkPanel', () => {
         isConfigured
         onOpenRoom={vi.fn()}
         onCloseRoom={vi.fn()}
-      />,
+      />
     )
+    const { rerender } = render(modal(true))
     await user.click(screen.getByRole('button', { name: '複製加入連結' }))
     expectFallback('加入連結')
+
+    // Reopening the dialog must not replay the old failure
+    rerender(modal(false))
+    rerender(modal(true))
+    expect(screen.queryByRole('textbox', { name: '加入連結' })).not.toBeInTheDocument()
   })
 
   it('a screen-link device skips the identity gate and is not counted as a viewer or member', async () => {

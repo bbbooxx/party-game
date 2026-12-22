@@ -41,6 +41,14 @@ describe('openNamedWindow', () => {
     expect(win.location.href).toBe('/?room=BBBBBB&mode=roster')
   })
 
+  it('leaves a projector that already followed a game switch untouched', () => {
+    const href = new URL('/?game=flash-math&mode=projector', window.location.href).href
+    const win = fakeWindow(href)
+    vi.spyOn(window, 'open').mockReturnValue(win)
+    expect(openNamedWindow('/?game=bopomofo-party&mode=projector', 'w', '')).toBe('already-open')
+    expect(win.location.href).toBe(href)
+  })
+
   it('explains blocked and already-open results', () => {
     const { rerender } = render(
       <WindowNoticeText notice={{ result: 'blocked', label: '投影視窗' }} />,

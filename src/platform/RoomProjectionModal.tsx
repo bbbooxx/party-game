@@ -58,7 +58,7 @@ export function RoomProjectionModal({
   const { notice: windowNotice, report: reportWindow } = useWindowNotice()
 
   const shareUrl = roomId ? buildRoomProjectorUrl(roomId) : ''
-  const { copied, failed: copyFailed, copy } = useCopyLink(shareUrl)
+  const { copied, failed: copyFailed, copy, reset: resetCopy } = useCopyLink(shareUrl)
 
   useEffect(() => {
     if (!open || !shareUrl) return
@@ -92,6 +92,11 @@ export function RoomProjectionModal({
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [open, onClose])
+
+  // The dialog stays mounted while closed; don't replay an old copy failure on reopen
+  useEffect(() => {
+    if (open) return resetCopy
+  }, [open, resetCopy])
 
   if (!open) return null
 

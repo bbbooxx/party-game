@@ -2,6 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type WindowOpenResult = 'opened' | 'already-open' | 'blocked'
 
+/** Ignores `game`: an open projector follows game switches without changing its URL. */
+function pageKey(href: string): string {
+  const url = new URL(href, window.location.href)
+  url.searchParams.delete('game')
+  return url.href
+}
+
 /**
  * Opens `url` in the popup called `name`, or detects that it already shows `url`.
  * Probing with an empty URL returns the existing named window without reloading it;
@@ -18,7 +25,7 @@ export function openNamedWindow(
   if (!win) return 'blocked'
   let isShowing: boolean
   try {
-    isShowing = win.location.href === new URL(url, window.location.href).href
+    isShowing = pageKey(win.location.href) === pageKey(url)
   } catch {
     isShowing = false // cross-origin page
   }

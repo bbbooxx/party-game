@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 /**
  * Copies `url`. `navigator.clipboard` is missing on plain-http LAN hosts
@@ -8,6 +8,8 @@ export function useCopyLink(url: string): {
   copied: boolean
   failed: boolean
   copy: () => Promise<void>
+  /** Forget the last failure, e.g. when the surrounding dialog closes. */
+  reset: () => void
 } {
   const [copied, setCopied] = useState(false)
   // Keyed by URL so a stale failure never outlives its room
@@ -24,5 +26,7 @@ export function useCopyLink(url: string): {
     }
   }
 
-  return { copied, failed: failedUrl === url, copy }
+  const reset = useCallback(() => setFailedUrl(null), [])
+
+  return { copied, failed: failedUrl === url, copy, reset }
 }
