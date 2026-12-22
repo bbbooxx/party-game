@@ -1,5 +1,5 @@
 import type { QuizQuestion } from './types'
-import { MAX_VOTE_OPTIONS, MIN_VOTE_OPTIONS } from './voteEngine'
+import { MAX_POINTS, MAX_VOTE_OPTIONS, MIN_POINTS, MIN_VOTE_OPTIONS } from './voteEngine'
 
 export const MAX_QUESTION_LENGTH = 60
 export const MAX_OPTION_LENGTH = 32
@@ -11,12 +11,15 @@ const STORAGE_KEY = 'party-game-quiz-bank'
 const QUESTION_LINE = /^[#＃]+\s*(.*)$/
 const OPTION_LINE = /^[0-9０-９]+\s*([*＊]?)\s*[.．、]\s*(.*)$/
 
+/** Trailing `[3分]`; ［］ and 【】 work too. */
+const POINTS_TAG = /\s*[[［【]\s*([0-9０-９]+)\s*分\s*[\]］】]$/
+
 export interface ParsedQuestionBank {
   questions: QuizQuestion[]
   errors: string[]
 }
 
-/** `# 題目` followed by `1. 選項` lines; `2*. 選項` marks a correct answer. */
+/** `# 題目 [3分]` (points optional) followed by `1. 選項` lines; `2*. 選項` marks a correct answer. */
 export function parseQuestionBank(source: string): ParsedQuestionBank {
   const questions: QuizQuestion[] = []
   const errors: string[] = []
@@ -26,7 +29,13 @@ export function parseQuestionBank(source: string): ParsedQuestionBank {
     if (!line) return
     const questionMatch = QUESTION_LINE.exec(line)
     if (questionMatch) {
-      questions.push({ question: questionMatch[1], options: [] })
+      const tag = POINTS_TAG.exec(questionMatch[1])
+      questions.push({
+        question: questionMatch[1].replace(POINTS_TAG, ''),
+        options: [],
+        // NFKC turns full-width digits into plain ones
+        ...(tag ? { points: Number(tag[1].normalize('NFKC')) } : {}),
+      })
       return
     }
     const current = questions.at(-1)
@@ -41,11 +50,14 @@ export function parseQuestionBank(source: string): ParsedQuestionBank {
     }
   })
 
-  questions.forEach(({ question, options }, index) => {
+  questions.forEach(({ question, options, points }, index) => {
     const where = `第 ${index + 1} 題`
     if (!question) errors.push(`${where}：缺少題目文字`)
     if (question.length > MAX_QUESTION_LENGTH) {
       errors.push(`${where}：題目超過 ${MAX_QUESTION_LENGTH} 字`)
+    }
+    if (points !== undefined && (points < MIN_POINTS || points > MAX_POINTS)) {
+      errors.push(`${where}：分數要在 ${MIN_POINTS}～${MAX_POINTS} 之間`)
     }
     if (options.length < MIN_VOTE_OPTIONS || options.length > MAX_VOTE_OPTIONS) {
       errors.push(

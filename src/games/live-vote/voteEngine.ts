@@ -1,5 +1,6 @@
 import type {
   EliminationResult,
+  QuizAward,
   QuizMode,
   QuizOption,
   QuizPlayer,
@@ -32,14 +33,35 @@ export function getCorrectIndices(options: readonly QuizOption[]): number[] {
   return options.flatMap((option, idx) => (option.correct ? [idx] : []))
 }
 
-/** Clients whose final choice is any of the correct options. */
+/** Clients whose final choice is any of the correct options, fastest first. */
 export function getCorrectClientIds(
   votesByClient: Readonly<Record<string, VoterRecord>>,
   correctIndices: readonly number[],
 ): string[] {
   return Object.entries(votesByClient)
     .filter(([, vote]) => correctIndices.includes(vote.optionIndex))
+    .sort(([, a], [, b]) => a.seq - b.seq)
     .map(([clientId]) => clientId)
+}
+
+export const MIN_POINTS = 1
+export const MAX_POINTS = 10
+/** 搶快加分 for the 1st, 2nd and 3rd correct answer */
+export const SPEED_BONUSES: readonly number[] = [3, 2, 1]
+
+/** Points per correct player in the room; people outside the roster never take a bonus slot. */
+export function computeAwards(
+  players: readonly QuizPlayer[],
+  correctClientIds: readonly string[],
+  points: number,
+  speedBonus: boolean,
+): QuizAward[] {
+  return correctClientIds
+    .flatMap((id) => players.find((p) => p.clientId === id) ?? [])
+    .map(({ clientId, name }, rank) => {
+      const bonus = speedBonus ? (SPEED_BONUSES[rank] ?? 0) : 0
+      return { clientId, name, points: points + bonus, bonus }
+    })
 }
 
 /**
@@ -97,11 +119,17 @@ export function recordClientVote(
   ) {
     return { ...votesByClient }
   }
+  const previous = votesByClient[clientId]
   return {
     ...votesByClient,
     [clientId]: {
       optionIndex,
       name: cleanName,
+      // Tapping the same option again keeps the place in the queue
+      seq:
+        previous?.optionIndex === optionIndex
+          ? previous.seq
+          : Math.max(0, ...Object.values(votesByClient).map((v) => v.seq)) + 1,
     },
   }
 }

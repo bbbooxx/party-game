@@ -1,6 +1,8 @@
 export interface VoterRecord {
   optionIndex: number
   name: string
+  /** Arrival order of this choice; changing the answer moves to the back of the queue */
+  seq: number
 }
 
 export interface VoteTallyResult {
@@ -19,6 +21,8 @@ export interface QuizOption {
 export interface QuizQuestion {
   question: string
   options: QuizOption[]
+  /** For a correct answer; omitted = 1 */
+  points?: number
 }
 
 export type QuizMode = 'score' | 'elimination'
@@ -39,9 +43,25 @@ export interface EliminationResult {
   winnerName: string | null
 }
 
+/** What one player earned on a question. */
+export interface QuizAward {
+  clientId: string
+  name: string
+  /** Total earned, bonus included */
+  points: number
+  /** 搶快加分 part; 0 when not among the fastest */
+  bonus: number
+}
+
+/** Rules shown on the stage while a question with an answer is open or revealed. */
+interface QuestionRules {
+  points?: number
+  speedBonus?: boolean
+}
+
 export type LiveVoteProjectorState =
   | { mode: 'standby' }
-  | {
+  | (QuestionRules & {
       mode: 'voting'
       roundId: number
       question: string
@@ -53,8 +73,8 @@ export type LiveVoteProjectorState =
       remainingSeconds?: number
       /** 淘汰制 only: clients already out, who may just watch */
       eliminatedIds?: string[]
-    }
-  | {
+    })
+  | (QuestionRules & {
       mode: 'revealed'
       roundId: number
       question: string
@@ -68,6 +88,8 @@ export type LiveVoteProjectorState =
       eliminatedIds?: string[]
       /** 淘汰制 with an answer only */
       elimination?: EliminationResult
+      /** Fastest first; empty when nobody in the room earned points */
+      awards: QuizAward[]
       /** Present only when host enables 公開投票名單 */
       votersByOption?: string[][]
-    }
+    })

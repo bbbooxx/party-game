@@ -216,7 +216,7 @@ describe('LiveVoteApp & remote room voting', () => {
     expect(viewer.getByTestId('vote-voters-1')).toHaveTextContent('小華')
     expect(host.getByTestId('vote-voters-1')).toHaveTextContent('小華')
 
-    expect(viewer.getByText('答對了！')).toBeInTheDocument()
+    expect(viewer.getByText('答對了！+1 分')).toBeInTheDocument()
 
     // A revealed question cannot be opened (and scored) again
     expect(host.queryByRole('button', { name: /開放投票/ })).not.toBeInTheDocument()
@@ -280,7 +280,7 @@ describe('LiveVoteApp & remote room voting', () => {
   })
 
   it('scores claimed correct voters once, updates the team, and never sends the answer early', () => {
-    window.localStorage.setItem('party-game-quiz-bank', '# 最高的山\n1. 雪山\n2*. 玉山')
+    window.localStorage.setItem('party-game-quiz-bank', '# 最高的山 [3分]\n1. 雪山\n2*. 玉山')
     window.history.replaceState({}, '', '/?game=live-vote')
     const hub = createMockRoomHub()
     render(
@@ -319,11 +319,13 @@ describe('LiveVoteApp & remote room voting', () => {
       void peer.send({ kind: 'claim_member', clientId: 'c1', manualName: '對的', teamId: 'A' })
       void peer.send({ kind: 'claim_member', clientId: 'c2', manualName: '錯的', teamId: 'A' })
     })
+    fireEvent.click(screen.getByRole('checkbox', { name: /搶快加分/ }))
     fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
     act(() => {
+      // Not in the roster: answers first but must not take the bonus
+      void vote('stranger', '路人', 1)
       void vote('c1', '對的', 1)
       void vote('c2', '錯的', 0)
-      void vote('stranger', '路人', 1)
     })
 
     // The answer's text is public, so check the exact shape instead of searching for it
@@ -337,14 +339,17 @@ describe('LiveVoteApp & remote room voting', () => {
       options: ['雪山', '玉山'],
       totalVotes: 3,
       hasAnswer: true,
+      points: 3,
+      speedBonus: true,
     })
     expect(JSON.stringify(traffic)).not.toContain('correct')
 
     fireEvent.click(screen.getByRole('button', { name: /截止並揭曉/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: '揭曉時公開誰投什麼' }))
-    expect(scoreOf('對的')).toBe(1)
+    expect(screen.getByTestId('quiz-fastest')).toHaveTextContent('搶快：對的 +3')
+    expect(scoreOf('對的')).toBe(6)
     expect(scoreOf('錯的')).toBe(0)
-    expect(getTeamTotalScore(lastRoster(), 'A')).toBe(1)
+    expect(getTeamTotalScore(lastRoster(), 'A')).toBe(6)
   })
 
   it('elimination: wrong players only watch, polls stay open to them, and 全部復活 brings them back', () => {

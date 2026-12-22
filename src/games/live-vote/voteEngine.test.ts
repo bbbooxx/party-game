@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { VoterRecord } from './types'
 import {
   canStartVote,
+  computeAwards,
   getCorrectClientIds,
   getCorrectIndices,
   recordClientVote,
@@ -37,17 +38,20 @@ describe('voteEngine', () => {
     votes = recordClientVote(votes, 'c4', '凱文', 5, 2) // out of bounds -> ignored
 
     expect(votes).toEqual({
-      c1: { optionIndex: 1, name: '阿明' },
-      c2: { optionIndex: 1, name: '小美' },
+      c1: { optionIndex: 1, name: '阿明', seq: 3 }, // changed answer: behind c2
+      c2: { optionIndex: 1, name: '小美', seq: 2 },
     })
+    // Same option again keeps the place
+    expect(recordClientVote(votes, 'c2', '小美', 1, 2).c2.seq).toBe(2)
+    expect(getCorrectClientIds(votes, [1])).toEqual(['c2', 'c1'])
   })
 
   it('tallies votes and picks the clients who chose any correct option', () => {
     const votes: Record<string, VoterRecord> = {
-      c1: { optionIndex: 0, name: '阿明' },
-      c2: { optionIndex: 0, name: '小美' },
-      c3: { optionIndex: 2, name: '凱文' },
-      c4: { optionIndex: 1, name: '小華' },
+      c1: { optionIndex: 0, name: '阿明', seq: 1 },
+      c2: { optionIndex: 0, name: '小美', seq: 2 },
+      c3: { optionIndex: 2, name: '凱文', seq: 3 },
+      c4: { optionIndex: 1, name: '小華', seq: 4 },
     }
     expect(tallyVotes(votes, 3)).toEqual({
       counts: [2, 1, 1],
@@ -103,5 +107,21 @@ describe('resolveElimination', () => {
     expect(
       run({ players: [players[0]], correctClientIds: ['a'], matchSize: 1 })?.winnerName,
     ).toBeNull()
+  })
+})
+
+describe('computeAwards', () => {
+  it('adds the speed bonus by rank and skips people outside the room', () => {
+    const players = ['a', 'b', 'c', 'd'].map((id) => ({ clientId: id, name: id }))
+    const order = ['stranger', 'b', 'a', 'd', 'c']
+    const pick = (speed: boolean) =>
+      computeAwards(players, order, 2, speed).map((x) => [x.clientId, x.points, x.bonus])
+    expect(pick(true)).toEqual([
+      ['b', 5, 3],
+      ['a', 4, 2],
+      ['d', 3, 1],
+      ['c', 2, 0],
+    ])
+    expect(pick(false).every(([, points]) => points === 2)).toBe(true)
   })
 })

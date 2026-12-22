@@ -104,6 +104,7 @@ export function LiveVoteProjector({
         variant="projector"
         voterName={voterName}
         selectedOptionIndex={selectedOptionIndex}
+        clientId={clientId}
         isEliminated={
           projectorState.mode !== 'standby' &&
           (projectorState.eliminatedIds?.includes(clientId) ?? false)

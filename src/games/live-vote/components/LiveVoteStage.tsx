@@ -15,6 +15,8 @@ export interface LiveVoteStageProps {
   /** Shared viewer nickname from ViewerContext / bottom bar */
   voterName?: string
   selectedOptionIndex?: number | null
+  /** Shows this viewer what they earned */
+  clientId?: string
   /** 淘汰制: this viewer is out and only watches questions that have an answer */
   isEliminated?: boolean
   onCastVote?: (optionIndex: number) => void
@@ -25,6 +27,7 @@ export function LiveVoteStage({
   variant = 'host',
   voterName = '',
   selectedOptionIndex = null,
+  clientId,
   isEliminated = false,
   onCastVote,
 }: LiveVoteStageProps) {
@@ -65,6 +68,15 @@ export function LiveVoteStage({
   const isTimeUp = remainingSeconds === 0
   const canInteract =
     state.mode === 'voting' && Boolean(onCastVote) && !isWatching && !isTimeUp
+  const ruleLabel = [
+    state.eliminatedIds ? '淘汰制' : '問答題',
+    ...(state.points && state.points > 1 ? [`${state.points} 分`] : []),
+    ...(state.speedBonus ? ['搶快'] : []),
+  ].join('・')
+  const fastest = isRevealed ? state.awards.filter((a) => a.bonus > 0) : []
+  const earned = isRevealed
+    ? (state.awards.find((a) => a.clientId === clientId)?.points ?? 0)
+    : 0
   const elimination = isRevealed ? state.elimination : undefined
   const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
@@ -88,7 +100,7 @@ export function LiveVoteStage({
               color: PAPER_THEME.inkDefault,
             }}
           >
-            {!hasAnswer ? '投票' : state.eliminatedIds ? '問答題・淘汰制' : '問答題'}
+            {hasAnswer ? ruleLabel : '投票'}
           </span>
           {remainingSeconds !== undefined && (
             <span
@@ -144,6 +156,16 @@ export function LiveVoteStage({
         )}
 
         {/* Options list / voting buttons / reveal bars */}
+        {fastest.length > 0 && (
+          <p
+            data-testid="quiz-fastest"
+            className="text-center text-xs tracking-wider sm:text-sm"
+            style={{ color: PAPER_THEME.inkDefault }}
+          >
+            搶快：{fastest.map((a) => `${a.name} +${a.bonus}`).join('、')}
+          </p>
+        )}
+
         {/* my-auto centers short lists; long ones scroll instead of squeezing the rows */}
         <div ref={listRef} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div
@@ -323,9 +345,7 @@ export function LiveVoteStage({
                 ? '本輪尚無人投票'
                 : hasAnswer && selectedOptionIndex !== null
                   ? state.correctIndices.includes(selectedOptionIndex)
-                    ? elimination
-                      ? '答對了，晉級！'
-                      : '答對了！'
+                    ? `${elimination ? '答對了，晉級！' : '答對了！'}${earned > 0 ? `+${earned} 分` : ''}`
                     : '答錯了，下一題加油'
                   : state.votersByOption
                     ? '投票結果與名單已公開'

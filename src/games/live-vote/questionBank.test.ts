@@ -33,7 +33,19 @@ describe('parseQuestionBank', () => {
     ])
   })
 
+  it('reads an optional trailing points tag only at the end', () => {
+    const tail = '\n1. 一\n2*. 二'
+    const parse = (title: string) => parseQuestionBank(`# ${title}${tail}`).questions[0]
+    expect(parse('壓軸 [3分]')).toMatchObject({ question: '壓軸', points: 3 })
+    expect(parse('壓軸【１０分】')).toMatchObject({ question: '壓軸', points: 10 })
+    expect(parse('[3分] 是幾分')).toEqual(
+      expect.not.objectContaining({ points: expect.anything() }),
+    )
+  })
+
   it.each([
+    ['# 甲 [11分]\n1. 一\n2. 二', '分數要在 1～10 之間'],
+    ['# 甲 [0分]\n1. 一\n2. 二', '分數要在 1～10 之間'],
     ['1. 甲', '第 1 行：選項前面'],
     ['# 甲\n1. 一\n2. 二\n\n# 乙\n1. 一', '第 2 題：要有 2～4 個選項，目前 1 個'],
     ['# 甲\n1. 1\n2. 2\n3. 3\n4. 4\n5. 5', '目前 5 個'],

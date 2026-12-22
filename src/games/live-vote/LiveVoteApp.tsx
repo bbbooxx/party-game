@@ -44,6 +44,7 @@ import {
 import type {
   EliminationResult,
   LiveVoteProjectorState,
+  QuizAward,
   QuizMode,
   QuizOption,
   QuizQuestion,
@@ -52,14 +53,18 @@ import type {
 import { CollapsibleCard } from '../../platform/CollapsibleCard'
 import {
   canStartVote,
+  computeAwards,
   getCorrectClientIds,
   getCorrectIndices,
+  MAX_POINTS,
   MAX_VOTE_OPTIONS,
+  MIN_POINTS,
   MIN_VOTE_OPTIONS,
   QUIZ_MODE_LABELS,
   recordClientVote,
   resolveElimination,
   sanitizeOptions,
+  SPEED_BONUSES,
   tallyVotes,
   VOTE_OPTION_LABELS,
 } from './voteEngine'
@@ -82,7 +87,7 @@ const ANSWER_SECONDS_OPTIONS = [
 /** Answers tapped just before 0 are still in flight when the host's clock hits it. */
 const LATE_VOTE_GRACE_MS = 1500
 
-const BANK_PLACEHOLDER = `# 台灣最高的山是？
+const BANK_PLACEHOLDER = `# 台灣最高的山是？ [3分]
 1. 雪山
 2. 合歡山
 3. 阿里山
@@ -107,6 +112,7 @@ export function LiveVoteApp({
   const [quizMode, setQuizMode] = useState<QuizMode>('score')
   const [eliminatedIds, setEliminatedIds] = useState<ReadonlySet<string>>(new Set())
   const [answerSeconds, setAnswerSeconds] = useState(0)
+  const [speedBonus, setSpeedBonus] = useState(false)
   const [showVoterNames, setShowVoterNames] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
@@ -125,6 +131,7 @@ export function LiveVoteApp({
   const [rawOptions, setRawOptions] = useState<QuizOption[]>(
     bank[0]?.options ?? BLANK_OPTIONS,
   )
+  const [points, setPoints] = useState(bank[0]?.points ?? 1)
   const [stageState, setStageState] = useState<LiveVoteProjectorState>({
     mode: 'standby',
   })
@@ -286,6 +293,9 @@ export function LiveVoteApp({
         options: string[]
         eliminatedIds?: string[]
         elimination?: EliminationResult
+        points?: number
+        speedBonus?: boolean
+        awards: QuizAward[]
       },
       includeVoters: boolean,
     ): LiveVoteProjectorState => {
@@ -302,6 +312,9 @@ export function LiveVoteApp({
         percentages: result.percentages,
         totalVotes: result.totalVotes,
         correctIndices: correctIndicesRef.current,
+        awards: base.awards,
+        ...(base.points ? { points: base.points } : {}),
+        ...(base.speedBonus ? { speedBonus: true } : {}),
         ...(base.eliminatedIds ? { eliminatedIds: base.eliminatedIds } : {}),
         ...(base.elimination ? { elimination: base.elimination } : {}),
         ...(includeVoters ? { votersByOption: result.votersByOption } : {}),
@@ -316,6 +329,7 @@ export function LiveVoteApp({
     setBankIndex(Math.min(index, questions.length))
     setQuestion(next?.question ?? '')
     setRawOptions(next?.options ?? BLANK_OPTIONS)
+    setPoints(next?.points ?? 1)
   }
 
   const handleOpenVote = () => {
@@ -337,6 +351,8 @@ export function LiveVoteApp({
       options: cleanedOptions.map((option) => option.text),
       totalVotes: 0,
       hasAnswer: correctIndicesRef.current.length > 0,
+      ...(correctIndicesRef.current.length > 0 && points > 1 ? { points } : {}),
+      ...(correctIndicesRef.current.length > 0 && speedBonus ? { speedBonus: true } : {}),
       ...(answerSeconds > 0 ? { remainingSeconds: answerSeconds } : {}),
       ...(quizMode === 'elimination' ? { eliminatedIds: [...eliminatedIds] } : {}),
     })
@@ -352,6 +368,12 @@ export function LiveVoteApp({
     )
     const players = getVoteHostBridge()?.getPlayers() ?? []
     for (const p of players) matchIdsRef.current.add(p.clientId)
+    const awards = computeAwards(
+      players,
+      winners,
+      current.points ?? 1,
+      current.speedBonus ?? false,
+    )
     const elimination =
       quizMode === 'elimination' && current.hasAnswer
         ? resolveElimination({
@@ -369,14 +391,16 @@ export function LiveVoteApp({
       setEliminatedIds(nextOut)
       broadcastState(
         buildRevealedState(
-          { ...current, eliminatedIds: [...nextOut], elimination },
+          { ...current, eliminatedIds: [...nextOut], elimination, awards },
           showVoterNamesRef.current,
         ),
       )
     } else {
-      broadcastState(buildRevealedState(current, showVoterNamesRef.current))
+      broadcastState(
+        buildRevealedState({ ...current, awards }, showVoterNamesRef.current),
+      )
     }
-    if (winners.length > 0) getVoteHostBridge()?.awardPoints(winners)
+    if (awards.length > 0) getVoteHostBridge()?.awardPoints(awards)
     // Load the next question now, so a scored question cannot be opened again
     setDoneIndices((prev) => new Set(prev).add(bankIndex))
     loadQuestion(bank, bankIndex + 1)
@@ -557,8 +581,8 @@ export function LiveVoteApp({
         />
         <p className="text-xs leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
           {quizMode === 'score'
-            ? '答對加 1 分，答錯不扣分。'
-            : '答對加 1 分並晉級；答錯或沒作答就淘汰，只能觀戰。沒有人答對時不淘汰。'}
+            ? '答對得分（預設 1 分，可每題設定），答錯不扣分。'
+            : '答對得分並晉級；答錯或沒作答就淘汰，只能觀戰。沒有人答對時不淘汰。'}
         </p>
         {quizMode === 'elimination' && (
           <div className="flex items-center justify-between gap-2 text-sm tracking-wider">
@@ -580,8 +604,30 @@ export function LiveVoteApp({
           onChange={setAnswerSeconds}
           options={ANSWER_SECONDS_OPTIONS}
         />
-        {/* Public voter names toggle */}
-        <div className="border-t pt-3" style={{ borderColor: PAPER_THEME.frameInnerGold }}>
+        <div
+          className="grid gap-2.5 border-t pt-3"
+          style={{ borderColor: PAPER_THEME.frameInnerGold }}
+        >
+          <label
+            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition ${
+              isVoting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:opacity-90'
+            }`}
+            style={{
+              backgroundColor: PAPER_THEME.pageBackground,
+              borderColor: PAPER_THEME.frameInnerGold,
+            }}
+          >
+            <span>搶快加分（前三名 {SPEED_BONUSES.map((n) => `+${n}`).join('／')}）</span>
+            <input
+              type="checkbox"
+              checked={speedBonus}
+              disabled={isVoting}
+              onChange={(e) => setSpeedBonus(e.target.checked)}
+              className="peer sr-only"
+            />
+            <SwitchTrack checked={speedBonus} />
+          </label>
+          {/* Public voter names toggle */}
           <label
             className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition hover:opacity-90"
             style={{
@@ -617,7 +663,7 @@ export function LiveVoteApp({
           style={FIELD_STYLE}
         />
         <p className="text-xs leading-relaxed" style={{ color: PAPER_THEME.inkMuted }}>
-          # 開頭是題目，1. 開頭是選項，正解在數字後加 *（例如 4*.），沒標正解就是純投票。內容會自動存在這個瀏覽器。
+          # 開頭是題目，1. 開頭是選項，正解在數字後加 *（例如 4*.），沒標正解就是純投票。題目最後加 [3分] 可設定分數（1～10），沒寫就是 1 分。內容會自動存在這個瀏覽器。
         </p>
         {parsedBank.errors.length > 0 && (
           <ul role="alert" className="flex flex-col gap-1 text-xs" style={{ color: '#C53030' }}>
@@ -700,6 +746,31 @@ export function LiveVoteApp({
                 color: PAPER_THEME.inkDefault,
               }}
             />
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="live-vote-points-input"
+              className="text-xs tracking-wider"
+              style={{ color: PAPER_THEME.inkMuted }}
+            >
+              答對得分（純投票不計分）
+            </label>
+            <select
+              id="live-vote-points-input"
+              value={points}
+              onChange={(e) => setPoints(Number(e.target.value))}
+              className="cursor-pointer rounded-xl border px-2.5 py-1.5 text-sm outline-none"
+              style={FIELD_STYLE}
+            >
+              {Array.from({ length: MAX_POINTS - MIN_POINTS + 1 }, (_, i) => MIN_POINTS + i).map(
+                (n) => (
+                  <option key={n} value={n}>
+                    {n} 分
+                  </option>
+                ),
+              )}
+            </select>
           </div>
 
           {/* 2-4 custom options */}

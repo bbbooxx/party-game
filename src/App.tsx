@@ -1029,12 +1029,13 @@ function App({
         (rosterRef.current?.members ?? []).flatMap((m) =>
           m.claimedByClientId ? [{ clientId: m.claimedByClientId, name: m.name }] : [],
         ),
-      awardPoints: (clientIds) => {
+      awardPoints: (awards) => {
         const roster = rosterRef.current
         if (!roster) return
-        const next = roster.members
-          .filter((m) => m.claimedByClientId && clientIds.includes(m.claimedByClientId))
-          .reduce((state, m) => adjustMemberScore(state, m.id, 1), roster)
+        const next = awards.reduce((state, award) => {
+          const member = roster.members.find((m) => m.claimedByClientId === award.clientId)
+          return member ? adjustMemberScore(state, member.id, award.points) : state
+        }, roster)
         if (next !== roster) broadcastRoster(next)
       },
     })

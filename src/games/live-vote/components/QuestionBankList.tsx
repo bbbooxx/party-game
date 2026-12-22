@@ -59,6 +59,9 @@ export function QuestionBankList({
               <span className="min-w-0 truncate">
                 {idx + 1}. {item.question}
               </span>
+              {(item.points ?? 1) > 1 && (
+                <span className="ml-auto shrink-0 text-xs tabular-nums">{item.points} 分</span>
+              )}
               {isDone && <Check className="h-4 w-4 shrink-0" role="img" aria-label="已出過" />}
             </button>
           </li>

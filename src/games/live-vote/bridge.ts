@@ -1,9 +1,9 @@
-import type { QuizPlayer } from './types'
+import type { QuizAward, QuizPlayer } from './types'
 
 /** Lets the host game read and score the room roster owned by App.tsx. */
 export interface VoteHostBridge {
-  /** +1 to each roster member claimed by one of these clients; others are ignored. */
-  awardPoints: (clientIds: readonly string[]) => void
+  /** Adds each award to the roster member claimed by that client; others are ignored. */
+  awardPoints: (awards: readonly QuizAward[]) => void
   /** Roster members currently claimed by a phone */
   getPlayers: () => QuizPlayer[]
 }
