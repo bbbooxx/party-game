@@ -102,6 +102,9 @@ describe('Dual-window sync and projector mode', () => {
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()
 
+    // Prepare privately with 同步投影 OFF (it starts ON)
+    await user.click(host.getByRole('checkbox', { name: '同步投影' }))
+
     // Host opens custom input, types custom word 「想」 and tweaks it (再拆一層 -> 木, 目, 心)
     await user.click(host.getByRole('button', { name: /自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '想')
@@ -181,7 +184,6 @@ describe('Dual-window sync and projector mode', () => {
     await user.click(host.getByRole('button', { name: /自訂出題/ }))
     await user.type(host.getByRole('textbox', { name: /題目詞彙/ }), '明')
     await user.click(host.getByRole('button', { name: '出題' }))
-    await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     // Late-joining projector mounts now and sends PROJECTOR_READY
     rerender(
@@ -222,8 +224,9 @@ describe('Dual-window sync and projector mode', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
-    // Push default preset 「松江南京」
-    await user.click(host.getByRole('checkbox', { name: '同步投影' }))
+    // 同步投影 starts ON, but the audience keeps the cover until 翻開題目
+    expect(projector.getByRole('region', { name: '投影待機畫面' })).toBeInTheDocument()
+    await user.click(host.getByRole('button', { name: '翻開題目' }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
     expect(within(projectorCanvas).getByLabelText('字數提示')).toBeInTheDocument()
@@ -255,7 +258,6 @@ describe('Dual-window sync and projector mode', () => {
       expect(typeof item.color).toBe('string')
     })
 
-    // 同步投影 already uncovered the host canvas, so reshuffle works immediately without an extra click
     const getProjectorPositions = () =>
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -325,7 +327,6 @@ describe('Dual-window sync and projector mode', () => {
     const input = host.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '明')
     await user.click(host.getByRole('button', { name: '出題' }))
-    await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
     expect(

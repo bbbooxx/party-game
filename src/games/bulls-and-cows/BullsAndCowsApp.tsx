@@ -113,7 +113,7 @@ export function BullsAndCowsApp({
   const [customError, setCustomError] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
 
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
   const isProjectingRef = useRef(isProjecting)
   const syncChannelRef = useRef<SyncChannel<BullsAndCowsProjectorState> | null>(
     null,

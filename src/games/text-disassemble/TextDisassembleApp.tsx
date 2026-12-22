@@ -207,7 +207,7 @@ export function TextDisassembleApp({
   const motionPreference: MotionPreference = enableRevealAnimation
     ? 'full'
     : 'reduced'
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
   const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(TEXT_DISASSEMBLE_GAME_ID)
 
@@ -215,7 +215,6 @@ export function TextDisassembleApp({
     null,
   )
   const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
-  const isProjectingRef = useRef(false)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
@@ -244,43 +243,25 @@ export function TextDisassembleApp({
     }
   }, [channelName])
 
-  const broadcastProjected = useCallback((next: ProjectedRecord) => {
-    projectedRef.current = next
-    const nextProjecting = next.mode === 'playing'
-    isProjectingRef.current = nextProjecting
-    setIsProjecting(nextProjecting)
-    const channel = syncChannelRef.current
-    if (!channel) return
-    if (next.mode === 'standby') {
-      channel.postMessage({
-        type: 'SET_STANDBY',
-        gameId: TEXT_DISASSEMBLE_GAME_ID,
-      })
-    } else {
-      channel.postMessage({
-        type: 'SYNC_STATE',
-        gameId: TEXT_DISASSEMBLE_GAME_ID,
-        state: toSafeProjectorState(next),
-      })
-    }
-  }, [])
-
-  // Keep audience projector strictly mirrored whenever 同步投影 is ON
+  // The audience sees what the host sees: the cover until 翻開題目, then every change.
+  // This effect is the only sender, so handlers just set state.
   useEffect(() => {
-    if (!isProjectingRef.current) return
-    const next: ProjectedRecord = {
-      mode: 'playing',
-      answerChars: Array.from(activeWord),
-      layout,
-      colorByChar: settings.colorByChar,
-      showCharCount: settings.showCharCount,
-      charCount:
-        charTrees.length > 0 ? charTrees.length : Array.from(activeWord).length,
-      phase,
-      revealRunId,
-      skipColorPhase,
-      motionPreference,
-    }
+    const next: ProjectedRecord =
+      isProjecting && !isCovered
+        ? {
+            mode: 'playing',
+            answerChars: Array.from(activeWord),
+            layout,
+            colorByChar: settings.colorByChar,
+            showCharCount: settings.showCharCount,
+            charCount:
+              charTrees.length > 0 ? charTrees.length : Array.from(activeWord).length,
+            phase,
+            revealRunId,
+            skipColorPhase,
+            motionPreference,
+          }
+        : { mode: 'standby' }
     projectedRef.current = next
     syncChannelRef.current?.postMessage({
       type: 'SYNC_STATE',
@@ -290,6 +271,7 @@ export function TextDisassembleApp({
   }, [
     activeWord,
     charTrees.length,
+    isCovered,
     isProjecting,
     layout,
     motionPreference,
@@ -308,60 +290,23 @@ export function TextDisassembleApp({
   const sanitizedPreview = sanitizeInput(rawInput, MAX_PUZZLE_CHARS)
   const inputCharCount = Array.from(sanitizedPreview).length
 
-  const handleToggleProjecting = useCallback(() => {
-    if (isProjectingRef.current) {
-      broadcastProjected({ mode: 'standby' })
-      return
-    }
-    // Mirroring useEffect immediately broadcasts the sanitized scrambled state once isProjecting flips true
-    setPhase('scrambled')
-    setIsCovered(false)
-    isProjectingRef.current = true
-    setIsProjecting(true)
-  }, [broadcastProjected])
+  const handleToggleProjecting = () => {
+    // Coming back ON must not expose an answer the host was previewing (ADR 0003)
+    if (!isProjecting) setPhase('scrambled')
+    setIsProjecting(!isProjecting)
+  }
 
-  const handleToggleRevealAnimation = useCallback(() => {
-    setEnableRevealAnimation((prev) => {
-      const nextEnabled = !prev
-      const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
-      const current = projectedRef.current
-      if (isProjectingRef.current && current.mode === 'playing') {
-        broadcastProjected({
-          ...current,
-          motionPreference: nextPref,
-        })
-      }
-      return nextEnabled
-    })
-  }, [broadcastProjected])
+  const handleToggleRevealAnimation = () => setEnableRevealAnimation((prev) => !prev)
 
   const handleReveal = useCallback(() => {
     setSkipColorPhase(settings.colorByChar)
     setPhase('revealed')
     setRevealRunId((id) => id + 1)
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        phase: 'revealed',
-        revealRunId: current.revealRunId + 1,
-        skipColorPhase: current.colorByChar,
-      })
-    }
-  }, [broadcastProjected, settings.colorByChar])
+  }, [settings.colorByChar])
 
   const handleRestoreScrambled = useCallback(() => {
     setPhase('scrambled')
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        phase: 'scrambled',
-      })
-    }
-  }, [broadcastProjected])
+  }, [])
 
   const handleReshuffle = useCallback(() => {
     const nextLayout = layoutParts(activeParts, {
@@ -369,16 +314,7 @@ export function TextDisassembleApp({
     })
     setPhase('scrambled')
     setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        layout: nextLayout,
-        phase: 'scrambled',
-      })
-    }
-  }, [activeParts, broadcastProjected, settings.enableTransform])
+  }, [activeParts, settings.enableTransform])
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -450,17 +386,9 @@ export function TextDisassembleApp({
           enableTransform: nextValue,
         })
         setPuzzleBoard((prev) => ({ ...prev, layout: nextLayout }))
-      } else if (key === 'colorByChar' || key === 'showCharCount') {
-        const current = projectedRef.current
-        if (current.mode === 'playing' && isProjectingRef.current) {
-          broadcastProjected({
-            ...current,
-            [key]: nextValue,
-          })
-        }
       }
     },
-    [activeParts, activeWord, broadcastProjected, initialPreset.parts, settings],
+    [activeParts, activeWord, initialPreset.parts, settings],
   )
 
   const handleTweakChar = useCallback(
@@ -540,41 +468,18 @@ export function TextDisassembleApp({
     const nextLayout = layoutParts(result.parts, {
       enableTransform: settings.enableTransform,
     })
-    const nextChars = Array.from(nextWord)
-    const nextCharCount =
-      result.chars.length > 0 ? result.chars.length : nextChars.length
 
     setIsCovered(false)
     setPhase('scrambled')
     setActiveWord(nextWord)
     setActivePresetId(nextPresetId)
     setPuzzleBoard({ trees: result.chars, layout: nextLayout })
-    if (isProjectingRef.current) {
-      broadcastProjected({
-        mode: 'playing',
-        answerChars: nextChars,
-        layout: nextLayout,
-        colorByChar: settings.colorByChar,
-        showCharCount: settings.showCharCount,
-        charCount: nextCharCount,
-        phase: 'scrambled',
-        revealRunId,
-        skipColorPhase,
-        motionPreference,
-      })
-    }
   }, [
     activePresetId,
-    broadcastProjected,
-    motionPreference,
     rawInput,
-    revealRunId,
     selectedCategory,
-    settings.colorByChar,
     settings.enableTransform,
     settings.fineDecompose,
-    settings.showCharCount,
-    skipColorPhase,
   ])
 
   const isStageCovered = isCovered

@@ -54,18 +54,13 @@ export function StroopColorApp({
   const [isCovered, setIsCovered] = useState(startCovered)
   const [showAnswer, setShowAnswer] = useState(false)
   const [autoPlaying, setAutoPlaying] = useState(false)
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
 
   const channelRef = useRef<SyncChannel<StroopProjectorState> | null>(null)
   const projectedRef = useRef<StroopProjectorState>({ mode: 'standby' })
   const configRef = useRef<StroopConfig>(config)
   const cardRef = useRef<StroopCard>(card)
-  const isProjectingRef = useRef(isProjecting)
   const timerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    isProjectingRef.current = isProjecting
-  }, [isProjecting])
 
   useEffect(() => {
     configRef.current = config
@@ -86,22 +81,6 @@ export function StroopColorApp({
     }
   }, [])
 
-  const broadcastProjected = useCallback((next: StroopProjectorState) => {
-    projectedRef.current = next
-    if (next.mode === 'standby') {
-      channelRef.current?.postMessage({
-        type: 'SET_STANDBY',
-        gameId: STROOP_COLOR_GAME_ID,
-      })
-    } else {
-      channelRef.current?.postMessage({
-        type: 'SYNC_STATE',
-        gameId: STROOP_COLOR_GAME_ID,
-        state: next,
-      })
-    }
-  }, [])
-
   useEffect(() => {
     const channel = createSyncChannel<StroopProjectorState>(channelName)
     channelRef.current = channel
@@ -110,19 +89,11 @@ export function StroopColorApp({
         message.type === 'PROJECTOR_READY' &&
         message.gameId === STROOP_COLOR_GAME_ID
       ) {
-        const current = projectedRef.current
-        if (current.mode === 'playing') {
-          channel.postMessage({
-            type: 'SYNC_STATE',
-            gameId: STROOP_COLOR_GAME_ID,
-            state: current,
-          })
-        } else {
-          channel.postMessage({
-            type: 'SET_STANDBY',
-            gameId: STROOP_COLOR_GAME_ID,
-          })
-        }
+        channel.postMessage({
+          type: 'SYNC_STATE',
+          gameId: STROOP_COLOR_GAME_ID,
+          state: projectedRef.current,
+        })
       }
     })
     return () => {
@@ -135,43 +106,29 @@ export function StroopColorApp({
     }
   }, [channelName, clearAutoTimer])
 
+  // The audience sees what the host sees: the cover until 翻開題目, then every change.
+  // This effect is the only sender, so handlers just set state.
+  useEffect(() => {
+    const next: StroopProjectorState =
+      isProjecting && !isCovered
+        ? { mode: 'playing', card: toSafeStroopCard(card), autoPlaying }
+        : { mode: 'standby' }
+    projectedRef.current = next
+    channelRef.current?.postMessage({
+      type: 'SYNC_STATE',
+      gameId: STROOP_COLOR_GAME_ID,
+      state: next,
+    })
+  }, [autoPlaying, card, isCovered, isProjecting])
+
   const stopAutoPlay = useCallback(() => {
     clearAutoTimer()
     setAutoPlaying(false)
-    if (isProjectingRef.current && projectedRef.current.mode === 'playing') {
-      broadcastProjected({
-        ...projectedRef.current,
-        autoPlaying: false,
-      })
-    }
-  }, [broadcastProjected, clearAutoTimer])
+  }, [clearAutoTimer])
 
-  const handleToggleProjecting = useCallback(() => {
-    const next = !isProjectingRef.current
-    isProjectingRef.current = next
-    setIsProjecting(next)
-    if (!next) {
-      broadcastProjected({ mode: 'standby' })
-      return
-    }
-    setIsCovered(false)
-    broadcastProjected({
-      mode: 'playing',
-      card: toSafeStroopCard(cardRef.current),
-      autoPlaying,
-    })
-  }, [autoPlaying, broadcastProjected])
+  const handleToggleProjecting = () => setIsProjecting((prev) => !prev)
 
-  const handleUncover = useCallback(() => {
-    setIsCovered(false)
-    if (isProjectingRef.current) {
-      broadcastProjected({
-        mode: 'playing',
-        card: toSafeStroopCard(cardRef.current),
-        autoPlaying: false,
-      })
-    }
-  }, [broadcastProjected])
+  const handleUncover = () => setIsCovered(false)
 
   const handleNext = useCallback(() => {
     clearAutoTimer()
@@ -180,14 +137,7 @@ export function StroopColorApp({
     cardRef.current = nextCard
     setCard(nextCard)
     setIsCovered(false)
-    if (isProjectingRef.current) {
-      broadcastProjected({
-        mode: 'playing',
-        card: toSafeStroopCard(nextCard),
-        autoPlaying: false,
-      })
-    }
-  }, [broadcastProjected, clearAutoTimer])
+  }, [clearAutoTimer])
 
   const startAutoPlay = useCallback(() => {
     clearAutoTimer()
@@ -199,28 +149,13 @@ export function StroopColorApp({
     setIsCovered(false)
     setAutoPlaying(true)
 
-    if (isProjectingRef.current) {
-      broadcastProjected({
-        mode: 'playing',
-        card: toSafeStroopCard(firstCard),
-        autoPlaying: true,
-      })
-    }
-
     const delayMs = Math.round(configRef.current.intervalSeconds * 1000)
     timerRef.current = window.setInterval(() => {
       const nextCard = drawStroopCard(configRef.current, cardRef.current)
       cardRef.current = nextCard
       setCard(nextCard)
-      if (isProjectingRef.current) {
-        broadcastProjected({
-          mode: 'playing',
-          card: toSafeStroopCard(nextCard),
-          autoPlaying: true,
-        })
-      }
     }, delayMs)
-  }, [broadcastProjected, clearAutoTimer, isCovered])
+  }, [clearAutoTimer, isCovered])
 
   const updateConfig = useCallback(
     (patch: Partial<StroopConfig>) => {
@@ -236,13 +171,6 @@ export function StroopColorApp({
           const nextCard = drawStroopCard(configRef.current, cardRef.current)
           cardRef.current = nextCard
           setCard(nextCard)
-          if (isProjectingRef.current) {
-            broadcastProjected({
-              mode: 'playing',
-              card: toSafeStroopCard(nextCard),
-              autoPlaying: true,
-            })
-          }
         }, delayMs)
         return
       }
@@ -251,16 +179,9 @@ export function StroopColorApp({
         const nextCard = drawStroopCard(nextConfig, cardRef.current)
         cardRef.current = nextCard
         setCard(nextCard)
-        if (isProjectingRef.current) {
-          broadcastProjected({
-            mode: 'playing',
-            card: toSafeStroopCard(nextCard),
-            autoPlaying: false,
-          })
-        }
       }
     },
-    [autoPlaying, broadcastProjected, clearAutoTimer],
+    [autoPlaying, clearAutoTimer],
   )
 
   useSpaceShortcut(() => {

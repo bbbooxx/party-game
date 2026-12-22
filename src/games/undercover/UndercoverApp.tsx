@@ -232,7 +232,7 @@ export function UndercoverApp({
   const [customWords, setCustomWords] = useState<UcWordPair | null>(null)
   const [godViewOpen, setGodViewOpen] = useState(false)
 
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
   const isProjectingRef = useRef(isProjecting)
   const syncChannelRef = useRef<SyncChannel<UndercoverProjectorState> | null>(null)
   const { windowNotice, openProjector } = useProjectorWindow(UNDERCOVER_GAME_ID)

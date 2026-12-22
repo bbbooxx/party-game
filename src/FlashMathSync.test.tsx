@@ -125,9 +125,8 @@ describe('Flash Math game switching and spoiler-free dual-window sync', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
-    // Expand answer preview & enable 同步投影
+    // Expand answer preview (同步投影 starts ON)
     fireEvent.click(host.getByRole('button', { name: /答案預覽/ }))
-    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
 
     const expectedEquation = host
       .getByTestId('host-equation-preview')

@@ -1,12 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
+import { installMockBroadcastChannel } from '../test/mockBroadcastChannel'
 import { getRegisteredGame, isRegisteredGameId } from './gameRegistry'
 import {
   BOPOMOFO_PARTY_GAME_ID,
   BULLS_AND_COWS_GAME_ID,
   ENGLISH_WORD_CUE_GAME_ID,
   PARTY_GAMES,
+  STROOP_COLOR_GAME_ID,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './games'
 import { ModeToggleBar } from './ModeToggleBar'
@@ -90,6 +92,56 @@ describe('Action row buttons', () => {
       expect(screen.getByRole('button', { name: '下一題' }).style.backgroundColor).toBe(primaryColor)
     },
   )
+})
+
+describe('同步投影 default (ADR 0003)', () => {
+  it.each(PARTY_GAMES.filter((g) => g.status === 'active').map((g) => g.id))(
+    '%s: starts ON with nothing but the cover on the audience screen',
+    (id) => {
+      const restore = installMockBroadcastChannel()
+      try {
+        const game = getRegisteredGame(id)
+        render(<div data-testid="host">{game.renderHost(`default-on-${id}`)}</div>)
+        render(<div data-testid="audience">{game.renderProjector(`default-on-${id}`, undefined)}</div>)
+        const host = within(screen.getByTestId('host'))
+        const cover = () =>
+          within(screen.getByTestId('audience')).queryByRole('region', { name: '準備畫面' })
+        const projecting = host.getByRole('checkbox', { name: '同步投影' })
+        expect(projecting).toBeChecked()
+        expect(cover()).toBeInTheDocument()
+
+        // Turning it off and on again must not open the question on either screen
+        fireEvent.click(projecting)
+        fireEvent.click(projecting)
+        expect(cover()).toBeInTheDocument()
+        expect(host.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+
+        const flip = host.queryByRole('button', { name: '翻開題目' })
+        if (flip) {
+          fireEvent.click(flip)
+          expect(cover()).not.toBeInTheDocument()
+        }
+      } finally {
+        cleanup()
+        restore()
+      }
+    },
+  )
+
+  it('不可以色色: changing settings behind the cover shows the audience nothing', () => {
+    const restore = installMockBroadcastChannel()
+    try {
+      const game = getRegisteredGame(STROOP_COLOR_GAME_ID)
+      render(<div data-testid="host">{game.renderHost('stroop-cover')}</div>)
+      render(<div data-testid="audience">{game.renderProjector('stroop-cover', undefined)}</div>)
+      const group = within(screen.getByTestId('host')).getByRole('group', { name: '語言版本' })
+      for (const button of within(group).getAllByRole('button')) fireEvent.click(button)
+      expect(within(screen.getByTestId('audience')).queryByTestId('stroop-word')).not.toBeInTheDocument()
+    } finally {
+      cleanup()
+      restore()
+    }
+  })
 })
 
 describe('ModeToggleBar', () => {

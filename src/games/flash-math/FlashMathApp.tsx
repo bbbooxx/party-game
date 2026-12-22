@@ -124,7 +124,7 @@ export function FlashMathApp({
   const [countdownValue, setCountdownValue] = useState<3 | 2 | 1>(3)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const [playRunId, setPlayRunId] = useState(0)
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
   const [showAnswerPreview, setShowAnswerPreview] = useState(false)
   const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(FLASH_MATH_GAME_ID)

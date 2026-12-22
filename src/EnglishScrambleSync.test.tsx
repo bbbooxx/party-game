@@ -127,6 +127,9 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
+    // Prepare privately (同步投影 starts ON)
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
+
     // Host opens custom input & drafts a custom puzzle while 同步投影 is OFF -> projector remains standby
     fireEvent.click(host.getByRole('button', { name: /自訂出題/ }))
     fireEvent.change(host.getByLabelText('英文題目'), {

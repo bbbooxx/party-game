@@ -221,7 +221,7 @@ export function EnglishScrambleApp({
     ? 'full'
     : 'reduced'
 
-  const [isProjecting, setIsProjecting] = useState(false)
+  const [isProjecting, setIsProjecting] = useState(true)
   const { windowNotice, openProjector: handleOpenProjector } =
     useProjectorWindow(ENGLISH_SCRAMBLE_GAME_ID)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
@@ -229,7 +229,6 @@ export function EnglishScrambleApp({
   const syncChannelRef =
     useRef<SyncChannel<EnglishScrambleProjectorState> | null>(null)
   const projectedRef = useRef<ProjectedRecord>({ mode: 'standby' })
-  const isProjectingRef = useRef(false)
   const nextPuzzleSeqRef = useRef(1)
 
   useEffect(() => {
@@ -258,47 +257,29 @@ export function EnglishScrambleApp({
     }
   }, [channelName])
 
-  const broadcastProjected = useCallback((next: ProjectedRecord) => {
-    projectedRef.current = next
-    const nextProjecting = next.mode === 'playing'
-    isProjectingRef.current = nextProjecting
-    setIsProjecting(nextProjecting)
-    const channel = syncChannelRef.current
-    if (!channel) return
-    if (next.mode === 'standby') {
-      channel.postMessage({
-        type: 'SET_STANDBY',
-        gameId: ENGLISH_SCRAMBLE_GAME_ID,
-      })
-    } else {
-      channel.postMessage({
-        type: 'SYNC_STATE',
-        gameId: ENGLISH_SCRAMBLE_GAME_ID,
-        state: toSafeProjectorState(next),
-      })
-    }
-  }, [])
-
-  // Keep audience projector strictly mirrored whenever 同步投影 is ON
+  // The audience sees what the host sees: the cover until 翻開題目, then every change.
+  // This effect is the only sender, so handlers just set state.
   useEffect(() => {
-    if (!isProjectingRef.current) return
-    const next: ProjectedRecord = {
-      mode: 'playing',
-      answer: puzzle.answer,
-      puzzleKey,
-      layoutMode,
-      caseMode,
-      layout,
-      wordLengths: puzzle.wordLengths,
-      showWordLengths: true,
-      showFirstLetter,
-      showHintText,
-      hintText: activeHintText,
-      meaning: activeMeaning,
-      phase,
-      revealRunId,
-      motionPreference,
-    }
+    const next: ProjectedRecord =
+      isProjecting && !isCovered
+        ? {
+            mode: 'playing',
+            answer: puzzle.answer,
+            puzzleKey,
+            layoutMode,
+            caseMode,
+            layout,
+            wordLengths: puzzle.wordLengths,
+            showWordLengths: true,
+            showFirstLetter,
+            showHintText,
+            hintText: activeHintText,
+            meaning: activeMeaning,
+            phase,
+            revealRunId,
+            motionPreference,
+          }
+        : { mode: 'standby' }
     projectedRef.current = next
     syncChannelRef.current?.postMessage({
       type: 'SYNC_STATE',
@@ -309,6 +290,7 @@ export function EnglishScrambleApp({
     activeHintText,
     activeMeaning,
     caseMode,
+    isCovered,
     isProjecting,
     layout,
     layoutMode,
@@ -343,44 +325,21 @@ export function EnglishScrambleApp({
     motionPreference,
   })
 
-  const handleToggleProjecting = useCallback(() => {
-    if (isProjectingRef.current) {
-      broadcastProjected({ mode: 'standby' })
-      return
-    }
-    // Mirroring useEffect immediately broadcasts the sanitized scrambled state once isProjecting flips true
-    setPhase('scrambled')
-    setIsCovered(false)
-    isProjectingRef.current = true
-    setIsProjecting(true)
-  }, [broadcastProjected])
+  const handleToggleProjecting = () => {
+    // Coming back ON must not expose an answer the host was previewing (ADR 0003)
+    if (!isProjecting) setPhase('scrambled')
+    setIsProjecting(!isProjecting)
+  }
 
   const handleReveal = useCallback(() => {
     const nextRunId = revealRunId + 1
     setPhase('revealed')
     setRevealRunId(nextRunId)
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        phase: 'revealed',
-        revealRunId: current.revealRunId + 1,
-      })
-    }
-  }, [broadcastProjected, revealRunId])
+  }, [revealRunId])
 
   const handleRestoreScrambled = useCallback(() => {
     setPhase('scrambled')
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        phase: 'scrambled',
-      })
-    }
-  }, [broadcastProjected])
+  }, [])
 
   const handleReshuffle = useCallback(() => {
     const nextKey = `p-${nextPuzzleSeqRef.current++}`
@@ -391,34 +350,15 @@ export function EnglishScrambleApp({
     setPuzzleKey(nextKey)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        puzzleKey: nextKey,
-        layout: nextLayout,
-        phase: 'scrambled',
-      })
-    }
-  }, [broadcastProjected, caseMode, layoutMode, puzzle.answer])
+  }, [caseMode, layoutMode, puzzle.answer])
 
   const handleSelectCaseMode = useCallback(
     (nextCase: CaseMode) => {
       setCaseMode(nextCase)
       const nextLayout = computeLetterLayout(puzzle, layoutMode, nextCase)
       setBoard((prev) => ({ ...prev, layout: nextLayout }))
-
-      const current = projectedRef.current
-      if (current.mode === 'playing' && isProjectingRef.current) {
-        broadcastProjected({
-          ...current,
-          caseMode: nextCase,
-          layout: nextLayout,
-        })
-      }
     },
-    [broadcastProjected, layoutMode, puzzle],
+    [layoutMode, puzzle],
   )
 
   const handleSelectLayoutMode = useCallback(
@@ -426,17 +366,8 @@ export function EnglishScrambleApp({
       setLayoutMode(nextLayoutMode)
       const nextLayout = computeLetterLayout(puzzle, nextLayoutMode, caseMode)
       setBoard((prev) => ({ ...prev, layout: nextLayout }))
-
-      const current = projectedRef.current
-      if (current.mode === 'playing' && isProjectingRef.current) {
-        broadcastProjected({
-          ...current,
-          layoutMode: nextLayoutMode,
-          layout: nextLayout,
-        })
-      }
     },
-    [broadcastProjected, caseMode, puzzle],
+    [caseMode, puzzle],
   )
 
   const handleToggleHint = useCallback(
@@ -447,31 +378,11 @@ export function EnglishScrambleApp({
 
       if (key === 'showFirstLetter') setShowFirstLetter(nextFirst)
       if (key === 'showHintText') setShowHintText(nextText)
-
-      const current = projectedRef.current
-      if (current.mode === 'playing' && isProjectingRef.current) {
-        broadcastProjected({
-          ...current,
-          showFirstLetter: nextFirst,
-          showHintText: nextText,
-        })
-      }
     },
-    [broadcastProjected, showFirstLetter, showHintText],
+    [showFirstLetter, showHintText],
   )
 
-  const handleToggleRevealAnimation = useCallback(() => {
-    const nextEnabled = !enableRevealAnimation
-    setEnableRevealAnimation(nextEnabled)
-    const nextPref: MotionPreference = nextEnabled ? 'full' : 'reduced'
-    const current = projectedRef.current
-    if (current.mode === 'playing' && isProjectingRef.current) {
-      broadcastProjected({
-        ...current,
-        motionPreference: nextPref,
-      })
-    }
-  }, [broadcastProjected, enableRevealAnimation])
+  const handleToggleRevealAnimation = () => setEnableRevealAnimation((prev) => !prev)
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -557,37 +468,13 @@ export function EnglishScrambleApp({
     setActiveMeaning(nextMeaning)
     setPhase('scrambled')
     setBoard({ puzzle: nextPuzzle, layout: nextLayout })
-    if (isProjectingRef.current) {
-      broadcastProjected({
-        mode: 'playing',
-        answer: nextPuzzle.answer,
-        puzzleKey: nextKey,
-        layoutMode,
-        caseMode,
-        layout: nextLayout,
-        wordLengths: nextPuzzle.wordLengths,
-        showWordLengths: true,
-        showFirstLetter,
-        showHintText,
-        hintText: nextHint,
-        meaning: nextMeaning,
-        phase: 'scrambled',
-        revealRunId,
-        motionPreference,
-      })
-    }
   }, [
     activePresetId,
-    broadcastProjected,
     caseMode,
     layoutMode,
-    motionPreference,
     rawHintInput,
     rawInput,
-    revealRunId,
     selectedCategory,
-    showFirstLetter,
-    showHintText,
   ])
 
   const isStageCovered = isCovered

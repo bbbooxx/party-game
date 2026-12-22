@@ -136,6 +136,9 @@ describe('StroopColorApp', () => {
     const host = within(screen.getByTestId('host-pane'))
     const projector = within(screen.getByTestId('projector-pane'))
 
+    // Prepare privately (同步投影 starts ON)
+    fireEvent.click(host.getByRole('checkbox', { name: '同步投影' }))
+
     // Uncover locally and expand answer check; projector remains standby while 同步投影 is OFF
     fireEvent.click(host.getByRole('button', { name: /翻開題目/ }))
     fireEvent.click(host.getByRole('button', { name: /答案核對/ }))
