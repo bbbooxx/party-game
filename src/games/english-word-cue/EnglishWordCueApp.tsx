@@ -1,5 +1,6 @@
 import { Dices, Eye, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { ENGLISH_WORD_CUE_GAME_ID } from '../../platform/games'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
@@ -287,14 +288,9 @@ export function EnglishWordCueApp({
 
       <div className="flex w-full flex-col items-center gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
             onClick={covered ? handleFlipOpen : handleNextRound}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              color: PAPER_THEME.canvasBackground,
-            }}
           >
             {covered ? (
               <Eye className="h-4 w-4" aria-hidden="true" />
@@ -302,69 +298,41 @@ export function EnglishWordCueApp({
               <Dices className="h-4 w-4" aria-hidden="true" />
             )}
             <span>{covered ? '翻開題目' : '下一題'}</span>
-          </button>
+          </ActionButton>
 
           {mode === 'bookend' ? (
             <>
-              <button
-                type="button"
+              <ActionButton
                 onClick={() => handleRerollSlot(0)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>換開頭</span>
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
                 onClick={() => handleRerollSlot(1)}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>換結尾</span>
-              </button>
+              </ActionButton>
             </>
           ) : (
             <>
-              <button
-                type="button"
+              <ActionButton
                 onClick={handleRerollTopic}
                 disabled={covered || selectedTopic === NO_TOPIC_OPTION}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>換主題</span>
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
                 onClick={handleRerollTopicLetter}
                 disabled={covered}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 <span>換字母</span>
-              </button>
+              </ActionButton>
             </>
           )}
         </div>

@@ -12,6 +12,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { TEXT_DISASSEMBLE_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
@@ -617,113 +618,65 @@ export function TextDisassembleApp({
         <div className="flex flex-wrap items-center justify-center gap-2">
           {isStageCovered ? (
             <>
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
                 onClick={() => setIsCovered(false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.frameOuter,
-                  color: PAPER_THEME.canvasBackground,
-                }}
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
                 翻開題目
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
                 onClick={handleDrawRandomPreset}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                style={{
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }}
               >
                 <Dices className="h-4 w-4" aria-hidden="true" />
                 下一題
-              </button>
+              </ActionButton>
             </>
           ) : phase === 'scrambled' ? (
               <>
-                <button
-                  type="button"
+                <ActionButton
+                  variant="primary"
+                  className="min-w-[136px]"
                   onClick={handleReveal}
-                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   公布解答
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
                   onClick={handleReshuffle}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
                 >
                   <Shuffle className="h-4 w-4" aria-hidden="true" />
                   重新打亂
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
                   onClick={handleNextRound}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
                 >
                   <Dices className="h-4 w-4" aria-hidden="true" />
                   下一題
-                </button>
+                </ActionButton>
               </>
             ) : (
               <>
-                <button
-                  type="button"
+                <ActionButton
+                  variant="primary"
+                  className="min-w-[136px]"
                   onClick={handleNextRound}
-                  className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.frameOuter,
-                    color: PAPER_THEME.canvasBackground,
-                  }}
                 >
                   <Dices className="h-4 w-4" aria-hidden="true" />
                   下一題
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
                   onClick={handleReveal}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   重播組裝動畫
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
                   onClick={handleRestoreScrambled}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                    color: PAPER_THEME.inkDefault,
-                  }}
                 >
                   <Undo2 className="h-4 w-4" aria-hidden="true" />
                   復原打亂
-                </button>
+                </ActionButton>
               </>
             )
           }

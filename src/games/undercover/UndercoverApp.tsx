@@ -1,7 +1,6 @@
 import {
   ChevronDown,
   ChevronUp,
-  Eye,
   Flag,
   Mic,
   RotateCcw,
@@ -12,6 +11,7 @@ import {
   Vote,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { UNDERCOVER_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
@@ -67,19 +67,10 @@ export interface UndercoverAppProps {
   channelName?: string
 }
 
-const PRIMARY_BTN =
-  'inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider whitespace-nowrap text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-const SECONDARY_BTN =
-  'inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50'
 const CARD_CLASS = 'flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm'
 const CARD_STYLE = {
   backgroundColor: PAPER_THEME.canvasBackground,
   borderColor: PAPER_THEME.frameInnerGold,
-}
-const SECONDARY_STYLE = {
-  backgroundColor: PAPER_THEME.canvasBackground,
-  borderColor: PAPER_THEME.frameInnerGold,
-  color: PAPER_THEME.inkDefault,
 }
 
 function toCandidates(roster: RosterState | null): UcCandidate[] {
@@ -326,102 +317,92 @@ export function UndercoverApp({
       <div className="flex w-full flex-col items-center gap-2">
         <div className="flex w-full flex-wrap items-center justify-center gap-2">
           {phase === 'lobby' && (
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              className="min-w-[136px]"
               disabled={Boolean(dealBlocker)}
               onClick={handleDeal}
-              className={PRIMARY_BTN}
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               開始發詞
-            </button>
+            </ActionButton>
           )}
           {phase === 'dealing' && (
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              className="min-w-[136px]"
               onClick={() => commit((s) => startDescribing(s))}
-              className={PRIMARY_BTN}
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               <Mic className="h-4 w-4" aria-hidden="true" />
               進入描述階段
-            </button>
+            </ActionButton>
           )}
           {phase === 'describing' && (
             <>
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
+                className="min-w-[136px]"
                 onClick={() => commit(startVoting)}
-                className={PRIMARY_BTN}
-                style={{ backgroundColor: PAPER_THEME.frameOuter }}
               >
                 <Vote className="h-4 w-4" aria-hidden="true" />
                 開始投票
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                className="min-w-[136px]"
                 onClick={() => commit((s) => reshuffleSpeakingOrder(s))}
-                className={SECONDARY_BTN}
-                style={SECONDARY_STYLE}
               >
                 <Shuffle className="h-4 w-4" aria-hidden="true" />
                 重新洗牌順序
-              </button>
+              </ActionButton>
             </>
           )}
           {phase === 'voting' && (
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              className="min-w-[136px]"
               onClick={() => commit((s) => settleVotes(s))}
-              className={PRIMARY_BTN}
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               <Vote className="h-4 w-4" aria-hidden="true" />
               結算投票
-            </button>
+            </ActionButton>
           )}
           {phase === 'whiteboard_guess' && (
             <>
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
+                className="min-w-[136px]"
                 onClick={() => commit((s) => judgeWhiteboardGuess(s, true))}
-                className={PRIMARY_BTN}
-                style={{ backgroundColor: '#2F855A' }}
+                style={{ backgroundColor: '#2F855A', borderColor: '#2F855A' }}
               >
                 判定猜中
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                className="min-w-[136px]"
                 onClick={() => commit((s) => judgeWhiteboardGuess(s, false))}
-                className={SECONDARY_BTN}
-                style={SECONDARY_STYLE}
               >
                 判定猜錯
-              </button>
+              </ActionButton>
             </>
           )}
           {phase !== 'lobby' && phase !== 'finished' && (
-            <button
-              type="button"
+            <ActionButton
+              className="min-w-[136px]"
               onClick={handleForceReveal}
-              className={SECONDARY_BTN}
               style={{ backgroundColor: '#FAF3E6', borderColor: '#B7791F', color: '#8C5B12' }}
             >
-              <Eye className="h-4 w-4" aria-hidden="true" />
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
               結束揭曉
-            </button>
+            </ActionButton>
           )}
           {phase === 'finished' && (
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
+              className="min-w-[136px]"
               onClick={handleNewGame}
-              className={PRIMARY_BTN}
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               新局
-            </button>
+            </ActionButton>
           )}
         </div>
         {phase === 'lobby' && dealBlocker && (

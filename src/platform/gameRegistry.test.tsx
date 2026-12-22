@@ -63,6 +63,35 @@ describe('Platform game registry & navigation', () => {
   })
 })
 
+describe('Action row buttons', () => {
+  const ICONS = { 翻開題目: 'eye', 公布解答: 'sparkles', 下一題: 'dices' }
+
+  it.each(PARTY_GAMES.map((g) => [g.name, g.id]))(
+    '%s: same action uses the same icon, and 下一題 becomes primary after the reveal',
+    (_name, id) => {
+      render(getRegisteredGame(id).renderHost(`actions-${id}`))
+      const check = () => {
+        for (const [label, icon] of Object.entries(ICONS)) {
+          const button = screen.queryByRole('button', { name: label })
+          if (button) expect(button.querySelector('svg')).toHaveClass(`lucide-${icon}`)
+        }
+      }
+      check()
+      const start = screen.queryByRole('button', { name: /^(翻開題目|開始播放)$/ })
+      if (start) fireEvent.click(start)
+      check()
+      const reveal = screen.queryByRole('button', { name: '公布解答' })
+      if (!reveal) return
+      const primaryColor = reveal.style.backgroundColor
+      expect(primaryColor).toBe('rgb(47, 59, 82)')
+      fireEvent.click(reveal)
+      check()
+      // 下一題 takes over as the primary step once the answer is out
+      expect(screen.getByRole('button', { name: '下一題' }).style.backgroundColor).toBe(primaryColor)
+    },
+  )
+})
+
 describe('ModeToggleBar', () => {
   it.each([
     [BOPOMOFO_PARTY_GAME_ID, '玩法模式', '雙注音', '主題＋單注音'],

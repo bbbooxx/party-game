@@ -1,5 +1,13 @@
-import { Eye, EyeOff, Play, RotateCcw, SkipForward } from 'lucide-react'
+import {
+  Dices,
+  Eye,
+  EyeOff,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { FLASH_MATH_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
@@ -353,64 +361,52 @@ export function FlashMathApp({
       {/* Primary Action Bar */}
       <section className="flex flex-wrap items-center justify-center gap-2">
         {phase === 'standby' && (
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
             onClick={handleStart}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              color: PAPER_THEME.canvasBackground,
-            }}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>開始播放</span>
-          </button>
+          </ActionButton>
         )}
 
         {(phase === 'question' || isPlayingOrCountdown) && (
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
+            className="min-w-[136px]"
             onClick={handleReveal}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: '#2F855A',
-              color: '#FFFFFF',
-            }}
           >
-            <Eye className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>公布解答</span>
-          </button>
+          </ActionButton>
+        )}
+
+        {phase === 'revealed' && (
+          <ActionButton
+            variant="primary"
+            className="min-w-[136px]"
+            onClick={() => handleNextRound(false)}
+          >
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            <span>下一題</span>
+          </ActionButton>
         )}
 
         {phase !== 'standby' && (
-          <button
-            type="button"
+          <ActionButton
             onClick={handleReplay}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>重播題目</span>
-          </button>
+          </ActionButton>
         )}
 
-        <button
-          type="button"
-          onClick={() => handleNextRound(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-95"
-          style={{
-            backgroundColor: PAPER_THEME.canvasBackground,
-            borderColor: PAPER_THEME.frameInnerGold,
-            color: PAPER_THEME.inkDefault,
-          }}
-        >
-          <SkipForward className="h-4 w-4" aria-hidden="true" />
-          <span>下一題</span>
-        </button>
+        {phase !== 'revealed' && (
+          <ActionButton onClick={() => handleNextRound(false)}>
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            <span>下一題</span>
+          </ActionButton>
+        )}
       </section>
 
       {/* Device projection controls */}

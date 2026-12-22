@@ -24,7 +24,7 @@
 4. **固定垂直層級順序**（第 5 層見 [ADR 0004](./0004-unified-single-mode-and-collapsible-host-tools.md)）：
    1. 標題區（`GameHeader`）
    2. 正方形舞台（`StageFrame`）
-   3. 主操作列（緊貼舞台正下方，按鈕 `rounded-xl px-4 py-2 text-sm tracking-wider shadow-sm`）
+   3. 主操作列（緊貼舞台正下方，按鈕一律用 `src/platform/ActionButton.tsx`；icon 與 `primary`／`secondary` 對照見 `.scratch/ui-consistency-and-polish/spec.md`）
    4. 常駐控制與設定卡：**`裝置投影`（共用 `src/platform/ProjectorControlCard.tsx`）在上** → **遊戲設定／規則卡／示範題庫在下**
    5. 預設收合的進階工具卡：`自訂出題`、`答案預覽`／`答案核對`、`單字拆解微調`
    - **玩法模式**（`1A2B`／`詞擅團體`／`頭尾拼字`，2026-12-22 修訂）：用 `ModeToggleBar`（左標題、右膠囊按鈕）放在設定卡第一列，不得放在舞台上方，讓所有遊戲的舞台同高。舞台只以文字顯示目前模式（封面副標與題目左上角），不放可點的切換鈕。因模式而出現的卡片（如主題選擇）放在設定卡下方，避免切換時按鈕位移。

@@ -1,5 +1,6 @@
 import { Dices, Eye, EyeOff, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { STROOP_COLOR_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
@@ -288,64 +289,41 @@ export function StroopColorApp({
       <div className="flex flex-wrap items-center justify-center gap-2">
         {isCovered ? (
           <>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               onClick={handleUncover}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.frameOuter,
-                color: PAPER_THEME.canvasBackground,
-              }}
             >
               <Eye className="h-4 w-4" aria-hidden="true" />
               <span>翻開題目</span>
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
               onClick={handleNext}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: PAPER_THEME.canvasBackground,
-                borderColor: PAPER_THEME.frameInnerGold,
-                color: PAPER_THEME.inkDefault,
-              }}
             >
               <Dices className="h-4 w-4" aria-hidden="true" />
               <span>下一題</span>
-            </button>
+            </ActionButton>
           </>
         ) : (
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
+            className="min-w-[136px]"
             onClick={handleNext}
-            className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95"
-            style={{
-              backgroundColor: PAPER_THEME.frameOuter,
-              color: PAPER_THEME.canvasBackground,
-            }}
           >
             <Dices className="h-4 w-4" aria-hidden="true" />
             <span>下一題</span>
-          </button>
+          </ActionButton>
         )}
 
-        <button
-          type="button"
+        <ActionButton
           onClick={autoPlaying ? stopAutoPlay : startAutoPlay}
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 ${
-            autoPlaying ? '' : 'border'
-          }`}
           style={
             autoPlaying
               ? {
                   backgroundColor: '#B91C1C',
+                  borderColor: '#B91C1C',
                   color: PAPER_THEME.canvasBackground,
                 }
-              : {
-                  backgroundColor: PAPER_THEME.canvasBackground,
-                  borderColor: PAPER_THEME.frameInnerGold,
-                  color: PAPER_THEME.inkDefault,
-                }
+              : undefined
           }
         >
           {autoPlaying ? (
@@ -359,7 +337,7 @@ export function StroopColorApp({
               <span>自動輪播</span>
             </>
           )}
-        </button>
+        </ActionButton>
       </div>
 
       {/* Device projection controls */}

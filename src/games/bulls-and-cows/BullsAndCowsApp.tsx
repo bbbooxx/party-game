@@ -1,5 +1,14 @@
-import { ChevronDown, ChevronUp, Dices, Eye, RotateCcw, Send } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  Dices,
+  Eye,
+  RotateCcw,
+  Send,
+  Sparkles,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BULLS_AND_COWS_GAME_ID } from '../../platform/games'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
@@ -547,60 +556,42 @@ export function BullsAndCowsApp({
       <div className="flex w-full flex-col gap-3">
         <div className="flex w-full flex-wrap items-center justify-center gap-2">
           {phase === 'standby' ? (
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               onClick={handleStartPlay}
-              className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider whitespace-nowrap text-white shadow-sm transition hover:opacity-90"
-              style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
               <Eye className="h-4 w-4" aria-hidden="true" />
               翻開題目
-            </button>
+            </ActionButton>
           ) : phase === 'playing' ? (
             <>
               {turnSeconds > 0 && playMode === 'relay' && (
-                <button
-                  type="button"
+                <ActionButton
                   onClick={() => setRemainingSeconds(turnSeconds)}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
-                  style={{
-                    backgroundColor: PAPER_THEME.canvasBackground,
-                    borderColor: PAPER_THEME.frameInnerGold,
-                  }}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   重置倒數
-                </button>
+                </ActionButton>
               )}
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
+                className="min-w-[136px]"
                 onClick={handleRevealAnswer}
-                className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
-                style={{
-                  backgroundColor: '#FAF3E6',
-                  borderColor: '#B7791F',
-                  color: '#8C5B12',
-                }}
               >
-                <Eye className="h-4 w-4" aria-hidden="true" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 公布解答
-              </button>
+              </ActionButton>
             </>
           ) : null}
 
-          <button
-            type="button"
+          <ActionButton
+            variant={phase === 'revealed' ? 'primary' : 'secondary'}
+            className={phase === 'revealed' ? 'min-w-[136px]' : ''}
             onClick={() => startNewRound(digitLength, { keepRevealed: phase !== 'standby' })}
-            className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-85"
-            style={{
-              backgroundColor: PAPER_THEME.canvasBackground,
-              borderColor: PAPER_THEME.frameInnerGold,
-              color: PAPER_THEME.inkDefault,
-            }}
           >
             <Dices className="h-4 w-4" aria-hidden="true" />
             下一題
-          </button>
+          </ActionButton>
         </div>
 
         {phase === 'playing' && playMode === 'relay' && (

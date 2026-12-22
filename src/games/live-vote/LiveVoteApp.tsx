@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
@@ -115,8 +116,6 @@ function SpoilerCard({ title, children }: { title: string; children: ReactNode }
   )
 }
 
-const PRIMARY_BTN_CLASS =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm tracking-wider whitespace-nowrap shadow-sm transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40'
 const PRIMARY_BTN_STYLE = {
   backgroundColor: PAPER_THEME.frameOuter,
   color: PAPER_THEME.canvasBackground,
@@ -391,49 +390,40 @@ export function LiveVoteApp({
       {/* Primary action bar */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {stageState.mode === 'standby' && (
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
             disabled={!isReadyToOpen}
             onClick={handleOpenVote}
-            className={PRIMARY_BTN_CLASS}
-            style={PRIMARY_BTN_STYLE}
           >
             <Vote className="h-4 w-4" aria-hidden="true" />
             <span>開放投票</span>
-          </button>
+          </ActionButton>
         )}
         {isVoting && (
           <>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               onClick={handleRevealVote}
-              className={PRIMARY_BTN_CLASS}
-              style={PRIMARY_BTN_STYLE}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>截止並揭曉</span>
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
               onClick={handleResetStandby}
-              className={`${PRIMARY_BTN_CLASS} border`}
-              style={{ ...CARD_STYLE, color: PAPER_THEME.inkDefault }}
             >
               <X className="h-4 w-4" aria-hidden="true" />
               <span>取消投票</span>
-            </button>
+            </ActionButton>
           </>
         )}
         {stageState.mode === 'revealed' && (
-          <button
-            type="button"
+          <ActionButton
+            variant="primary"
             onClick={handleResetStandby}
-            className={PRIMARY_BTN_CLASS}
-            style={PRIMARY_BTN_STYLE}
           >
             <Dices className="h-4 w-4" aria-hidden="true" />
             <span>下一題</span>
-          </button>
+          </ActionButton>
         )}
       </div>
 
