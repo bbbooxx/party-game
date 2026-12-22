@@ -22,3 +22,8 @@ export interface BopomofoProjectorState {
   /** When true, stage shows the 「準備好了嗎？」 cover instead of symbols */
   covered?: boolean
 }
+
+/** Stage label for a round; topic mode without a topic must not claim to have one. */
+export function getBopomofoModeLabel(round: BopomofoRound): string {
+  return round.mode === 'topic' && !round.topic ? '單注音' : BOPOMOFO_MODE_LABELS[round.mode]
+}

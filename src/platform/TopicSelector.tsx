@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { PAPER_THEME } from './theme'
 
 export const CUSTOM_TOPIC_OPTION = '__custom__'
+/** Play topic mode with the symbol / letter only */
+export const NO_TOPIC_OPTION = '無主題'
 
 export interface TopicSelectorProps {
   topics: readonly string[]
@@ -16,7 +18,7 @@ export interface TopicSelectorProps {
 
 /**
  * Compact chip-based topic picker inside a standard rounded-2xl card.
- * Keeps 「隨機」+「自訂」+ active topic visible by default, and expands all
+ * Keeps 「隨機」+「無主題」+「自訂」+ active topic visible by default, and expands all
  * preset chips on demand so 15+ topics do not crowd the control area.
  */
 export function TopicSelector({
@@ -42,7 +44,9 @@ export function TopicSelector({
   })
 
   const activePresetLabel =
-    selectedTopic !== randomOption && selectedTopic !== CUSTOM_TOPIC_OPTION
+    selectedTopic !== randomOption &&
+    selectedTopic !== NO_TOPIC_OPTION &&
+    selectedTopic !== CUSTOM_TOPIC_OPTION
       ? selectedTopic
       : null
 
@@ -65,6 +69,16 @@ export function TopicSelector({
             style={getChipStyle(selectedTopic === randomOption)}
           >
             {randomOption}
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={selectedTopic === NO_TOPIC_OPTION}
+            onClick={() => onSelectTopic(NO_TOPIC_OPTION)}
+            className={chipClass}
+            style={getChipStyle(selectedTopic === NO_TOPIC_OPTION)}
+          >
+            {NO_TOPIC_OPTION}
           </button>
 
           <button

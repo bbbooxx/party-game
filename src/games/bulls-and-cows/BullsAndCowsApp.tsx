@@ -553,6 +553,7 @@ export function BullsAndCowsApp({
               className="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium tracking-wider whitespace-nowrap text-white shadow-sm transition hover:opacity-90"
               style={{ backgroundColor: PAPER_THEME.frameOuter }}
             >
+              <Eye className="h-4 w-4" aria-hidden="true" />
               翻開題目
             </button>
           ) : phase === 'playing' ? (

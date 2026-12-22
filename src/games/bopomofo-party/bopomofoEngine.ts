@@ -1,3 +1,4 @@
+import { NO_TOPIC_OPTION } from '../../platform/TopicSelector'
 import type { BopomofoMode, BopomofoRound } from './types'
 
 export const RANDOM_TOPIC_OPTION = '隨機'
@@ -104,7 +105,8 @@ function pickTopic(
   selectedTopic: string | undefined,
   previousTopic: string | undefined,
   random: () => number,
-): string {
+): string | undefined {
+  if (selectedTopic === NO_TOPIC_OPTION) return undefined
   if (selectedTopic && selectedTopic !== RANDOM_TOPIC_OPTION) {
     return selectedTopic
   }

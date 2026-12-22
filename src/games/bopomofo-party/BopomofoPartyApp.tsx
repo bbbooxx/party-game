@@ -7,6 +7,7 @@ import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { SwitchTrack } from '../../platform/SwitchTrack'
 import {
   CUSTOM_TOPIC_OPTION,
+  NO_TOPIC_OPTION,
   TopicSelector,
 } from '../../platform/TopicSelector'
 import {
@@ -213,7 +214,7 @@ export function BopomofoPartyApp({
       roundId: round.roundId + 1,
       mode: 'topic',
       symbols: [round.symbols[0]],
-      topic,
+      topic: topic === NO_TOPIC_OPTION ? undefined : topic,
       symbolVersions: [round.symbolVersions?.[0] ?? 1],
       topicVersion: (round.topicVersion ?? 0) + 1,
     }
@@ -273,7 +274,9 @@ export function BopomofoPartyApp({
       subtitle={
         mode === 'pair'
           ? '依兩個注音符號搶答造詞（例如：ㄇㄆ → 門票）'
-          : '依主題與單一注音符號搶答說出符合的詞彙'
+          : selectedTopic === NO_TOPIC_OPTION
+            ? '依單一注音符號搶答造詞'
+            : '依主題與單一注音符號搶答說出符合的詞彙'
       }
     >
       <BopomofoStage round={round} variant="host" covered={covered} />
@@ -333,7 +336,7 @@ export function BopomofoPartyApp({
               <button
                 type="button"
                 onClick={handleRerollTopic}
-                disabled={covered}
+                disabled={covered || selectedTopic === NO_TOPIC_OPTION}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm tracking-wider shadow-sm transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{
                   backgroundColor: PAPER_THEME.canvasBackground,
@@ -385,14 +388,18 @@ export function BopomofoPartyApp({
             onChange={handleModeChange}
             options={MODE_OPTIONS}
           />
-          <div className="flex w-full flex-wrap items-center justify-center gap-3">
+          <div
+            className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-2"
+            style={{ borderColor: PAPER_THEME.frameInnerGold }}
+          >
             <label
-              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
+              <span>允許重複注音</span>
               <input
                 type="checkbox"
                 checked={allowDuplicate}
@@ -400,16 +407,16 @@ export function BopomofoPartyApp({
                 className="peer sr-only"
               />
               <SwitchTrack checked={allowDuplicate} />
-              <span>允許重複注音</span>
             </label>
 
             <label
-              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap select-none"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm tracking-wider whitespace-nowrap"
               style={{
                 backgroundColor: PAPER_THEME.pageBackground,
                 borderColor: PAPER_THEME.frameInnerGold,
               }}
             >
+              <span>含全部 37 個注音</span>
               <input
                 type="checkbox"
                 checked={includeAllZhuyin}
@@ -417,7 +424,6 @@ export function BopomofoPartyApp({
                 className="peer sr-only"
               />
               <SwitchTrack checked={includeAllZhuyin} />
-              <span>含全部 37 個注音</span>
             </label>
           </div>
         </section>

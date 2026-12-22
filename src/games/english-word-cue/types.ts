@@ -22,3 +22,8 @@ export interface WordCueProjectorState {
   /** When true, stage shows the 「準備好了嗎？」 cover instead of letters */
   covered?: boolean
 }
+
+/** Stage label for a round; topic mode without a topic must not claim to have one. */
+export function getWordCueModeLabel(round: WordCueRound): string {
+  return round.mode === 'topic' && !round.topic ? '單字母' : WORD_CUE_MODE_LABELS[round.mode]
+}

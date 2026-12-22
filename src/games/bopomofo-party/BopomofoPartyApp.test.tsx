@@ -214,4 +214,23 @@ describe('BopomofoPartyApp', () => {
     expect(popup.focus).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('plays topic mode with 無主題: symbol only, no topic claimed, and stays that way on 下一題', async () => {
+    const user = userEvent.setup()
+    render(<BopomofoPartyApp channelName="bopomofo-no-topic" />)
+    await user.click(screen.getByRole('button', { name: /主題＋單注音/ }))
+    await user.click(screen.getByRole('button', { name: '無主題' }))
+    expect(screen.getByRole('region', { name: '準備畫面' })).toHaveTextContent('單注音・下一題')
+    expect(screen.getByRole('region', { name: '準備畫面' })).not.toHaveTextContent('主題')
+    await user.click(screen.getByRole('button', { name: /翻開題目/ }))
+    const [before] = getDisplayedSymbols()
+    await user.click(screen.getByRole('button', { name: /下一題/ }))
+    expect(getDisplayedSymbols()).toHaveLength(1)
+    expect(getDisplayedSymbols()[0]).not.toBe(before)
+    expect(screen.queryByTestId('bopomofo-topic')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /換主題/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '隨機' }))
+    expect(screen.getByTestId('bopomofo-topic')).toBeInTheDocument()
+  })
 })
