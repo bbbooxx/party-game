@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import { getTeamTotalScore } from '../../platform/roomRoster'
@@ -252,6 +252,31 @@ describe('LiveVoteApp & remote room voting', () => {
     }
     expect(screen.getByTestId('quiz-progress')).toHaveTextContent('全部出完')
     expect(screen.getByRole('button', { name: /開放投票/ })).toBeDisabled()
+  })
+
+  it('marks used questions and scrolls a long bank to the current one', () => {
+    window.localStorage.setItem(
+      'party-game-quiz-bank',
+      Array.from({ length: 30 }, (_, i) => `# 題${i + 1}\n1. 甲\n2. 乙`).join('\n'),
+    )
+    // jsdom has no layout: pretend every row is 40px tall
+    const offsetTop = vi
+      .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return Array.from(this.parentElement?.children ?? []).indexOf(this) * 40
+      })
+    render(<LiveVoteApp channelName="quiz-long" />)
+    fireEvent.click(screen.getByRole('button', { name: '題庫（含正解）' }))
+    const list = screen.getByRole('list', { name: '題庫列表' })
+    fireEvent.click(within(list).getByRole('button', { name: '20. 題20' }))
+    fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
+    fireEvent.click(screen.getByRole('button', { name: /截止並揭曉/ }))
+
+    expect(within(list).getAllByRole('img', { name: '已出過' })).toHaveLength(1)
+    expect(within(list).getByRole('button', { name: /20\. 題20/ })).toHaveAccessibleName(/已出過/)
+    expect(within(list).getByRole('button', { name: '21. 題21' })).toHaveAttribute('aria-current', 'true')
+    expect(list.scrollTop).toBe(20 * 40)
+    offsetTop.mockRestore()
   })
 
   it('scores claimed correct voters once, updates the team, and never sends the answer early', () => {

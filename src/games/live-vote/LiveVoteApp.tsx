@@ -32,6 +32,7 @@ import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { LiveVoteStage } from './components/LiveVoteStage'
+import { QuestionBankList } from './components/QuestionBankList'
 import { getVoteHostBridge } from './bridge'
 import {
   loadQuestionBankText,
@@ -134,6 +135,7 @@ export function LiveVoteApp({
   )
   /** Question in the editor; `bank.length` means the bank is used up. */
   const [bankIndex, setBankIndex] = useState(0)
+  const [doneIndices, setDoneIndices] = useState<ReadonlySet<number>>(new Set())
 
   const [question, setQuestion] = useState(bank[0]?.question ?? '')
   const [rawOptions, setRawOptions] = useState<QuizOption[]>(
@@ -305,6 +307,7 @@ export function LiveVoteApp({
     )
     if (winners.length > 0) getVoteHostBridge()?.awardPoints(winners)
     // Load the next question now, so a scored question cannot be opened again
+    setDoneIndices((prev) => new Set(prev).add(bankIndex))
     loadQuestion(bank, bankIndex + 1)
   }
 
@@ -330,12 +333,14 @@ export function LiveVoteApp({
 
   const handleApplyBank = () => {
     setBank(parsedBank.questions)
+    setDoneIndices(new Set())
     loadQuestion(parsedBank.questions, 0)
   }
 
   const handleClearBank = () => {
     handleBankTextChange('')
     setBank([])
+    setDoneIndices(new Set())
     loadQuestion([], 0)
   }
 
@@ -547,22 +552,13 @@ export function LiveVoteApp({
           </button>
         </div>
         {bank.length > 0 && (
-          <ol aria-label="題庫列表" className="flex max-h-60 flex-col gap-1 overflow-y-auto">
-            {bank.map((item, idx) => (
-              <li key={idx}>
-                <button
-                  type="button"
-                  disabled={isVoting}
-                  aria-current={idx === bankIndex ? 'true' : undefined}
-                  onClick={() => loadQuestion(bank, idx)}
-                  className="w-full cursor-pointer truncate rounded-lg border px-3 py-1.5 text-left text-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={idx === bankIndex ? { ...FIELD_STYLE, ...PRIMARY_BTN_STYLE } : FIELD_STYLE}
-                >
-                  {idx + 1}. {item.question}
-                </button>
-              </li>
-            ))}
-          </ol>
+          <QuestionBankList
+            questions={bank}
+            currentIndex={bankIndex}
+            doneIndices={doneIndices}
+            disabled={isVoting}
+            onSelect={(idx) => loadQuestion(bank, idx)}
+          />
         )}
       </SpoilerCard>
 
