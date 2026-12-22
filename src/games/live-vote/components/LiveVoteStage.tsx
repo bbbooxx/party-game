@@ -114,8 +114,8 @@ export function LiveVoteStage({
     if (isTimeUp) {
       return picked ? `已選擇選項 ${picked}，等待主持人揭曉` : '作答已截止，等待主持人揭曉'
     }
-    if (!canInteract) return '觀眾請於手機輸入暱稱並點擊選項投票'
-    if (!hasVoterName) return '請先在下方輸入暱稱即可點擊投票'
+    if (!canInteract) return '觀眾請於手機輸入名稱並點擊選項投票'
+    if (!hasVoterName) return '請先在下方輸入名稱即可點擊投票'
     return picked ? `已選擇選項 ${picked}（截止前可點擊改選）` : '點擊上方選項投票'
   }
 

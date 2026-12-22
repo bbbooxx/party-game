@@ -260,7 +260,7 @@ export function RosterManagerView({
 
             <button
               type="button"
-              aria-label={`釋出或踢出 ${member.name}`}
+              aria-label={`踢出 ${member.name}`}
               onClick={() =>
                 onCommand({ action: 'kick_member', memberId: member.id })
               }
@@ -272,7 +272,7 @@ export function RosterManagerView({
               }}
             >
               <UserMinus className="h-3 w-3" aria-hidden="true" />
-              {member.isManual ? '移除' : '釋出'}
+              踢出
             </button>
           </div>
         </div>

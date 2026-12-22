@@ -288,7 +288,7 @@ export function RoomProjectionModal({
             >
               <input
                 type="text"
-                aria-label="輸入房間代碼"
+                aria-label="輸入房號"
                 value={normalizedJoinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
                 placeholder="輸入 6 碼房號"

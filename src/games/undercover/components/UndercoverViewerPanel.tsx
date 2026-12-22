@@ -147,7 +147,7 @@ export function UndercoverViewerPanel({
 
       {!me.alive && state.phase !== 'finished' && !isGuesser && (
         <p className="text-center text-sm" style={{ color: PAPER_THEME.inkMuted }}>
-          你已出局，請繼續觀戰
+          你已被淘汰，請繼續觀戰
         </p>
       )}
 
