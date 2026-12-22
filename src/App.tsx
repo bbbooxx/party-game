@@ -1,5 +1,5 @@
 import { QrCode } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RaceViewerPanel } from './games/bulls-and-cows/components/RaceViewerPanel'
 import {
   emitBacGuess,
@@ -1364,38 +1364,28 @@ function App({
           </button>
 
           <div className="order-3 flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:order-2 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
-            {PARTY_GAMES.map((game, idx) => {
+            {PARTY_GAMES.map((game) => {
               const isActive = activeGameId === game.id
-              const showDivider =
-                idx > 0 && PARTY_GAMES[idx - 1].category !== game.category
               return (
-                <Fragment key={game.id}>
-                  {showDivider && (
-                    <span
-                      aria-hidden="true"
-                      className="mx-0.5 h-4 w-px shrink-0 opacity-60"
-                      style={{ backgroundColor: PAPER_THEME.frameInnerGold }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    disabled={game.status !== 'active'}
-                    onClick={() => handleSelectGame(game.id)}
-                    className="shrink-0 cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                    style={{
-                      backgroundColor: isActive
-                        ? PAPER_THEME.frameOuter
-                        : PAPER_THEME.pageBackground,
-                      borderColor: PAPER_THEME.frameInnerGold,
-                      color: isActive
-                        ? PAPER_THEME.canvasBackground
-                        : PAPER_THEME.inkDefault,
-                    }}
-                  >
-                    {game.name}
-                  </button>
-                </Fragment>
+                <button
+                  key={game.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  disabled={game.status !== 'active'}
+                  onClick={() => handleSelectGame(game.id)}
+                  className="shrink-0 cursor-pointer rounded-xl border px-3 py-1 text-sm tracking-wider whitespace-nowrap transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{
+                    backgroundColor: isActive
+                      ? PAPER_THEME.frameOuter
+                      : PAPER_THEME.pageBackground,
+                    borderColor: PAPER_THEME.frameInnerGold,
+                    color: isActive
+                      ? PAPER_THEME.canvasBackground
+                      : PAPER_THEME.inkDefault,
+                  }}
+                >
+                  {game.name}
+                </button>
               )
             })}
           </div>

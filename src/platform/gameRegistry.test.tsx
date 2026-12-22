@@ -6,8 +6,8 @@ import { PARTY_GAMES, TEXT_DISASSEMBLE_GAME_ID } from './games'
 import { ModeToggleBar } from './ModeToggleBar'
 import { ProjectorControlCard } from './ProjectorControlCard'
 
-describe('Platform game registry & grouped navigation', () => {
-  it('orders puzzle games before prompt games and registers every PARTY_GAMES entry', () => {
+describe('Platform game registry & navigation', () => {
+  it('keeps the navigation order and registers every PARTY_GAMES entry', () => {
     const names = PARTY_GAMES.map((g) => g.name)
     expect(names).toEqual([
       '文字解體',
@@ -19,19 +19,6 @@ describe('Platform game registry & grouped navigation', () => {
       '頭尾拼字',
       '現場投票',
       '誰是臥底',
-    ])
-
-    const categories = PARTY_GAMES.map((g) => g.category)
-    expect(categories).toEqual([
-      'puzzle',
-      'puzzle',
-      'puzzle',
-      'puzzle',
-      'puzzle',
-      'prompt',
-      'prompt',
-      'prompt',
-      'prompt',
     ])
 
     for (const game of PARTY_GAMES) {
@@ -47,7 +34,7 @@ describe('Platform game registry & grouped navigation', () => {
     )
   })
 
-  it('renders grouped nav buttons in order with a single category divider', () => {
+  it('renders nav buttons in order', () => {
     window.history.replaceState({}, '', '/')
     render(<App mode="host" channelName="nav-group-test" />)
 
@@ -67,9 +54,6 @@ describe('Platform game registry & grouped navigation', () => {
       '現場投票',
       '誰是臥底',
     ])
-
-    const dividers = nav.querySelectorAll('span[aria-hidden="true"]')
-    expect(dividers).toHaveLength(1)
   })
 })
 
