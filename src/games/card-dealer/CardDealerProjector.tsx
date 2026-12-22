@@ -3,6 +3,7 @@ import { FullscreenButton } from '../../platform/FullscreenButton'
 import { CARD_DEALER_GAME_ID } from '../../platform/games'
 import { createSyncChannel, DEFAULT_SYNC_CHANNEL_NAME } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
+import { useViewerContext } from '../../platform/ViewerContext'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { CardDealerStage } from './components/CardDealerStage'
 import { STANDBY_STATE } from './engine'
@@ -16,6 +17,7 @@ export function CardDealerProjector({
   initialState?: CardProjectorState | null
 }) {
   const [state, setState] = useState<CardProjectorState>(() => initialState ?? STANDBY_STATE)
+  const onPickPile = useViewerContext()?.onPickPile
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
@@ -41,7 +43,12 @@ export function CardDealerProjector({
         fontFamily: PAPER_THEME.fontFamily,
       }}
     >
-      <CardDealerStage state={state} variant="projector" />
+      <CardDealerStage
+        key={state.dealId}
+        state={state}
+        variant="projector"
+        onPickPile={onPickPile}
+      />
       <FullscreenButton
         isFullscreen={isFullscreen}
         onToggle={() => void toggleFullscreen()}

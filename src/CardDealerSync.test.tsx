@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { CardDealerViewerPanel } from './games/card-dealer/components/CardDealerViewerPanel'
+import { CardDealerStage } from './games/card-dealer/components/CardDealerStage'
 import { deal, DEFAULT_CARD_CONFIG, pickPile, toPublicState } from './games/card-dealer/engine'
 import type { CardAction } from './games/card-dealer/types'
 import {
@@ -175,14 +175,32 @@ describe('發牌員 room flow', () => {
     send(join())
     await user.click(host.getByRole('button', { name: '自己選牌' }))
     await user.click(host.getByRole('button', { name: '發牌' }))
-    const panel = within(viewer.getByRole('region', { name: '發牌員 手機面板' }))
-    expect(panel.getAllByRole('button', { name: /號$/ })).toHaveLength(4)
+    const stage = within(viewer.getByRole('region', { name: '發牌員舞台' }))
+    const panel = () => viewer.queryByRole('region', { name: '發牌員 手機面板' })
+    expect(stage.getAllByRole('button', { name: /組$/ })).toHaveLength(4)
+    expect(stage.getByRole('status')).toHaveTextContent('從裝置選一組牌・每組 1 張')
+    expect(panel()).not.toBeInTheDocument()
+    // The host page and other viewers only look
+    expect(host.getByRole('button', { name: '第 1 組' })).toBeDisabled()
     act2({ type: 'pick', pile: 2 })
-    expect(panel.getByRole('button', { name: '3 號' })).toBeDisabled()
+    expect(stage.getByRole('button', { name: '第 3 組' })).toBeDisabled()
     expect(host.getByRole('region', { name: '發牌員舞台' })).toHaveTextContent('已選 1 / 2')
     expect(publicTraffic()).not.toMatch(/suit|joker/)
     await user.click(host.getByRole('button', { name: '剩下的自動分配' }))
-    expect(panel.getAllByRole('button', { name: /^第/ })).toHaveLength(1)
+    expect(within(panel()!).getAllByRole('button', { name: /^第/ })).toHaveLength(1)
+  })
+
+  it('自己選牌: tapping a card on the phone stage takes that pile', async () => {
+    const { user, host, viewer, send } = await setup()
+    send(join())
+    await user.click(host.getByRole('button', { name: '自己選牌' }))
+    await user.click(host.getByRole('button', { name: '發牌' }))
+    const stage = within(viewer.getByRole('region', { name: '發牌員舞台' }))
+    await user.click(stage.getByRole('button', { name: '第 2 組' }))
+    expect(within(host.getByRole('list', { name: '蓋著的牌' })).getByText('阿明')).toBeInTheDocument()
+    // Picked: the hand shows, and the stage is no longer tappable
+    expect(viewer.getByRole('list', { name: '我的手牌' }).children).toHaveLength(1)
+    expect(stage.getByRole('button', { name: '第 1 組' })).toBeDisabled()
   })
 
   it('leaving takes the hand away; coming back needs the host to deal in', async () => {
@@ -223,18 +241,17 @@ describe('發牌員 room flow', () => {
   it('tells the slower phone that the pile is gone', () => {
     const people = ['a', 'b'].map((id) => ({ id, clientId: id, name: id, teamId: null }))
     const game = deal(people, { ...DEFAULT_CARD_CONFIG, mode: 'pick' }, 1)
-    const panel = (state = game) => (
-      <CardDealerViewerPanel
+    const stage = (state = game) => (
+      <CardDealerStage
         state={toPublicState(state, 0, true)}
-        memberId="b"
-        hand={[]}
-        onAction={() => {}}
+        variant="projector"
+        onPickPile={() => {}}
       />
     )
-    const { rerender } = render(panel())
-    fireEvent.click(screen.getByRole('button', { name: '1 號' }))
-    rerender(panel(pickPile(game, 'a', 0)))
-    expect(screen.getByRole('status')).toHaveTextContent('1 號被選走了')
+    const { rerender } = render(stage())
+    fireEvent.click(screen.getByRole('button', { name: '第 1 組' }))
+    rerender(stage(pickPile(game, 'a', 0)))
+    expect(screen.getByRole('status')).toHaveTextContent('這組被選走了，請選別組')
   })
 
   it('a double click on 發牌 or 攤牌 never reveals a hand', async () => {

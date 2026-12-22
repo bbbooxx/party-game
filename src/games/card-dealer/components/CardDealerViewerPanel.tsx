@@ -10,7 +10,7 @@ function toggle(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
 }
 
-/** Audience phone panel for 發牌員: pick a pile, look at the own hand, draw and reveal. */
+/** Audience phone panel for 發牌員: look at the own hand, draw and reveal. */
 export function CardDealerViewerPanel({
   state,
   memberId,
@@ -24,13 +24,11 @@ export function CardDealerViewerPanel({
   onAction: (action: CardAction) => void
 }) {
   const [openIds, setOpenIds] = useState<string[]>([])
-  const [triedPile, setTriedPile] = useState<number | null>(null)
   /** Revealing cannot be undone, so it has its own mode; a normal tap only turns the card. */
   const [selection, setSelection] = useState<string[] | null>(null)
   const lastSentAtRef = useRef(0)
 
   const me = state.players.find((p) => p.id === memberId)
-  const myPile = state.piles.findIndex((p) => p.ownerId === memberId)
   const muted = { color: PAPER_THEME.inkMuted }
 
   const renderBody = () => {
@@ -39,32 +37,6 @@ export function CardDealerViewerPanel({
         <p className="text-center text-sm" style={muted}>
           這局觀戰中，等主持人補發或下一局再加入
         </p>
-      )
-    }
-
-    if (state.phase === 'picking' && myPile < 0) {
-      const wasTaken = triedPile !== null && state.piles[triedPile]?.ownerId
-      return (
-        <>
-          <p className="text-center text-sm" role="status">
-            {wasTaken ? `${triedPile + 1} 號被選走了，請選別份` : '選一份牌，選了不能換'}
-          </p>
-          <div role="group" aria-label="選一份牌" className="grid grid-cols-4 gap-2">
-            {state.piles.map((pile, i) => (
-              <ActionButton
-                key={i}
-                disabled={pile.ownerId !== null}
-                aria-label={`${i + 1} 號`}
-                onClick={() => {
-                  setTriedPile(i)
-                  onAction({ type: 'pick', pile: i })
-                }}
-              >
-                {i + 1}
-              </ActionButton>
-            ))}
-          </div>
-        </>
       )
     }
 

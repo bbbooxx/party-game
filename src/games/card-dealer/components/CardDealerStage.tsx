@@ -1,4 +1,5 @@
 import { motion, MotionConfig } from 'framer-motion'
+import { useState } from 'react'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { TEAM_META } from '../../../platform/roomRoster'
 import { StageFrame } from '../../../platform/StageFrame'
@@ -14,10 +15,14 @@ const TILE_STYLE = {
 export function CardDealerStage({
   state,
   variant = 'host',
+  onPickPile,
 }: {
   state: CardProjectorState
   variant?: 'host' | 'projector'
+  /** Set on a phone that still has to pick: the piles become buttons */
+  onPickPile?: (pile: number) => void
 }) {
+  const [triedPile, setTriedPile] = useState<number | null>(null)
   const { phase, players, piles, community } = state
   if (phase === 'lobby') {
     return (
@@ -30,6 +35,7 @@ export function CardDealerStage({
   const isProjector = variant === 'projector'
   /** Few enough players for large hands on the big screen without scrolling */
   const isRoomy = isProjector && players.length <= 4
+  const wasTaken = onPickPile && triedPile !== null && piles[triedPile]?.ownerId
   const picked = players.filter((p) => piles.some((pile) => pile.ownerId === p.id)).length
 
   return (
@@ -44,29 +50,50 @@ export function CardDealerStage({
       <div
         className={`flex w-full flex-col gap-3 ${isProjector ? '' : 'h-full overflow-y-auto p-3 sm:p-4'}`}
       >
-        <div className={`flex shrink-0 items-center justify-between gap-2 tracking-wider ${isProjector ? 'text-sm lg:text-xl' : 'text-sm'}`}>
-          <span>{phase === 'picking' ? '用手機選一份牌' : '公牌'}</span>
-          <span className="tabular-nums" style={{ color: PAPER_THEME.inkMuted }}>
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 text-sm tracking-wider ${isProjector ? 'lg:text-xl' : ''}`}
+        >
+          {phase === 'picking' ? (
+            <span role="status">
+              {wasTaken ? '這組被選走了，請選別組' : `從裝置選一組牌・每組 ${state.handSize} 張`}
+            </span>
+          ) : (
+            <span>公牌</span>
+          )}
+          <span className="shrink-0 tabular-nums" style={{ color: PAPER_THEME.inkMuted }}>
             {phase === 'picking' ? `已選 ${picked} / ${players.length}` : `剩 ${state.deckCount} 張`}
           </span>
         </div>
 
         {phase === 'picking' ? (
-          <ol aria-label="蓋著的牌" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <ol
+            aria-label="蓋著的牌"
+            className="flex flex-1 flex-wrap content-center justify-center gap-2"
+          >
             {piles.map((pile, i) => {
               const owner = players.find((p) => p.id === pile.ownerId)
               return (
                 <li
                   key={i}
-                  className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 ${
-                    pile.ownerId ? 'opacity-50' : ''
-                  }`}
-                  style={TILE_STYLE}
+                  className="flex w-16 flex-col items-center gap-0.5 sm:w-[5.5rem]"
                 >
-                  <PlayingCard face={null} size={isProjector ? 'tv' : 'sm'} />
-                  <span className={`text-lg leading-none tabular-nums ${isProjector ? 'lg:text-3xl' : ''}`}>{i + 1}</span>
-                  <span className={`max-w-full truncate text-xs ${isProjector ? 'lg:text-lg' : ''}`} style={{ color: PAPER_THEME.inkMuted }}>
-                    {pile.ownerId ? (owner?.name ?? '已選走') : `${state.handSize} 張`}
+                  <button
+                    type="button"
+                    aria-label={`第 ${i + 1} 組`}
+                    disabled={!onPickPile || pile.ownerId !== null}
+                    onClick={() => {
+                      setTriedPile(i)
+                      onPickPile?.(i)
+                    }}
+                    className={`rounded-lg transition enabled:cursor-pointer enabled:active:scale-95 ${
+                      pile.ownerId ? 'opacity-40' : ''
+                    }`}
+                  >
+                    <PlayingCard face={null} size="lg" />
+                  </button>
+                  {/* Always takes a line, so picking does not move the other piles */}
+                  <span className="h-5 max-w-full truncate text-xs leading-5 sm:text-sm">
+                    {pile.ownerId && (owner?.name ?? '已選走')}
                   </span>
                 </li>
               )
@@ -103,15 +130,15 @@ export function CardDealerStage({
             {players.length > 0 && (
               <ul
                 aria-label="玩家的牌"
-                className={`grid grid-cols-2 gap-2 ${isProjector ? 'md:grid-cols-3 lg:grid-cols-4' : ''}`}
+                className="flex shrink-0 flex-wrap items-start justify-center gap-1.5"
               >
                 {players.map((p) => (
                   <li
                     key={p.id}
-                    className="flex min-w-0 flex-col gap-1.5 rounded-xl border px-2.5 py-1.5"
+                    className="flex max-w-full min-w-0 flex-col gap-1 rounded-lg border px-2 py-0.5"
                     style={TILE_STYLE}
                   >
-                    <span className={`flex items-center gap-1.5 text-sm ${isProjector ? 'lg:text-xl' : ''}`}>
+                    <span className={`flex items-center gap-1.5 text-xs ${isProjector ? 'lg:text-base' : ''}`}>
                       {p.teamId && (
                         <span
                           aria-hidden="true"
@@ -121,14 +148,14 @@ export function CardDealerStage({
                       )}
                       <span className="min-w-0 flex-1 truncate">{p.name}</span>
                       <span
-                        className={`shrink-0 text-xs tabular-nums ${isProjector ? 'lg:text-base' : ''}`}
+                        className="shrink-0 tabular-nums"
                         style={{ color: PAPER_THEME.inkMuted }}
                       >
                         {p.count} 張
                       </span>
                     </span>
                     {p.revealed.length > 0 && (
-                      <span className="flex flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-1 pb-1">
                         {p.revealed.map((card) => (
                           <PlayingCard key={card.id} face={card.face} size={isRoomy ? 'tv' : 'sm'} />
                         ))}

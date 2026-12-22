@@ -478,15 +478,6 @@ function ProjectorRouter({
     saveNickname(nextName)
   }, [])
 
-  const viewerContextValue = useMemo(
-    () => ({
-      nickname: effectiveNickname,
-      setNickname: handleViewerNicknameChange,
-      isScreen: isScreenView,
-    }),
-    [effectiveNickname, handleViewerNicknameChange, isScreenView],
-  )
-
   useEffect(() => {
     const channel = createSyncChannel(stageChannelName)
     const unsubscribe = channel.subscribe((message) => {
@@ -828,6 +819,26 @@ function ProjectorRouter({
       cardState.phase !== 'lobby' &&
       claimedMember,
   )
+  /** While this phone still has to pick, it taps the stage and needs no panel. */
+  const pickingDealId =
+    showCardPanel &&
+    cardState?.phase === 'picking' &&
+    cardState.players.some((p) => p.id === claimedMember?.id) &&
+    !cardState.piles.some((p) => p.ownerId === claimedMember?.id)
+      ? cardState.dealId
+      : null
+  const viewerContextValue = useMemo(
+    () => ({
+      nickname: effectiveNickname,
+      setNickname: handleViewerNicknameChange,
+      isScreen: isScreenView,
+      onPickPile:
+        pickingDealId === null
+          ? undefined
+          : (pile: number) => handleCardAction(pickingDealId, { type: 'pick', pile }),
+    }),
+    [effectiveNickname, handleViewerNicknameChange, isScreenView, pickingDealId, handleCardAction],
+  )
   const bacTeamSolved = Boolean(
     claimedMember?.teamId &&
       bacState?.raceProgress.find((p) => p.teamId === claimedMember.teamId)
@@ -938,7 +949,7 @@ function ProjectorRouter({
             onGuess={handleUcGuess}
           />
         )}
-        {showCardPanel && cardState && claimedMember && (
+        {showCardPanel && pickingDealId === null && cardState && claimedMember && (
           <CardDealerViewerPanel
             // A new deal, or looking being switched off and on, turns every card face down again
             key={`${cardState.dealId}-${cardState.canPeek}`}
