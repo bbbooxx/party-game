@@ -48,10 +48,10 @@ export interface PhoneAnswer {
 }
 
 /**
- * Who is out in 淘汰制. The phone is what counts, so a new name never revives it; the name is out
- * too, for the next phone that claims it.
+ * Who is out in 淘汰制. The phone is what counts, so a new name never revives it. A preset name is
+ * out too: the next phone that claims it only watches, until it takes another name.
  */
-export interface OutRecord {
+export interface EliminatedRecord {
   phones: ReadonlySet<string>
   ids: ReadonlySet<string>
 }
@@ -69,7 +69,8 @@ export interface EliminationResult {
 
 /** What one player earned on a question. */
 export interface QuizAward {
-  id: string
+  /** Null once the room it was earned in is closed: nobody in the next one may see it as theirs */
+  id: string | null
   name: string
   /** Total earned, bonus included */
   points: number

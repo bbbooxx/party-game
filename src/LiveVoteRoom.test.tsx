@@ -276,6 +276,47 @@ describe('選我正解 in a room', () => {
     expect(total()).toHaveTextContent('已收 1 票')
   })
 
+  it('淘汰制: a name taken over and answered right stays in, even when that phone is away at the reveal', () => {
+    const { click, join, leave, vote, total } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c3', '阿美')
+    click(/開放投票/)
+    vote('c1', 1, WRONG)
+    vote('c3', 1, RIGHT)
+    leave('c1')
+    join('c2', '小明')
+    vote('c2', 1, RIGHT)
+    leave('c2')
+    click(/截止並揭曉/)
+    click(/下一題/)
+    join('c2', '小明')
+    click(/開放投票/)
+    vote('c2', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 1 票')
+  })
+
+  it('淘汰制: a phone that only claimed an eliminated name plays on under another name', () => {
+    const { click, join, leave, vote, total } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c3', '阿美')
+    click(/開放投票/)
+    vote('c1', 1, WRONG)
+    vote('c3', 1, RIGHT)
+    click(/截止並揭曉/)
+    click(/下一題/)
+    leave('c1')
+    join('c2', '小明')
+    click(/開放投票/)
+    vote('c2', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 0 票')
+    leave('c2')
+    join('c2', '小華')
+    vote('c2', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 1 票')
+  })
+
   it('a new room does not take over the votes of the last one', () => {
     const { click, join, vote, total, openRoom, score } = setup()
     join('c1', '小明')
@@ -316,7 +357,7 @@ describe('選我正解 in a room', () => {
     expect(stage()).toMatchObject({
       mode: 'revealed',
       eliminatedIds: [],
-      awards: [{ id: '', name: '小明' }],
+      awards: [{ id: null, name: '小明' }],
       correctIds: undefined,
       votedIds: undefined,
     })

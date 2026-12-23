@@ -5,7 +5,7 @@ import {
 } from '../../platform/roomRoster'
 import type {
   EliminationResult,
-  OutRecord,
+  EliminatedRecord,
   PhoneAnswer,
   QuizAward,
   QuizMode,
@@ -62,7 +62,7 @@ export function computeAwards(
   correctIds: readonly string[],
   points: number,
   speedBonus: boolean,
-): QuizAward[] {
+): (QuizAward & { id: string })[] {
   return correctIds
     .flatMap((id) => players.find((p) => p.id === id) ?? [])
     .map(({ id, name }, rank) => {
@@ -71,10 +71,13 @@ export function computeAwards(
     })
 }
 
-export const NOBODY_OUT: OutRecord = { phones: new Set(), ids: new Set() }
+export const NOBODY_OUT: EliminatedRecord = { phones: new Set(), ids: new Set() }
 
-export function isOut(out: OutRecord, player: Pick<JoinedMember, 'id' | 'clientId'>): boolean {
-  return out.phones.has(player.clientId) || out.ids.has(player.id)
+export function isOut(
+  eliminated: EliminatedRecord,
+  player: Pick<JoinedMember, 'id' | 'clientId'>,
+): boolean {
+  return eliminated.phones.has(player.clientId) || eliminated.ids.has(player.id)
 }
 
 /**
@@ -84,42 +87,45 @@ export function isOut(out: OutRecord, player: Pick<JoinedMember, 'id' | 'clientI
  */
 export function resolveElimination({
   players,
-  out,
+  eliminated,
   openedWith,
   answers,
   correctIndices,
   matchSize,
 }: {
   players: readonly JoinedMember[]
-  out: OutRecord
+  eliminated: EliminatedRecord
   /** Phone → member id of those still in at 開放投票; later phones may stay silent */
   openedWith: ReadonlyMap<string, string>
-  /** By phone */
+  /** By phone, oldest first */
   answers: ReadonlyMap<string, PhoneAnswer>
   correctIndices: readonly number[]
   /** Phones seen this match, so people leaving still produces a winner */
   matchSize: number
-}): { result: EliminationResult; out: OutRecord } | null {
+}): { result: EliminationResult; eliminated: EliminatedRecord } | null {
   if (players.length === 0) return null
   const isRight = (phone: string) => {
     const answer = answers.get(phone)
     return answer !== undefined && correctIndices.includes(answer.optionIndex)
   }
-  const alive = players.filter((p) => !isOut(out, p))
+  const alive = players.filter((p) => !isOut(eliminated, p))
   if (!alive.some((p) => isRight(p.clientId))) {
     return {
       result: { outIds: [], aliveCount: alive.length, allWrong: true, winnerName: null },
-      out,
+      eliminated,
     }
   }
   const lost = new Set([...openedWith.keys(), ...answers.keys()].filter((phone) => !isRight(phone)))
   const remaining = alive.filter((p) => !lost.has(p.clientId))
   const outNow = alive.filter((p) => lost.has(p.clientId))
-  const ids = new Set([...out.ids, ...outNow.map((p) => p.id)])
-  for (const phone of lost) {
-    for (const id of [openedWith.get(phone), answers.get(phone)?.id]) if (id) ids.add(id)
+  const ids = new Set(eliminated.ids)
+  for (const [phone, id] of openedWith) if (lost.has(phone)) ids.add(id)
+  // Someone else may have taken a name over: its last answer counts, also when they have left
+  for (const [phone, { id }] of answers) {
+    if (lost.has(phone)) ids.add(id)
+    else ids.delete(id)
   }
-  // Someone else took the name over and is still in
+  for (const p of outNow) ids.add(p.id)
   for (const p of remaining) ids.delete(p.id)
   return {
     result: {
@@ -128,7 +134,7 @@ export function resolveElimination({
       allWrong: false,
       winnerName: remaining.length === 1 && matchSize > 1 ? remaining[0].name : null,
     },
-    out: { phones: new Set([...out.phones, ...lost]), ids },
+    eliminated: { phones: new Set([...eliminated.phones, ...lost]), ids },
   }
 }
 

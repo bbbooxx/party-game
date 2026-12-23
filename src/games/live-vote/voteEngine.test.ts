@@ -92,7 +92,7 @@ describe('resolveElimination', () => {
   >) =>
     resolveElimination({
       players,
-      out: NOBODY_OUT,
+      eliminated: NOBODY_OUT,
       openedWith: new Map(
         players.filter((p) => !late.includes(p.id)).map((p) => [p.clientId, p.id]),
       ),
@@ -110,13 +110,13 @@ describe('resolveElimination', () => {
   it('drops wrong and silent players, and spares everyone when no survivor is right', () => {
     expect(run({ right: ['a', 'b'] })).toEqual({
       result: { outIds: ['c'], aliveCount: 2, allWrong: false, winnerName: null },
-      out: { phones: new Set(['phone-c']), ids: new Set(['c']) },
+      eliminated: { phones: new Set(['phone-c']), ids: new Set(['c']) },
     })
     // An eliminated player's correct answer must not count as a survivor
-    const out = { phones: new Set(['phone-c']), ids: new Set(['c']) }
-    expect(run({ out, right: ['c'], wrong: ['a'] })).toEqual({
+    const eliminated = { phones: new Set(['phone-c']), ids: new Set(['c']) }
+    expect(run({ eliminated, right: ['c'], wrong: ['a'] })).toEqual({
       result: { outIds: [], aliveCount: 2, allWrong: true, winnerName: null },
-      out,
+      eliminated,
     })
   })
 

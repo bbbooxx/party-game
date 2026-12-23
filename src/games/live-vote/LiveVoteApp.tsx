@@ -49,7 +49,7 @@ import {
 import type {
   EliminationResult,
   LiveVoteProjectorState,
-  OutRecord,
+  EliminatedRecord,
   PhoneAnswer,
   QuizAward,
   QuizMode,
@@ -121,14 +121,14 @@ const FIELD_STYLE = {
 const getPlayers = () => getJoinedMembers(getHostRoom()?.getRoster() ?? null)
 
 /** Members to tell they are out: the stage knows members, not phones */
-const getOutIds = (players: readonly JoinedMember[], out: OutRecord) =>
-  players.filter((p) => isOut(out, p)).map((p) => p.id)
+const getOutIds = (players: readonly JoinedMember[], eliminated: EliminatedRecord) =>
+  players.filter((p) => isOut(eliminated, p)).map((p) => p.id)
 
 export function LiveVoteApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: LiveVoteAppProps) {
   const [quizMode, setQuizMode] = useState<QuizMode>('score')
-  const [out, setOut] = useState<OutRecord>(NOBODY_OUT)
+  const [eliminated, setEliminated] = useState<EliminatedRecord>(NOBODY_OUT)
   const [answerSeconds, setAnswerSeconds] = useState(0)
   const [speedBonus, setSpeedBonus] = useState(false)
   const [showVoterNames, setShowVoterNames] = useState(false)
@@ -170,7 +170,7 @@ export function LiveVoteApp({
   const deadlineRef = useRef<number | null>(null)
   /** Time left while 同步投影 is off: nobody can see the question, so the clock stops. */
   const pausedMsRef = useRef<number | null>(null)
-  const outRef = useRef(out)
+  const eliminatedRef = useRef(eliminated)
   /** Answers to the open question by phone: another phone voting on the same name cannot replace them. */
   const answersRef = useRef<ReadonlyMap<string, PhoneAnswer>>(new Map())
   /** Phone → member id of those still in at 開放投票; later joiners are not out for staying silent. */
@@ -234,7 +234,7 @@ export function LiveVoteApp({
         return
       }
       // Players who are out may still join plain polls
-      if (current.hasAnswer && isOut(outRef.current, player)) return
+      if (current.hasAnswer && isOut(eliminatedRef.current, player)) return
       const nextVotes = recordVote(
         votesRef.current,
         player,
@@ -244,10 +244,10 @@ export function LiveVoteApp({
       if (nextVotes === votesRef.current) return
       votesRef.current = nextVotes
       matchPhonesRef.current.add(player.clientId)
-      answersRef.current = new Map(answersRef.current).set(player.clientId, {
-        id: player.id,
-        optionIndex,
-      })
+      const answers = new Map(answersRef.current)
+      // Deleted first, so the latest answer comes last
+      answers.delete(player.clientId)
+      answersRef.current = answers.set(player.clientId, { id: player.id, optionIndex })
       const totalVotes = Object.keys(nextVotes).length
       if (totalVotes !== current.totalVotes) broadcastState({ ...current, totalVotes })
     },
@@ -320,15 +320,15 @@ export function LiveVoteApp({
     }
   }, [broadcastState, timedRoundId])
 
-  const updateOut = useCallback((next: OutRecord) => {
-    outRef.current = next
-    setOut(next)
+  const updateEliminated = useCallback((next: EliminatedRecord) => {
+    eliminatedRef.current = next
+    setEliminated(next)
   }, [])
 
   const resetElimination = useCallback(() => {
-    updateOut(NOBODY_OUT)
+    updateEliminated(NOBODY_OUT)
     matchPhonesRef.current = new Set()
-  }, [updateOut])
+  }, [updateEliminated])
 
   // Phones that come back or change names: their votes follow, and the stage knows who is out
   useEffect(
@@ -338,7 +338,7 @@ export function LiveVoteApp({
         votesRef.current = followRetypedNames(votesRef.current, roster)
         const current = stageStateRef.current
         if (current.mode === 'standby' || !current.eliminatedIds) return
-        const eliminatedIds = getOutIds(getJoinedMembers(roster), outRef.current)
+        const eliminatedIds = getOutIds(getJoinedMembers(roster), eliminatedRef.current)
         if (eliminatedIds.join() !== current.eliminatedIds.join()) {
           broadcastState({ ...current, eliminatedIds })
         }
@@ -366,7 +366,7 @@ export function LiveVoteApp({
           // the new room may see it as their own
           broadcastState({
             ...current,
-            awards: current.awards?.map((award) => ({ ...award, id: '' })),
+            awards: current.awards?.map((award) => ({ ...award, id: null })),
             correctIds: undefined,
             votedIds: undefined,
             ...(current.eliminatedIds ? { eliminatedIds: [] } : {}),
@@ -437,7 +437,7 @@ export function LiveVoteApp({
     correctIndicesRef.current = getCorrectIndices(cleanedOptions)
     const players = getPlayers()
     openedWithRef.current = new Map(
-      players.filter((p) => !isOut(out, p)).map((p) => [p.clientId, p.id]),
+      players.filter((p) => !isOut(eliminated, p)).map((p) => [p.clientId, p.id]),
     )
     for (const p of players) matchPhonesRef.current.add(p.clientId)
     const limitMs = answerSeconds > 0 ? answerSeconds * 1000 : null
@@ -454,7 +454,7 @@ export function LiveVoteApp({
       ...(correctIndicesRef.current.length > 0 && points > 1 ? { points } : {}),
       ...(correctIndicesRef.current.length > 0 && speedBonus ? { speedBonus: true } : {}),
       ...(answerSeconds > 0 ? { remainingSeconds: answerSeconds } : {}),
-      ...(quizMode === 'elimination' ? { eliminatedIds: getOutIds(players, out) } : {}),
+      ...(quizMode === 'elimination' ? { eliminatedIds: getOutIds(players, eliminated) } : {}),
     })
   }
 
@@ -480,21 +480,21 @@ export function LiveVoteApp({
       quizMode === 'elimination' && current.hasAnswer
         ? resolveElimination({
             players,
-            out,
+            eliminated,
             openedWith: openedWithRef.current,
             answers: answersRef.current,
             correctIndices: correctIndicesRef.current,
             matchSize: matchPhonesRef.current.size,
           })
         : null
-    if (elimination) updateOut(elimination.out)
+    if (elimination) updateEliminated(elimination.eliminated)
     broadcastState(
       buildRevealedState(
         {
           ...current,
           ...(elimination
             ? {
-                eliminatedIds: getOutIds(players, elimination.out),
+                eliminatedIds: getOutIds(players, elimination.eliminated),
                 elimination: elimination.result,
               }
             : {}),
@@ -704,10 +704,10 @@ export function LiveVoteApp({
         </p>
         {quizMode === 'elimination' && (
           <div className="flex items-center justify-between gap-2 text-sm tracking-wider">
-            <span data-testid="quiz-eliminated-count">已淘汰 {out.phones.size} 人</span>
+            <span data-testid="quiz-eliminated-count">已淘汰 {eliminated.phones.size} 人</span>
             <ActionButton
               size="sm"
-              disabled={isVoting || out.phones.size === 0}
+              disabled={isVoting || eliminated.phones.size === 0}
               onClick={resetElimination}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
