@@ -5,6 +5,7 @@ import {
   computeAwards,
   getCorrectIds,
   getCorrectIndices,
+  NOBODY_OUT,
   recordVote,
   resolveElimination,
   sanitizeOptions,
@@ -74,47 +75,65 @@ describe('voteEngine', () => {
 })
 
 describe('resolveElimination', () => {
-  const players = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase() }))
-  const run = (patch: Partial<Parameters<typeof resolveElimination>[0]>) =>
+  const players = ['a', 'b', 'c'].map((id) => ({
+    id,
+    clientId: `phone-${id}`,
+    name: id.toUpperCase(),
+    teamId: null,
+  }))
+  /** `right` and `wrong` answered; `late` joined after the question opened */
+  const run = ({
+    right = [],
+    wrong = [],
+    late = [],
+    ...patch
+  }: { right?: string[]; wrong?: string[]; late?: string[] } & Partial<
+    Parameters<typeof resolveElimination>[0]
+  >) =>
     resolveElimination({
       players,
-      eliminatedIds: new Set(),
-      correctIds: [],
-      lateIds: [],
+      out: NOBODY_OUT,
+      openedWith: new Map(
+        players.filter((p) => !late.includes(p.id)).map((p) => [p.clientId, p.id]),
+      ),
+      answers: new Map(
+        [...right, ...wrong].map((id) => [
+          `phone-${id}`,
+          { id, optionIndex: right.includes(id) ? 1 : 0 },
+        ]),
+      ),
+      correctIndices: [1],
       matchSize: 3,
       ...patch,
     })
 
   it('drops wrong and silent players, and spares everyone when no survivor is right', () => {
-    expect(run({ correctIds: ['a', 'b'] })).toEqual({
-      outIds: ['c'],
-      aliveCount: 2,
-      allWrong: false,
-      winnerName: null,
+    expect(run({ right: ['a', 'b'] })).toEqual({
+      result: { outIds: ['c'], aliveCount: 2, allWrong: false, winnerName: null },
+      out: { phones: new Set(['phone-c']), ids: new Set(['c']) },
     })
     // An eliminated player's correct answer must not count as a survivor
-    expect(run({ eliminatedIds: new Set(['c']), correctIds: ['c'] })).toEqual({
-      outIds: [],
-      aliveCount: 2,
-      allWrong: true,
-      winnerName: null,
+    const out = { phones: new Set(['phone-c']), ids: new Set(['c']) }
+    expect(run({ out, right: ['c'], wrong: ['a'] })).toEqual({
+      result: { outIds: [], aliveCount: 2, allWrong: true, winnerName: null },
+      out,
     })
   })
 
   it('keeps late joiners who did not answer, and needs a roster', () => {
-    expect(run({ correctIds: ['a'], lateIds: ['c'] })).toMatchObject({
+    expect(run({ right: ['a'], late: ['c'] })?.result).toMatchObject({
       outIds: ['b'],
       aliveCount: 2,
       winnerName: null,
     })
-    expect(run({ players: [], correctIds: ['x'] })).toBeNull()
+    expect(run({ players: [], right: ['a'] })).toBeNull()
   })
 
   it('names the last player standing even when the others simply left', () => {
-    expect(run({ correctIds: ['a'] })?.winnerName).toBe('A')
-    expect(run({ players: [players[0]], correctIds: ['a'] })?.winnerName).toBe('A')
+    expect(run({ right: ['a'] })?.result.winnerName).toBe('A')
+    expect(run({ players: [players[0]], right: ['a'] })?.result.winnerName).toBe('A')
     expect(
-      run({ players: [players[0]], correctIds: ['a'], matchSize: 1 })?.winnerName,
+      run({ players: [players[0]], right: ['a'], matchSize: 1 })?.result.winnerName,
     ).toBeNull()
   })
 })

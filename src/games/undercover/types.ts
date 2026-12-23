@@ -18,8 +18,10 @@ export interface UcWordPair {
   undercover: string
 }
 
-/** A claimed room member eligible to be dealt into a game. */
-/** The member id is the player's stable identity for the whole game. */
+/**
+ * A claimed room member eligible to be dealt into a game; the member id is the player's stable
+ * identity for the whole game.
+ */
 export type UcCandidate = JoinedMember
 
 export interface UcPlayer extends UcCandidate {

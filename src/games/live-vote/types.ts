@@ -41,6 +41,21 @@ export interface QuizPlayer {
   name: string
 }
 
+/** What one phone answered on the open question, and the name it used then */
+export interface PhoneAnswer {
+  id: string
+  optionIndex: number
+}
+
+/**
+ * Who is out in 淘汰制. The phone is what counts, so a new name never revives it; the name is out
+ * too, for the next phone that claims it.
+ */
+export interface OutRecord {
+  phones: ReadonlySet<string>
+  ids: ReadonlySet<string>
+}
+
 /** Outcome of one elimination round, frozen at reveal. */
 export interface EliminationResult {
   /** Knocked out by this question */

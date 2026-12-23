@@ -1,5 +1,12 @@
+import {
+  findMemberByPhone,
+  type JoinedMember,
+  type RosterState,
+} from '../../platform/roomRoster'
 import type {
   EliminationResult,
+  OutRecord,
+  PhoneAnswer,
   QuizAward,
   QuizMode,
   QuizOption,
@@ -64,38 +71,64 @@ export function computeAwards(
     })
 }
 
+export const NOBODY_OUT: OutRecord = { phones: new Set(), ids: new Set() }
+
+export function isOut(out: OutRecord, player: Pick<JoinedMember, 'id' | 'clientId'>): boolean {
+  return out.phones.has(player.clientId) || out.ids.has(player.id)
+}
+
 /**
- * Everyone still in who did not answer correctly (no answer counts as wrong) is out,
- * unless that would leave nobody. Null when there is no roster to play with.
+ * Everyone still in who did not answer correctly (no answer counts as wrong) is out, also when they
+ * have left since, unless nobody still here was right. Phones are judged, not names: changing names
+ * before the reveal neither saves nor costs anyone. Null when there is no roster to play with.
  */
 export function resolveElimination({
   players,
-  eliminatedIds,
-  correctIds,
-  lateIds,
+  out,
+  openedWith,
+  answers,
+  correctIndices,
   matchSize,
 }: {
-  players: readonly QuizPlayer[]
-  eliminatedIds: ReadonlySet<string>
-  correctIds: readonly string[]
-  /** Joined after the question opened and did not answer: they stay in */
-  lateIds: readonly string[]
-  /** Distinct players seen this match, so people leaving still produces a winner */
+  players: readonly JoinedMember[]
+  out: OutRecord
+  /** Phone → member id of those still in at 開放投票; later phones may stay silent */
+  openedWith: ReadonlyMap<string, string>
+  /** By phone */
+  answers: ReadonlyMap<string, PhoneAnswer>
+  correctIndices: readonly number[]
+  /** Phones seen this match, so people leaving still produces a winner */
   matchSize: number
-}): EliminationResult | null {
+}): { result: EliminationResult; out: OutRecord } | null {
   if (players.length === 0) return null
-  const alive = players.filter((p) => !eliminatedIds.has(p.id))
-  if (!alive.some((p) => correctIds.includes(p.id))) {
-    return { outIds: [], aliveCount: alive.length, allWrong: true, winnerName: null }
+  const isRight = (phone: string) => {
+    const answer = answers.get(phone)
+    return answer !== undefined && correctIndices.includes(answer.optionIndex)
   }
-  const remaining = alive.filter(
-    (p) => correctIds.includes(p.id) || lateIds.includes(p.id),
-  )
+  const alive = players.filter((p) => !isOut(out, p))
+  if (!alive.some((p) => isRight(p.clientId))) {
+    return {
+      result: { outIds: [], aliveCount: alive.length, allWrong: true, winnerName: null },
+      out,
+    }
+  }
+  const lost = new Set([...openedWith.keys(), ...answers.keys()].filter((phone) => !isRight(phone)))
+  const remaining = alive.filter((p) => !lost.has(p.clientId))
+  const outNow = alive.filter((p) => lost.has(p.clientId))
+  const ids = new Set([...out.ids, ...outNow.map((p) => p.id)])
+  for (const phone of lost) {
+    for (const id of [openedWith.get(phone), answers.get(phone)?.id]) if (id) ids.add(id)
+  }
+  // Someone else took the name over and is still in
+  for (const p of remaining) ids.delete(p.id)
   return {
-    outIds: alive.filter((p) => !remaining.includes(p)).map((p) => p.id),
-    aliveCount: remaining.length,
-    allWrong: false,
-    winnerName: remaining.length === 1 && matchSize > 1 ? remaining[0].name : null,
+    result: {
+      outIds: outNow.map((p) => p.id),
+      aliveCount: remaining.length,
+      allWrong: false,
+      winnerName: remaining.length === 1 && matchSize > 1 ? remaining[0].name : null,
+    },
+    out: { phones: new Set([...out.phones, ...lost]), ids },
   }
 }
 
@@ -105,7 +138,7 @@ export function resolveElimination({
  */
 export function recordVote(
   votes: Readonly<Record<string, VoterRecord>>,
-  { id, clientId, name }: QuizPlayer & { clientId: string },
+  { id, clientId, name }: Omit<JoinedMember, 'teamId'>,
   optionIndex: number,
   optionCount: number,
 ): Readonly<Record<string, VoterRecord>> {
@@ -125,6 +158,20 @@ export function recordVote(
           : Math.max(0, ...Object.values(votes).map((v) => v.seq)) + 1,
     },
   }
+}
+
+/** A name typed on the phone leaves the roster with it: the vote follows the phone to its new name. */
+export function followRetypedNames(
+  votes: Readonly<Record<string, VoterRecord>>,
+  roster: RosterState,
+): Readonly<Record<string, VoterRecord>> {
+  return Object.fromEntries(
+    Object.entries(votes).map(([id, vote]) => {
+      if (roster.members.some((m) => m.id === id)) return [id, vote]
+      const next = findMemberByPhone(roster, vote.clientId)
+      return [next && !votes[next.id] ? next.id : id, vote]
+    }),
+  )
 }
 
 export function tallyVotes(

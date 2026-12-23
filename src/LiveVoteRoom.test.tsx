@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import type { LiveVoteProjectorState } from './games/live-vote/types'
 import { LIVE_VOTE_GAME_ID } from './platform/games'
 import { createMockRoomHub, type RoomMessage } from './platform/roomSync'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
@@ -75,6 +76,16 @@ function setup() {
         clientId,
         action: { roundId, optionIndex },
       }),
+    /** What the phones were last told */
+    stage: () => {
+      const last = received.findLast(
+        (m) => m.kind === 'game_sync' && m.message.type === 'SYNC_STATE',
+      )
+      return last?.kind === 'game_sync' && last.message.type === 'SYNC_STATE'
+        ? (last.message.state as LiveVoteProjectorState)
+        : null
+    },
+    memberId: (name: string) => memberOf(name)!.id,
     total: () => screen.getByTestId('live-vote-total'),
   }
 }
@@ -177,6 +188,74 @@ describe('選我正解 in a room', () => {
     expect(total()).toHaveTextContent(`已收 ${isIn ? 1 : 0} 票`)
   })
 
+  it('淘汰制: a phone stays out when another phone takes its old name', () => {
+    const { click, join, leave, vote, total, stage, memberId } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c3', '阿美')
+    click(/開放投票/)
+    vote('c1', 1, WRONG)
+    vote('c3', 1, RIGHT)
+    click(/截止並揭曉/)
+    click(/下一題/)
+    leave('c1')
+    join('c2', '小明')
+    click(/開放投票/)
+    join('c1', '小華')
+    vote('c1', 2, RIGHT)
+    // The name is out as well, for whoever claims it
+    vote('c2', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 0 票')
+    expect(stage()).toMatchObject({ eliminatedIds: [memberId('小明'), memberId('小華')] })
+    expect(screen.getByTestId('quiz-eliminated-count')).toHaveTextContent('已淘汰 1 人')
+    // 小華 itself never lost: another phone can play as that name
+    leave('c1')
+    join('c5', '小華')
+    vote('c5', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 1 票')
+  })
+
+  it('淘汰制: a right answer counts for the phone even when another phone votes on its old name', () => {
+    const { click, join, leave, vote, total } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c3', '阿美')
+    click(/開放投票/)
+    vote('c1', 1, RIGHT)
+    vote('c3', 1, RIGHT)
+    leave('c1')
+    join('c1', '小華')
+    join('c2', '小明')
+    vote('c2', 1, WRONG)
+    click(/截止並揭曉/)
+    click(/下一題/)
+    click(/開放投票/)
+    vote('c2', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 0 票')
+    vote('c1', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 1 票')
+  })
+
+  it.each([
+    ['wrong', WRONG],
+    ['silent', null],
+  ])('淘汰制: being away during the reveal does not save a phone (%s)', (_, answer) => {
+    const { click, join, leave, vote, total } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c3', '阿美')
+    click(/開放投票/)
+    if (answer !== null) vote('c1', 1, answer)
+    vote('c3', 1, RIGHT)
+    leave('c1')
+    click(/截止並揭曉/)
+    join('c1', '小華')
+    click(/下一題/)
+    click(/開放投票/)
+    vote('c1', 2, RIGHT)
+    expect(total()).toHaveTextContent('已收 0 票')
+  })
+
   it('a new room does not take over the votes of the last one', () => {
     const { click, join, vote, total, openRoom, score } = setup()
     join('c1', '小明')
@@ -192,18 +271,35 @@ describe('選我正解 in a room', () => {
     expect(score('小明')).toBe(0)
   })
 
-  it('a revealed result stays on the stage when a new room opens', () => {
-    const { click, join, vote, total, openRoom } = setup()
+  it('a revealed result stays on the stage when a new room opens, but is nobody’s own', () => {
+    const { click, join, leave, vote, total, openRoom, stage, memberId } = setup()
+    click('淘汰制')
     join('c1', '小明')
+    join('c2', '小華')
     click(/開放投票/)
     vote('c1', 1, RIGHT)
+    vote('c2', 1, WRONG)
     click(/截止並揭曉/)
+    expect(stage()).toMatchObject({
+      correctIds: [memberId('小明')],
+      eliminatedIds: [memberId('小華')],
+    })
+    leave('c2')
     click(/· 1 人$/)
     click('關閉房間')
     click('確定關閉')
     openRoom()
+    join('c8', '小明')
+    join('c9', '小華')
     fireEvent.click(screen.getByRole('checkbox', { name: '揭曉時公開誰投什麼' }))
-    expect(total()).toHaveTextContent('總票數 1 票')
+    expect(total()).toHaveTextContent('總票數 2 票')
+    expect(stage()).toMatchObject({
+      mode: 'revealed',
+      eliminatedIds: [],
+      awards: [{ id: '', name: '小明' }],
+      correctIds: undefined,
+      votedIds: undefined,
+    })
     expect(screen.getByTestId('vote-voters-1')).toHaveTextContent('小明')
   })
 })

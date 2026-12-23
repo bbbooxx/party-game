@@ -4,6 +4,7 @@ import type {
   UcCandidate,
   UcGameState,
   UcPlayer,
+  UcPublicPlayer,
   UcRole,
   UcRoleConfig,
   UcRoundResult,
@@ -172,6 +173,14 @@ function nextDescribingRound(state: UcGameState, rng: Rng): UcGameState {
     whiteboardGuesserId: null,
     whiteboardGuess: null,
   }
+}
+
+/** The living in speaking order: the stage numbers them, and each phone shows its own number */
+export function getSpeakers({
+  players,
+  speakingOrder,
+}: Pick<UndercoverProjectorState, 'players' | 'speakingOrder'>): UcPublicPlayer[] {
+  return speakingOrder.flatMap((id) => players.find((p) => p.id === id && p.alive) ?? [])
 }
 
 export function startDescribing(state: UcGameState, rng: Rng = Math.random): UcGameState {

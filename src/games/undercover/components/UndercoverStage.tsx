@@ -3,8 +3,8 @@ import { Mic, Trophy, Vote } from 'lucide-react'
 import { ReadyCover } from '../../../platform/ReadyCover'
 import { StageFrame } from '../../../platform/StageFrame'
 import { PAPER_THEME } from '../../../platform/theme'
-import { ROLE_LABEL, WIN_POINTS, WINNER_LABEL } from '../engine'
-import type { UcPublicPlayer, UndercoverProjectorState } from '../types'
+import { getSpeakers, ROLE_LABEL, WIN_POINTS, WINNER_LABEL } from '../engine'
+import type { UndercoverProjectorState } from '../types'
 import { PlayerChip } from './PlayerChip'
 
 export interface UndercoverStageProps {
@@ -131,12 +131,9 @@ export function UndercoverStage({
             </div>
             <ResultBanner state={state} />
             <ol aria-label="發言順序" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {state.speakingOrder
-                .map((id) => byId.get(id))
-                .filter((p): p is UcPublicPlayer => Boolean(p?.alive))
-                .map((p, i) => (
-                  <PlayerChip key={p.id} player={p} index={i + 1} />
-                ))}
+              {getSpeakers(state).map((p, i) => (
+                <PlayerChip key={p.id} player={p} index={i + 1} />
+              ))}
             </ol>
           </>
         )}
