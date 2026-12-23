@@ -14,6 +14,12 @@ import {
   registerHostRoom,
 } from './platform/hostRoom'
 import { deliverPhoneAction } from './platform/phonePlay'
+import {
+  type HostStatus,
+  openRoomLink,
+  SYNC_RETRY_MS,
+  SYNC_TIMEOUT_MS,
+} from './platform/roomLink'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
@@ -71,9 +77,6 @@ import {
   ViewerIdentityGate,
 } from './platform/ViewerIdentityGate'
 
-/** Retry / give-up timing while waiting for the host's first roster snapshot. */
-const SYNC_RETRY_MS = 1500
-const SYNC_TIMEOUT_MS = 6000
 /** How long viewers see 找不到房間 before returning to the home page. */
 const ROOM_MISSING_REDIRECT_MS = 5000
 
@@ -197,16 +200,10 @@ function RosterWindowRouter({
   const [buzzEnabled, setBuzzEnabled] = useState(false)
   const [buzzOpen, setBuzzOpen] = useState(false)
   const [buzzCount, setBuzzCount] = useState(0)
-  const [roomClosed, setRoomClosed] = useState(false)
+  const [hostStatus, setHostStatus] = useState<HostStatus>('syncing')
   const [roomStatus, setRoomStatus] = useState<RoomStatus>('connecting')
-  const [syncTimedOut, setSyncTimedOut] = useState(false)
   const [retryToken, setRetryToken] = useState(0)
   const transportRef = useRef<RoomTransport | null>(null)
-  const hasRosterRef = useRef(false)
-
-  useEffect(() => {
-    hasRosterRef.current = Boolean(roster)
-  }, [roster])
 
   useEffect(() => {
     const factory = createRoomTransport ?? createSupabaseRoomTransport
@@ -214,74 +211,32 @@ function RosterWindowRouter({
     if (!transport) return
     transportRef.current = transport
 
-    let retryInterval: number | null = null
-    let timeoutTimer: number | null = null
-
-    const clearTimers = () => {
-      if (retryInterval !== null) {
-        window.clearInterval(retryInterval)
-        retryInterval = null
-      }
-      if (timeoutTimer !== null) {
-        window.clearTimeout(timeoutTimer)
-        timeoutTimer = null
-      }
-    }
-
-    const requestSync = () => {
-      if (hasRosterRef.current) {
-        clearTimers()
-        return
-      }
-      transport.send({ kind: 'roster_request' })
-    }
-
-    const unsubRemote = transport.subscribe((msg) => {
-      if (msg.kind === 'roster_sync') {
-        hasRosterRef.current = true
-        clearTimers()
-        setSyncTimedOut(false)
-        setRoster(msg.roster)
-      } else if (msg.kind === 'buzz_config') {
-        setBuzzEnabled(msg.enabled)
-        setBuzzOpen(msg.open ?? false)
-        if (typeof msg.count === 'number') {
-          setBuzzCount(msg.count)
-        } else if (!msg.enabled) {
+    const link = openRoomLink(transport, {
+      onHostStatus: (status) => {
+        setHostStatus(status)
+        // Out of date by now, so 重新同步 must not bring it back
+        if (status === 'missing') setRoster(null)
+      },
+      onConnection: setRoomStatus,
+      onMessage: (msg) => {
+        if (msg.kind === 'roster_sync') {
+          setRoster(msg.roster)
+        } else if (msg.kind === 'buzz_config') {
+          setBuzzEnabled(msg.enabled)
+          setBuzzOpen(msg.open ?? false)
+          if (typeof msg.count === 'number') {
+            setBuzzCount(msg.count)
+          } else if (!msg.enabled) {
+            setBuzzCount(0)
+          }
+        } else if (msg.kind === 'reset_buzz') {
           setBuzzCount(0)
         }
-      } else if (msg.kind === 'reset_buzz') {
-        setBuzzCount(0)
-      } else if (msg.kind === 'room_closed') {
-        clearTimers()
-        setRoomClosed(true)
-      }
+      },
     })
-
-    const startSyncLoop = () => {
-      if (hasRosterRef.current) return
-      requestSync()
-      if (retryInterval === null) {
-        retryInterval = window.setInterval(requestSync, SYNC_RETRY_MS)
-      }
-      if (timeoutTimer === null) {
-        timeoutTimer = window.setTimeout(() => {
-          if (!hasRosterRef.current) setSyncTimedOut(true)
-        }, SYNC_TIMEOUT_MS)
-      }
-    }
-
-    const unsubStatus = transport.onStatusChange?.((status) => {
-      setRoomStatus(status)
-      if (status === 'connected') startSyncLoop()
-    })
-    if (!transport.onStatusChange) startSyncLoop()
 
     return () => {
-      clearTimers()
-      unsubStatus?.()
-      unsubRemote()
-      transport.close()
+      link.close()
       if (transportRef.current === transport) {
         transportRef.current = null
       }
@@ -292,7 +247,7 @@ function RosterWindowRouter({
     transportRef.current?.send({ kind: 'roster_command', command })
   }, [])
 
-  if (roomClosed) {
+  if (hostStatus === 'closed') {
     return (
       <div
         className="flex h-dvh w-full items-center justify-center p-6 text-center"
@@ -318,17 +273,14 @@ function RosterWindowRouter({
         }}
       >
         <p className="text-sm tracking-wider">
-          {syncTimedOut
+          {hostStatus === 'missing'
             ? `目前找不到房間 ${roomId} 的主持人回應。若你已關閉或重新整理主視窗，請回到首頁重新開房。`
             : `正在同步房間 ${roomId} 名單與分數…`}
         </p>
-        {syncTimedOut && (
+        {hostStatus === 'missing' && (
           <div className="flex flex-wrap items-center justify-center gap-2">
             <ActionButton
-              onClick={() => {
-                setSyncTimedOut(false)
-                setRetryToken((t) => t + 1)
-              }}
+              onClick={() => setRetryToken((t) => t + 1)}
             >
               重新同步
             </ActionButton>
