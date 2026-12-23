@@ -173,14 +173,18 @@ describe('1A2B 各組競速', () => {
   })
 
   it('tells the captain why a guess was refused, and refused guesses do not count', () => {
-    const { click, guess, content, lastState } = setup()
+    const { click, guess, content, lastState, send } = setup()
     click('翻開題目')
     guess('a', '1123')
     expect(content('a', 'A')).toMatchObject({ guesses: [], rejected: '數字不可重複' })
+    // Neither another team's guess nor a joining phone wipes the reason
+    guess('b', '5678')
+    send({ kind: 'roster_request' })
+    expect(content('a', 'A')?.rejected).toBe('數字不可重複')
     guess('a2', '1243')
     expect(content('a2', 'A')).toMatchObject({ guesses: [], rejected: '只有本組隊長可以送出猜測' })
     guess('stranger', '1243')
-    expect(lastState().raceProgress.map((p) => p.attempts)).toEqual([0, 0])
+    expect(lastState().raceProgress.map((p) => p.attempts)).toEqual([0, 1])
     guess('a', '1243')
     expect(content('a', 'A')?.guesses.map((g) => g.guess)).toEqual(['1243'])
     expect(content('a', 'A')?.rejected).toBeUndefined()

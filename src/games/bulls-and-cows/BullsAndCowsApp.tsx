@@ -9,6 +9,7 @@ import {
   subscribeRoomSyncRequest,
 } from '../../platform/hostRoom'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
+import type { PrivateDelivery } from '../../platform/phonePlay'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import {
   getActiveTeamIds,
@@ -211,27 +212,27 @@ export function BullsAndCowsApp({
     return () => window.clearInterval(timer)
   }, [phase, playMode, turnSeconds])
 
-  /** Every phone gets its own team's history; `rejected` also tells one member what went wrong. */
-  const sendRaceHistory = useCallback((rejected?: { memberId: string; reason: string }) => {
+  /** Members whose last guess was refused, until they guess again or a new race starts */
+  const refusalsRef = useRef(new Map<string, { teamId: TeamId; reason: string }>())
+
+  /** Every phone gets its own team's history, plus why its own last guess was refused. */
+  const sendRaceHistory = useCallback(() => {
     const members = getHostRoom()?.getRoster()?.members ?? []
-    const historyOf = (teamId: TeamId) => ({
-      teamId,
-      guesses: raceTeamGuessesRef.current[teamId] ?? [],
-    })
-    const deliveries = [...new Set(members.flatMap((m) => m.teamId ?? []))].map((teamId) => ({
-      memberIds: members
-        .filter((m) => m.teamId === teamId && m.id !== rejected?.memberId)
-        .map((m) => m.id),
-      content: historyOf(teamId) as RaceHistory,
-    }))
-    const refused = members.find((m) => m.id === rejected?.memberId)
-    if (rejected && refused?.teamId) {
-      deliveries.push({
-        memberIds: [refused.id],
-        content: { ...historyOf(refused.teamId), rejected: rejected.reason },
-      })
+    const deliveries: PrivateDelivery<RaceHistory>[] = []
+    for (const teamId of new Set(members.flatMap((m) => m.teamId ?? []))) {
+      const history = { teamId, guesses: raceTeamGuessesRef.current[teamId] ?? [] }
+      const others: string[] = []
+      for (const { id } of members.filter((m) => m.teamId === teamId)) {
+        const refusal = refusalsRef.current.get(id)
+        if (refusal?.teamId === teamId) {
+          deliveries.push({ memberIds: [id], content: { ...history, rejected: refusal.reason } })
+        } else {
+          others.push(id)
+        }
+      }
+      if (others.length > 0) deliveries.push({ memberIds: others, content: history })
     }
-    racePhone.sendPrivate(deliveries.filter((d) => d.memberIds.length > 0))
+    racePhone.sendPrivate(deliveries)
   }, [])
 
   // Authoritative Host handler for captain guesses during `race` mode
@@ -240,7 +241,10 @@ export function BullsAndCowsApp({
       const { teamId } = member
       if (!teamId) return
       const existingGuesses = raceTeamGuessesRef.current[teamId] ?? []
-      const reject = (reason: string) => sendRaceHistory({ memberId: member.id, reason })
+      const reject = (reason: string) => {
+        refusalsRef.current.set(member.id, { teamId, reason })
+        sendRaceHistory()
+      }
 
       if (phaseRef.current !== 'playing' || playModeRef.current !== 'race') {
         reject('目前非競速進行中')
@@ -268,6 +272,7 @@ export function BullsAndCowsApp({
         return
       }
 
+      refusalsRef.current.delete(member.id)
       const hint = evaluateGuess(secretRef.current, validation.value)
       const entry: GuessEntry = {
         id: `${teamId}-${Date.now()}-${existingGuesses.length + 1}`,
@@ -411,6 +416,7 @@ export function BullsAndCowsApp({
         rank: null,
       }
     })
+    refusalsRef.current.clear()
     raceStartedAtRef.current = Date.now()
     raceTeamGuessesRef.current = emptyGuesses
     raceProgressRef.current = initialProgress
