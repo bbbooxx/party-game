@@ -187,21 +187,19 @@ describe('LiveVoteApp & remote room voting', () => {
     const extraVoter1 = hub.connect('viewer')
     const extraVoter2 = hub.connect('viewer')
     act(() => {
+      void extraVoter1.send({ kind: 'claim_member', clientId: 'voter-1', manualName: '阿明', teamId: null })
+      void extraVoter2.send({ kind: 'claim_member', clientId: 'voter-2', manualName: '小美', teamId: null })
       extraVoter1.send({
-        kind: 'vote_cast',
+        kind: 'phone_action',
         gameId: LIVE_VOTE_GAME_ID,
         clientId: 'voter-1',
-        name: '阿明',
-        roundId: 1,
-        optionIndex: 0,
+        action: { roundId: 1, optionIndex: 0 },
       })
       extraVoter2.send({
-        kind: 'vote_cast',
+        kind: 'phone_action',
         gameId: LIVE_VOTE_GAME_ID,
         clientId: 'voter-2',
-        name: '小美',
-        roundId: 1,
-        optionIndex: 0,
+        action: { roundId: 1, optionIndex: 0 },
       })
     })
     expect(host.getByTestId('live-vote-total')).toHaveTextContent('已收 3 票')
@@ -322,14 +320,12 @@ describe('LiveVoteApp & remote room voting', () => {
       return sync.roster
     }
     const scoreOf = (name: string) => lastRoster().members.find((m) => m.name === name)?.score
-    const vote = (clientId: string, name: string, optionIndex: number) =>
+    const vote = (clientId: string, optionIndex: number) =>
       peer.send({
-        kind: 'vote_cast',
+        kind: 'phone_action',
         gameId: LIVE_VOTE_GAME_ID,
         clientId,
-        name,
-        roundId: 1,
-        optionIndex,
+        action: { roundId: 1, optionIndex },
       })
 
     act(() => {
@@ -339,10 +335,10 @@ describe('LiveVoteApp & remote room voting', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /搶快加分/ }))
     fireEvent.click(screen.getByRole('button', { name: /開放投票/ }))
     act(() => {
-      // Not in the roster: answers first but must not take the bonus
-      void vote('stranger', '路人', 1)
-      void vote('c1', '對的', 1)
-      void vote('c2', '錯的', 0)
+      // Not in the roster: the vote does not count at all
+      void vote('stranger', 1)
+      void vote('c1', 1)
+      void vote('c2', 0)
     })
 
     // The answer's text is public, so check the exact shape instead of searching for it
@@ -354,7 +350,7 @@ describe('LiveVoteApp & remote room voting', () => {
       roundId: 1,
       question: '最高的山',
       options: ['雪山', '玉山'],
-      totalVotes: 3,
+      totalVotes: 2,
       hasAnswer: true,
       points: 3,
       speedBonus: true,
@@ -417,12 +413,10 @@ describe('LiveVoteApp & remote room voting', () => {
     const vote = (clientId: string, roundId: number, optionIndex: number) =>
       act(() => {
         void peer.send({
-          kind: 'vote_cast',
+          kind: 'phone_action',
           gameId: LIVE_VOTE_GAME_ID,
           clientId,
-          name: clientId,
-          roundId,
-          optionIndex,
+          action: { roundId, optionIndex },
         })
       })
     const open = () => fireEvent.click(host.getByRole('button', { name: /開放投票/ }))

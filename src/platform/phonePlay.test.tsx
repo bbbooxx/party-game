@@ -1,8 +1,16 @@
 import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { racePhone } from '../games/bulls-and-cows/phone'
 import { cardPhone } from '../games/card-dealer/phone'
-import { CARD_DEALER_GAME_ID, UNDERCOVER_GAME_ID } from './games'
+import { votePhone } from '../games/live-vote/phone'
+import { undercoverPhone } from '../games/undercover/phone'
+import {
+  BULLS_AND_COWS_GAME_ID,
+  CARD_DEALER_GAME_ID,
+  LIVE_VOTE_GAME_ID,
+  UNDERCOVER_GAME_ID,
+} from './games'
 import { registerHostRoom } from './hostRoom'
 import { deliverPhoneAction, type PhoneSession } from './phonePlay'
 import { claimRosterMember, createInitialRosterState } from './roomRoster'
@@ -49,6 +57,20 @@ describe('phone play, host side', () => {
     ]) {
       expect(receive(CARD_DEALER_GAME_ID, 'c1', action)).not.toHaveBeenCalled()
     }
+  })
+
+  it.each([
+    [BULLS_AND_COWS_GAME_ID, racePhone, { guess: '1234' }, { guess: 1234 }],
+    [LIVE_VOTE_GAME_ID, votePhone, { roundId: 1, optionIndex: 0 }, { roundId: 1 }],
+    [UNDERCOVER_GAME_ID, undercoverPhone, { type: 'ack' }, { type: 'vote', targetId: 'm2' }],
+  ])('%s checks its own actions', (gameId, play, valid, malformed) => {
+    const listener = vi.fn()
+    const stop = play.subscribeActions(listener)
+    deliverPhoneAction(roster, { gameId, clientId: 'c1', action: malformed })
+    expect(listener).not.toHaveBeenCalled()
+    deliverPhoneAction(roster, { gameId, clientId: 'c1', action: valid })
+    expect(listener).toHaveBeenCalledOnce()
+    stop()
   })
 
   it('sends private content through the open room', () => {

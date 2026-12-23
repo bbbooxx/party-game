@@ -22,6 +22,7 @@ import {
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
+import { getHostRoom, subscribeHostRoster } from '../../platform/hostRoom'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { SwitchTrack } from '../../platform/SwitchTrack'
@@ -36,7 +37,7 @@ import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { LiveVoteStage } from './components/LiveVoteStage'
 import { QuestionBankList } from './components/QuestionBankList'
-import { getVoteHostBridge, subscribeVoteRoomOpened } from './bridge'
+import { votePhone } from './phone'
 import {
   loadQuestionBankText,
   MAX_OPTION_LENGTH,
@@ -50,7 +51,9 @@ import type {
   QuizAward,
   QuizMode,
   QuizOption,
+  QuizPlayer,
   QuizQuestion,
+  VoteAction,
   VoterRecord,
 } from './types'
 import { CollapsibleCard } from '../../platform/CollapsibleCard'
@@ -109,6 +112,14 @@ const FIELD_STYLE = {
   borderColor: PAPER_THEME.frameInnerGold,
   color: PAPER_THEME.inkDefault,
 }
+
+/** Members who have joined with a phone; empty without a room */
+function getPlayers(): (QuizPlayer & { memberId: string })[] {
+  return (getHostRoom()?.getRoster()?.members ?? []).flatMap((m) =>
+    m.claimedByClientId ? [{ memberId: m.id, clientId: m.claimedByClientId, name: m.name }] : [],
+  )
+}
+
 export function LiveVoteApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: LiveVoteAppProps) {
@@ -205,6 +216,33 @@ export function LiveVoteApp({
     }
   }, [])
 
+  /** From a phone in the room, or from the projector window of this computer without a room */
+  const castVote = useCallback(
+    (clientId: string, name: string, { roundId, optionIndex }: VoteAction) => {
+      const current = stageStateRef.current
+      if (current.mode !== 'voting' || current.roundId !== roundId) return
+      if (
+        deadlineRef.current !== null &&
+        Date.now() > deadlineRef.current + LATE_VOTE_GRACE_MS
+      ) {
+        return
+      }
+      // Players who are out may still join plain polls
+      if (current.hasAnswer && current.eliminatedIds?.includes(clientId)) return
+      const nextVotes = recordClientVote(
+        votesByClientRef.current,
+        clientId,
+        name,
+        optionIndex,
+        current.options.length,
+      )
+      votesByClientRef.current = nextVotes
+      const totalVotes = Object.keys(nextVotes).length
+      if (totalVotes !== current.totalVotes) broadcastState({ ...current, totalVotes })
+    },
+    [broadcastState],
+  )
+
   useEffect(() => {
     const channel = createSyncChannel<LiveVoteProjectorState>(channelName)
     channelRef.current = channel
@@ -225,33 +263,7 @@ export function LiveVoteApp({
           })
         }
       } else if (message.type === 'VOTE_CAST') {
-        const current = stageStateRef.current
-        if (current.mode !== 'voting' || current.roundId !== message.roundId) {
-          return
-        }
-        if (
-          deadlineRef.current !== null &&
-          Date.now() > deadlineRef.current + LATE_VOTE_GRACE_MS
-        ) {
-          return
-        }
-        // Players who are out may still join plain polls
-        if (current.hasAnswer && current.eliminatedIds?.includes(message.clientId)) return
-        const nextVotes = recordClientVote(
-          votesByClientRef.current,
-          message.clientId,
-          message.name,
-          message.optionIndex,
-          current.options.length,
-        )
-        votesByClientRef.current = nextVotes
-        const totalVotes = Object.keys(nextVotes).length
-        if (totalVotes !== current.totalVotes) {
-          broadcastState({
-            ...current,
-            totalVotes,
-          })
-        }
+        castVote(message.clientId, message.name, message)
       }
     })
     return () => {
@@ -261,7 +273,15 @@ export function LiveVoteApp({
         channelRef.current = null
       }
     }
-  }, [broadcastState, channelName])
+  }, [castVote, channelName])
+
+  useEffect(
+    () =>
+      votePhone.subscribeActions(({ member, clientId, action }) =>
+        castVote(clientId, member.name, action),
+      ),
+    [castVote],
+  )
 
   const timedRoundId =
     stageState.mode === 'voting' && stageState.remainingSeconds !== undefined
@@ -296,9 +316,14 @@ export function LiveVoteApp({
     matchIdsRef.current = new Set()
   }, [])
 
+  // A new room is a new match: nobody carries an elimination into it
+  const hasRoomRef = useRef(Boolean(getHostRoom()?.getRoster()))
   useEffect(
     () =>
-      subscribeVoteRoomOpened(() => {
+      subscribeHostRoster((roster) => {
+        const isOpened = roster !== null && !hasRoomRef.current
+        hasRoomRef.current = roster !== null
+        if (!isOpened) return
         resetElimination()
         openedWithRef.current = new Set()
         const current = stageStateRef.current
@@ -367,7 +392,7 @@ export function LiveVoteApp({
     votesByClientRef.current = {}
     correctIndicesRef.current = getCorrectIndices(cleanedOptions)
     openedWithRef.current = new Set(
-      (getVoteHostBridge()?.getPlayers() ?? []).map((p) => p.clientId),
+      getPlayers().map((p) => p.clientId),
     )
     for (const id of openedWithRef.current) matchIdsRef.current.add(id)
     const limitMs = answerSeconds > 0 ? answerSeconds * 1000 : null
@@ -396,7 +421,7 @@ export function LiveVoteApp({
       votesByClientRef.current,
       correctIndicesRef.current,
     )
-    const players = getVoteHostBridge()?.getPlayers() ?? []
+    const players = getPlayers()
     for (const p of players) matchIdsRef.current.add(p.clientId)
     const awards = computeAwards(
       players,
@@ -433,7 +458,12 @@ export function LiveVoteApp({
         ),
       )
     }
-    if (awards.length > 0) getVoteHostBridge()?.awardPoints(awards)
+    getHostRoom()?.applyRosterCommands(
+      awards.flatMap(({ clientId, points: delta }) => {
+        const memberId = players.find((p) => p.clientId === clientId)?.memberId
+        return memberId ? [{ action: 'adjust_member_score' as const, memberId, delta }] : []
+      }),
+    )
     // Load the next question now, so a scored question cannot be opened again
     setDoneIndices((prev) => new Set(prev).add(bankIndex))
     loadQuestion(bank, bankIndex + 1)

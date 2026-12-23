@@ -5,6 +5,12 @@ export interface VoterRecord {
   seq: number
 }
 
+/** Phone → host. */
+export interface VoteAction {
+  roundId: number
+  optionIndex: number
+}
+
 export interface VoteTallyResult {
   counts: number[]
   percentages: number[]

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import {
@@ -14,6 +14,7 @@ import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useViewerContext } from '../../platform/ViewerContext'
 import { LiveVoteStage } from './components/LiveVoteStage'
+import { votePhone } from './phone'
 import type { LiveVoteProjectorState } from './types'
 
 export interface LiveVoteProjectorProps {
@@ -29,6 +30,7 @@ export function LiveVoteProjector({
     () => initialState ?? { mode: 'standby' },
   )
   const viewerCtx = useViewerContext()
+  const phone = votePhone.usePhone()
   // The big screen shares this browser's client id with a player tab, so it must stay neutral
   const isScreen = viewerCtx?.isScreen ?? false
   const [fallbackName] = useState<string>(loadSavedNickname)
@@ -68,23 +70,25 @@ export function LiveVoteProjector({
     }
   }, [channelName])
 
-  const handleCastVote = useCallback(
-    (optionIndex: number) => {
-      if (projectorState.mode !== 'voting') return
-      const cleanName = voterName.trim()
-      if (!cleanName) return
-      setVotedRound({ roundId: projectorState.roundId, optionIndex })
-      channelRef.current?.postMessage({
-        type: 'VOTE_CAST',
-        gameId: LIVE_VOTE_GAME_ID,
-        clientId,
-        name: cleanName,
-        roundId: projectorState.roundId,
-        optionIndex,
-      })
-    },
-    [clientId, projectorState, voterName],
-  )
+  const handleCastVote = (optionIndex: number) => {
+    if (projectorState.mode !== 'voting') return
+    const cleanName = voterName.trim()
+    if (!cleanName) return
+    setVotedRound({ roundId: projectorState.roundId, optionIndex })
+    if (phone) {
+      phone.send({ roundId: projectorState.roundId, optionIndex })
+      return
+    }
+    // Without a room, this window votes straight to the host page of the same browser
+    channelRef.current?.postMessage({
+      type: 'VOTE_CAST',
+      gameId: LIVE_VOTE_GAME_ID,
+      clientId,
+      name: cleanName,
+      roundId: projectorState.roundId,
+      optionIndex,
+    })
+  }
 
   const selectedOptionIndex =
     projectorState.mode !== 'standby' &&

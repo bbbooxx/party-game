@@ -1,6 +1,5 @@
 import { QrCode } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
@@ -490,15 +489,6 @@ function ProjectorRouter({
       // a child projector's PROJECTOR_READY once over Supabase cannot echo back.
       if (message.type === 'PROJECTOR_READY') {
         transport.send({ kind: 'game_sync', message })
-      } else if (message.type === 'VOTE_CAST') {
-        transport.send({
-          kind: 'vote_cast',
-          gameId: message.gameId,
-          clientId: message.clientId,
-          name: message.name,
-          roundId: message.roundId,
-          optionIndex: message.optionIndex,
-        })
       }
     })
 
@@ -912,23 +902,7 @@ function App({
         })
       },
     })
-    registerVoteHostBridge({
-      getPlayers: () =>
-        (rosterRef.current?.members ?? []).flatMap((m) =>
-          m.claimedByClientId ? [{ clientId: m.claimedByClientId, name: m.name }] : [],
-        ),
-      awardPoints: (awards) => {
-        const roster = rosterRef.current
-        if (!roster) return
-        const next = awards.reduce((state, award) => {
-          const member = roster.members.find((m) => m.claimedByClientId === award.clientId)
-          return member ? adjustMemberScore(state, member.id, award.points) : state
-        }, roster)
-        if (next !== roster) broadcastRoster(next)
-      },
-    })
     return () => {
-      registerVoteHostBridge(null)
       registerHostRoom(null)
     }
   }, [broadcastRoster, viewMode])
@@ -963,7 +937,6 @@ function App({
       roomTransportRef.current = transport
       rosterRef.current = initialRoster
       emitHostRoster(initialRoster)
-      emitVoteRoomOpened()
       setHostRoomId(nextRoomId)
       setBuzzEntries([])
       setRoomStatus('connecting')
@@ -1091,15 +1064,6 @@ function App({
               count: next.length,
             })
           }
-        } else if (msg.kind === 'vote_cast') {
-          syncChannelRef.current?.postMessage({
-            type: 'VOTE_CAST',
-            gameId: msg.gameId,
-            clientId: msg.clientId,
-            name: msg.name,
-            roundId: msg.roundId,
-            optionIndex: msg.optionIndex,
-          })
         } else if (msg.kind === 'phone_action') {
           deliverPhoneAction(rosterRef.current, msg)
         }

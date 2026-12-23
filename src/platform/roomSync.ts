@@ -72,14 +72,6 @@ export type RoomMessage =
       hostToken: string
     }
   | {
-      kind: 'vote_cast'
-      gameId: string
-      clientId: string
-      name: string
-      roundId: number
-      optionIndex: number
-    }
-  | {
       kind: 'roster_request'
     }
   | {
@@ -332,15 +324,6 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   }
   if (record.kind === 'reset_buzz' || record.kind === 'room_closed') {
     return typeof record.hostToken === 'string'
-  }
-  if (record.kind === 'vote_cast') {
-    return (
-      typeof record.gameId === 'string' &&
-      typeof record.clientId === 'string' &&
-      typeof record.name === 'string' &&
-      typeof record.roundId === 'number' &&
-      typeof record.optionIndex === 'number'
-    )
   }
   if (record.kind === 'roster_request') {
     return true
