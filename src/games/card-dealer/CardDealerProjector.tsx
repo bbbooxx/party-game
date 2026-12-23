@@ -3,10 +3,10 @@ import { FullscreenButton } from '../../platform/FullscreenButton'
 import { CARD_DEALER_GAME_ID } from '../../platform/games'
 import { createSyncChannel, DEFAULT_SYNC_CHANNEL_NAME } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
-import { useViewerContext } from '../../platform/ViewerContext'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { CardDealerStage } from './components/CardDealerStage'
-import { STANDBY_STATE } from './engine'
+import { isPicking, STANDBY_STATE } from './engine'
+import { cardPhone } from './phone'
 import type { CardProjectorState } from './types'
 
 export function CardDealerProjector({
@@ -17,7 +17,11 @@ export function CardDealerProjector({
   initialState?: CardProjectorState | null
 }) {
   const [state, setState] = useState<CardProjectorState>(() => initialState ?? STANDBY_STATE)
-  const onPickPile = useViewerContext()?.onPickPile
+  const phone = cardPhone.usePhone()
+  const onPickPile =
+    phone && isPicking(state, phone.member.id)
+      ? (pile: number) => phone.send({ type: 'pick', pile, dealId: state.dealId })
+      : undefined
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {

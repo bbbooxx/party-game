@@ -2,16 +2,34 @@ import { Plus } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { ActionButton } from '../../../platform/ActionButton'
 import { PAPER_THEME } from '../../../platform/theme'
-import { DOUBLE_CLICK_MS, getCardLabel, MAX_HAND_SIZE } from '../engine'
-import type { CardAction, CardProjectorState, HandCard } from '../types'
+import { DOUBLE_CLICK_MS, getCardLabel, isPicking, MAX_HAND_SIZE } from '../engine'
+import { cardPhone } from '../phone'
+import type { CardMove, CardProjectorState, HandCard } from '../types'
 import { PlayingCard } from './PlayingCard'
 
 function toggle(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
 }
 
-/** Audience phone panel for 發牌員: look at the own hand, draw and reveal. */
-export function CardDealerViewerPanel({
+export function CardDealerPhonePanel({ state }: { state: CardProjectorState }) {
+  const phone = cardPhone.usePhone()
+  // While this phone still has to pick, it taps the stage and needs no panel
+  if (!phone || state.phase === 'lobby' || isPicking(state, phone.member.id)) return null
+  const { dealId } = state
+  return (
+    <HandPanel
+      // A new deal, or looking being switched off and on, turns every card face down again
+      key={`${dealId}-${state.canPeek}`}
+      state={state}
+      memberId={phone.member.id}
+      hand={phone.content?.dealId === dealId ? phone.content.cards : null}
+      onAction={(move) => phone.send({ ...move, dealId })}
+    />
+  )
+}
+
+/** Look at the own hand, draw and reveal. */
+function HandPanel({
   state,
   memberId,
   hand,
@@ -21,7 +39,7 @@ export function CardDealerViewerPanel({
   memberId: string
   /** This phone's own cards (null until synced). */
   hand: HandCard[] | null
-  onAction: (action: CardAction) => void
+  onAction: (action: CardMove) => void
 }) {
   const [openIds, setOpenIds] = useState<string[]>([])
   /** Revealing cannot be undone, so it has its own mode; a normal tap only turns the card. */
@@ -57,7 +75,7 @@ export function CardDealerViewerPanel({
     // 全部攤牌 by the host ends selecting, also for cards that arrive later
     if (selection && hiddenIds.length === 0) setSelection(null)
     const selectedIds = selection?.filter((id) => hiddenIds.includes(id)) ?? null
-    const send = (action: CardAction) => {
+    const send = (action: CardMove) => {
       lastSentAtRef.current = Date.now()
       onAction(action)
     }

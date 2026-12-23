@@ -7,6 +7,7 @@ import { BullsAndCowsProjector } from '../games/bulls-and-cows/BullsAndCowsProje
 import type { BullsAndCowsProjectorState } from '../games/bulls-and-cows/types'
 import { CardDealerApp } from '../games/card-dealer/CardDealerApp'
 import { CardDealerProjector } from '../games/card-dealer/CardDealerProjector'
+import { CardDealerPhonePanel } from '../games/card-dealer/components/CardDealerPhonePanel'
 import type { CardProjectorState } from '../games/card-dealer/types'
 import { EnglishScrambleApp } from '../games/english-scramble/EnglishScrambleApp'
 import { EnglishScrambleProjector } from '../games/english-scramble/EnglishScrambleProjector'
@@ -46,6 +47,8 @@ import {
 export interface RegisteredGame {
   renderHost: (channelName: string) => ReactNode
   renderProjector: (channelName: string, initialState: unknown) => ReactNode
+  /** Phone panel below the stage, for games with phone play; it may render nothing */
+  renderPhonePanel?: (state: unknown) => ReactNode
 }
 
 const REGISTRY: Record<PartyGameId, RegisteredGame> = {
@@ -166,6 +169,7 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         initialState={(initialState as CardProjectorState | undefined) ?? null}
       />
     ),
+    renderPhonePanel: (state) => <CardDealerPhonePanel state={state as CardProjectorState} />,
   },
 }
 

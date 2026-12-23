@@ -10,13 +10,6 @@ import type {
   BullsAndCowsProjectorState,
   GuessEntry,
 } from './games/bulls-and-cows/types'
-import { emitCardAction } from './games/card-dealer/bridge'
-import { CardDealerViewerPanel } from './games/card-dealer/components/CardDealerViewerPanel'
-import type {
-  CardAction,
-  CardProjectorState,
-  HandCard,
-} from './games/card-dealer/types'
 import { emitUcAction } from './games/undercover/bridge'
 import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
 import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
@@ -29,7 +22,6 @@ import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import {
   BULLS_AND_COWS_GAME_ID,
-  CARD_DEALER_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
   UNDERCOVER_GAME_ID,
@@ -40,6 +32,7 @@ import {
   emitRoomSyncRequest,
   registerHostRoom,
 } from './platform/hostRoom'
+import { deliverPhoneAction } from './platform/phonePlay'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
@@ -435,11 +428,12 @@ function ProjectorRouter({
     dealId: number
     assignment: UcAssignment | null
   }>({ dealId: 0, assignment: null })
-  const [cardHand, setCardHand] = useState<{
-    dealId: number
+  /** This member's own private content; what the others received is never kept */
+  const [received, setReceived] = useState<{
+    gameId: string
     memberId: string | null
-    cards: HandCard[] | null
-  }>({ dealId: 0, memberId: null, cards: null })
+    content: unknown
+  } | null>(null)
   const [clientId] = useState<string>(getOrCreateClientId)
   const isScreenView = resolveIsScreenView()
   // Isolate room viewer/screen BroadcastChannel from the Host's default channel
@@ -657,14 +651,10 @@ function ProjectorRouter({
           dealId: msg.dealId,
           assignment: ownId ? (msg.assignments[ownId] ?? null) : null,
         })
-      } else if (msg.kind === 'card_hand_sync') {
-        // Same rule: never keep another player's hand
+      } else if (msg.kind === 'private_content') {
         const ownId = claimedMemberIdRef.current
-        setCardHand({
-          dealId: msg.dealId,
-          memberId: ownId,
-          cards: ownId ? (msg.hands[ownId] ?? null) : null,
-        })
+        const own = msg.deliveries.find((d) => ownId && d.memberIds.includes(ownId))
+        setReceived({ gameId: msg.gameId, memberId: ownId, content: own?.content ?? null })
       }
     })
 
@@ -791,9 +781,9 @@ function ProjectorRouter({
     [clientId],
   )
 
-  const handleCardAction = useCallback(
-    (dealId: number, action: CardAction) => {
-      transportRef.current?.send({ kind: 'card_action', clientId, dealId, action })
+  const sendAction = useCallback(
+    (gameId: string, action: unknown) => {
+      transportRef.current?.send({ kind: 'phone_action', gameId, clientId, action })
     },
     [clientId],
   )
@@ -828,37 +818,30 @@ function ProjectorRouter({
       (ucState.phase !== 'lobby' || ucState.entry) &&
       claimedMember,
   )
-  const cardState =
-    projectedGameId === CARD_DEALER_GAME_ID
-      ? ((lastStateByGame[CARD_DEALER_GAME_ID] as CardProjectorState | undefined) ?? null)
-      : null
-  const showCardPanel = Boolean(
-    !isScreenView &&
-      !roster?.showPodium &&
-      (!roster?.draw || roster.draw.phase === 'idle') &&
-      cardState &&
-      cardState.phase !== 'lobby' &&
-      claimedMember,
-  )
-  /** While this phone still has to pick, it taps the stage and needs no panel. */
-  const pickingDealId =
-    showCardPanel &&
-    cardState?.phase === 'picking' &&
-    cardState.players.some((p) => p.id === claimedMember?.id) &&
-    !cardState.piles.some((p) => p.ownerId === claimedMember?.id)
-      ? cardState.dealId
-      : null
   const viewerContextValue = useMemo(
     () => ({
       nickname: effectiveNickname,
       setNickname: handleViewerNicknameChange,
       isScreen: isScreenView,
-      onPickPile:
-        pickingDealId === null
-          ? undefined
-          : (pile: number) => handleCardAction(pickingDealId, { type: 'pick', pile }),
+      phone:
+        claimedMember && !isScreenView
+          ? {
+              member: claimedMember,
+              teamsEnabled: roster?.teamsEnabled ?? false,
+              received: received?.memberId === claimedMember.id ? received : null,
+              sendAction,
+            }
+          : null,
     }),
-    [effectiveNickname, handleViewerNicknameChange, isScreenView, pickingDealId, handleCardAction],
+    [
+      claimedMember,
+      effectiveNickname,
+      handleViewerNicknameChange,
+      isScreenView,
+      received,
+      roster?.teamsEnabled,
+      sendAction,
+    ],
   )
   const bacTeamSolved = Boolean(
     claimedMember?.teamId &&
@@ -892,6 +875,11 @@ function ProjectorRouter({
   }
 
   const isDrawActive = Boolean(roster?.draw && roster.draw.phase !== 'idle')
+  const projectedState = lastStateByGame[projectedGameId]
+  const renderPhonePanel = () =>
+    !isScreenView && claimedMember && !roster?.showPodium && !isDrawActive && projectedState
+      ? getRegisteredGame(projectedGameId).renderPhonePanel?.(projectedState)
+      : null
 
   // Require identity gate when connected to a room whose host sent a roster snapshot,
   // except on pure screen projector view or while host is actively projecting podium/draw.
@@ -970,20 +958,7 @@ function ProjectorRouter({
             onGuess={handleUcGuess}
           />
         )}
-        {showCardPanel && pickingDealId === null && cardState && claimedMember && (
-          <CardDealerViewerPanel
-            // A new deal, or looking being switched off and on, turns every card face down again
-            key={`${cardState.dealId}-${cardState.canPeek}`}
-            state={cardState}
-            memberId={claimedMember.id}
-            hand={
-              cardHand.dealId === cardState.dealId && cardHand.memberId === claimedMember.id
-                ? cardHand.cards
-                : null
-            }
-            onAction={(action) => handleCardAction(cardState.dealId, action)}
-          />
-        )}
+        {renderPhonePanel()}
         {!isScreenView &&
           !roster?.showPodium &&
           (!roster?.draw || roster.draw.phase === 'idle') && (
@@ -1116,7 +1091,15 @@ function App({
         if (!rosterRef.current || commands.length === 0) return
         broadcastRoster(commands.reduce(applyRosterCommand, rosterRef.current))
       },
-      sendPrivate: (message) => {
+      sendPrivate: (gameId, deliveries) => {
+        roomTransportRef.current?.send({
+          kind: 'private_content',
+          hostToken: hostTokenRef.current,
+          gameId,
+          deliveries,
+        })
+      },
+      sendLegacyPrivate: (message) => {
         roomTransportRef.current?.send({ ...message, hostToken: hostTokenRef.current })
       },
     })
@@ -1326,8 +1309,8 @@ function App({
           })
         } else if (msg.kind === 'uc_whiteboard_guess') {
           emitUcAction({ type: 'guess', clientId: msg.clientId, guess: msg.guess })
-        } else if (msg.kind === 'card_action') {
-          emitCardAction({ clientId: msg.clientId, dealId: msg.dealId, action: msg.action })
+        } else if (msg.kind === 'phone_action') {
+          deliverPhoneAction(rosterRef.current, msg)
         }
       })
     },

@@ -1,7 +1,7 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { GuessEntry } from '../games/bulls-and-cows/types'
-import type { CardAction, CardHandSync } from '../games/card-dealer/types'
 import type { UcAssignment } from '../games/undercover/types'
+import type { PrivateDelivery } from './phonePlay'
 import type {
   DrawScope,
   PodiumViewMode,
@@ -139,8 +139,15 @@ export type RoomMessage =
   | { kind: 'uc_signup'; clientId: string; joined: boolean }
   | { kind: 'uc_vote'; clientId: string; targetId: string; voteRound: number }
   | { kind: 'uc_whiteboard_guess'; clientId: string; guess: string }
-  | ({ kind: 'card_hand_sync'; hostToken: string } & CardHandSync)
-  | { kind: 'card_action'; clientId: string; dealId: number; action: CardAction }
+  /** The payload belongs to the game, which validates it itself (see `definePhonePlay`). */
+  | { kind: 'phone_action'; gameId: string; clientId: string; action: unknown }
+  /** Goes to the whole room; each phone keeps only its own entry. */
+  | {
+      kind: 'private_content'
+      hostToken: string
+      gameId: string
+      deliveries: PrivateDelivery[]
+    }
 
 export interface BuzzEntry {
   clientId: string
@@ -330,16 +337,10 @@ export function hasSupabaseConfig(): boolean {
   return readSupabaseEnv() !== null
 }
 
-function isCardAction(value: unknown): value is CardAction {
+function isPrivateDelivery(value: unknown): value is PrivateDelivery {
   if (!value || typeof value !== 'object') return false
-  const action = value as Record<string, unknown>
-  if (action.type === 'pick') return Number.isInteger(action.pile)
-  if (action.type === 'draw') return Number.isInteger(action.have)
-  return (
-    action.type === 'reveal' &&
-    Array.isArray(action.cardIds) &&
-    action.cardIds.every((id) => typeof id === 'string')
-  )
+  const { memberIds } = value as Record<string, unknown>
+  return Array.isArray(memberIds) && 'content' in value
 }
 
 export function isRoomMessage(value: unknown): value is RoomMessage {
@@ -431,18 +432,19 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   if (record.kind === 'uc_whiteboard_guess') {
     return typeof record.clientId === 'string' && typeof record.guess === 'string'
   }
-  if (record.kind === 'card_hand_sync') {
+  if (record.kind === 'phone_action') {
     return (
-      typeof record.hostToken === 'string' &&
-      typeof record.dealId === 'number' &&
-      Boolean(record.hands && typeof record.hands === 'object')
+      typeof record.gameId === 'string' &&
+      typeof record.clientId === 'string' &&
+      'action' in record
     )
   }
-  if (record.kind === 'card_action') {
+  if (record.kind === 'private_content') {
     return (
-      typeof record.clientId === 'string' &&
-      typeof record.dealId === 'number' &&
-      isCardAction(record.action)
+      typeof record.hostToken === 'string' &&
+      typeof record.gameId === 'string' &&
+      Array.isArray(record.deliveries) &&
+      record.deliveries.every(isPrivateDelivery)
     )
   }
   return false
@@ -665,7 +667,8 @@ export function createMockRoomHub(): {
       const peer = {
         role,
         deliver(msg: RoomMessage) {
-          if (closed) return
+          // Same check as the real transport, so a kind missing from isRoomMessage fails tests too
+          if (closed || !isRoomMessage(msg)) return
           for (const listener of listeners) {
             listener(msg)
           }

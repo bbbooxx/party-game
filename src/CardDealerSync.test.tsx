@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { CardDealerStage } from './games/card-dealer/components/CardDealerStage'
 import { deal, DEFAULT_CARD_CONFIG, pickPile, toPublicState } from './games/card-dealer/engine'
-import type { CardAction } from './games/card-dealer/types'
+import { CARD_DEALER_GAME_ID } from './platform/games'
+import type { CardHand, CardMove } from './games/card-dealer/types'
 import {
   createMockRoomHub,
-  isRoomMessage,
   type RoomMessage,
   type RoomPeerRole,
 } from './platform/roomSync'
@@ -31,7 +31,7 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-type HandMessage = Extract<RoomMessage, { kind: 'card_hand_sync' }>
+type PrivateMessage = Extract<RoomMessage, { kind: 'private_content' }>
 
 /** One real phone (阿明) plus one driven by raw messages (小美). */
 async function setup(presetNames = '') {
@@ -76,15 +76,28 @@ async function setup(presetNames = '') {
   const received: RoomMessage[] = []
   transport.subscribe((m) => received.push(m))
   const send = (message: RoomMessage) => act(() => void transport.send(message))
-  const lastHands = () =>
-    received.filter((m): m is HandMessage => m.kind === 'card_hand_sync').at(-1)!
+  const lastHands = () => {
+    const { deliveries } = received
+      .filter((m): m is PrivateMessage => m.kind === 'private_content')
+      .at(-1)!
+    const contents = deliveries.map((d) => [d.memberIds[0], d.content as CardHand] as const)
+    return {
+      dealId: contents[0][1].dealId,
+      hands: Object.fromEntries(contents.map(([id, hand]) => [id, hand.cards])),
+    }
+  }
   const roster = () =>
     received
       .filter((m): m is Extract<RoomMessage, { kind: 'roster_sync' }> => m.kind === 'roster_sync')
       .at(-1)!.roster
   const publicTraffic = () => JSON.stringify(received.filter((m) => m.kind === 'game_sync'))
-  const act2 = (action: CardAction, dealId = lastHands().dealId) =>
-    send({ kind: 'card_action', clientId: 'f1', dealId, action })
+  const act2 = (move: CardMove, dealId = lastHands().dealId) =>
+    send({
+      kind: 'phone_action',
+      gameId: CARD_DEALER_GAME_ID,
+      clientId: 'f1',
+      action: { ...move, dealId },
+    })
   return { user, host, viewer, send, received, lastHands, roster, publicTraffic, act2 }
 }
 
@@ -377,13 +390,5 @@ describe('發牌員 room flow', () => {
     await user.click(dialog.getByRole('button', { name: '關閉房間' }))
     await user.click(dialog.getByRole('button', { name: '確定關閉' }))
     expect(host.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
-  })
-
-  it('rejects malformed phone messages', () => {
-    const message = (action: unknown) => ({ kind: 'card_action', clientId: 'x', dealId: 1, action })
-    expect(isRoomMessage(message({ type: 'pick', pile: 0 }))).toBe(true)
-    expect(isRoomMessage(message({ type: 'pick', pile: 'a' }))).toBe(false)
-    expect(isRoomMessage(message({ type: 'reveal', cardIds: [1] }))).toBe(false)
-    expect(isRoomMessage(message(null))).toBe(false)
   })
 })

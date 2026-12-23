@@ -78,14 +78,16 @@ export interface CardProjectorState {
 }
 
 /** Phone → host. Every action carries the deal it belongs to. */
-export type CardAction =
+export type CardAction = { dealId: number } & CardMove
+
+export type CardMove =
   | { type: 'pick'; pile: number }
   /** `have`: cards in hand when tapped, so a double tap draws once */
   | { type: 'draw'; have: number }
   | { type: 'reveal'; cardIds: string[] }
 
-export interface CardHandSync {
+/** Host → one player. */
+export interface CardHand {
   dealId: number
-  /** Keyed by roster member id; each phone keeps only its own entry. */
-  hands: Record<string, HandCard[]>
+  cards: HandCard[]
 }

@@ -23,7 +23,6 @@ import { ToggleRow } from '../../platform/ToggleRow'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
-import { subscribeCardAction } from './bridge'
 import { CardDealerStage } from './components/CardDealerStage'
 import { PlayingCard } from './components/PlayingCard'
 import {
@@ -53,6 +52,7 @@ import {
   toHands,
   toPublicState,
 } from './engine'
+import { cardPhone } from './phone'
 import type { CardCandidate, CardConfig, CardGameState, CardProjectorState } from './types'
 
 const CARD_CLASS = 'flex w-full flex-col gap-3 rounded-2xl border p-4 shadow-sm'
@@ -177,11 +177,10 @@ export function CardDealerApp({
   const { dealId, players } = game
   const sendHands = useCallback(() => {
     if (players.length === 0) return
-    getHostRoom()?.sendPrivate({
-      kind: 'card_hand_sync',
-      dealId,
-      hands: toHands(players, canPeek),
-    })
+    const hands = toHands(players, canPeek)
+    cardPhone.sendPrivate(
+      players.map((p) => ({ memberIds: [p.id], content: { dealId, cards: hands[p.id] } })),
+    )
   }, [canPeek, dealId, players])
   useEffect(() => {
     sendHands()
@@ -190,10 +189,10 @@ export function CardDealerApp({
 
   useEffect(
     () =>
-      subscribeCardAction(({ clientId, dealId: actionDealId, action }) => {
+      cardPhone.subscribeActions(({ member, clientId, action }) => {
         commit((s) => {
-          const player = s.players.find((p) => p.clientId === clientId)
-          if (!player || actionDealId !== s.dealId) return s
+          const player = s.players.find((p) => p.id === member.id && p.clientId === clientId)
+          if (!player || action.dealId !== s.dealId) return s
           if (action.type === 'pick') return pickPile(s, player.id, action.pile)
           if (action.type === 'draw') return drawCard(s, player.id, action.have, drawLimit)
           return revealCards(s, player.id, action.cardIds)

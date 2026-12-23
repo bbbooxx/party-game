@@ -296,7 +296,7 @@ export function UndercoverApp({
   const sendDealSync = useCallback(() => {
     const current = gameRef.current
     if (current.dealId === 0 || current.phase === 'lobby') return
-    getHostRoom()?.sendPrivate({
+    getHostRoom()?.sendLegacyPrivate({
       kind: 'uc_deal_sync',
       dealId: current.dealId,
       assignments: toAssignments(current),

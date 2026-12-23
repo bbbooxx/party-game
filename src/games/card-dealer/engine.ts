@@ -318,5 +318,14 @@ export function toHands(
   )
 }
 
+/** Whether this member still has to choose a pile. */
+export function isPicking(state: CardProjectorState, memberId: string): boolean {
+  return (
+    state.phase === 'picking' &&
+    state.players.some((p) => p.id === memberId) &&
+    !state.piles.some((p) => p.ownerId === memberId)
+  )
+}
+
 /** What the audience sees before a deal and while 同步投影 is off. */
 export const STANDBY_STATE = toPublicState(createLobbyState(), 0, true)
