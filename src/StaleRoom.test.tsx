@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { goHome } from './platform/goHome'
-import { createMockRoomHub, type RoomPeerRole } from './platform/roomSync'
+import { createMockRoomHub, type RoomPeerRole, type RoomStatus } from './platform/roomSync'
 import { createInitialRosterState } from './platform/roomRoster'
 import { fakePopup } from './test/fakePopup'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
@@ -97,6 +97,58 @@ describe('stale room link', () => {
     const host = hub.connect('host')
     act(() => void hostReply(host))
     expect(screen.getByRole('button', { name: '加入房間' })).toBeEnabled()
+    await advance(20000)
+    expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
+    expect(goHome).not.toHaveBeenCalled()
+  })
+
+  // A viewer whose own connection drops and comes back
+  async function reconnectAfterDrop(isHostAlive: boolean) {
+    vi.useFakeTimers()
+    const hub = createMockRoomHub()
+    const host = hub.connect('host')
+    let setStatus: (status: RoomStatus) => void = () => {}
+    render(
+      <App
+        mode="projector"
+        channelName="stale-room"
+        roomId="OLD123"
+        createRoomTransport={(_id: string, role: RoomPeerRole) => ({
+          ...hub.connect(role),
+          onStatusChange: (listener) => {
+            setStatus = (status) => listener(status, 1)
+            listener('connected', 1)
+            return () => {}
+          },
+        })}
+      />,
+    )
+    act(() => void hostReply(host))
+    await advance(20000)
+    expect(goHome).not.toHaveBeenCalled()
+
+    act(() => setStatus('error'))
+    await advance(20000)
+    expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
+
+    if (isHostAlive) {
+      host.subscribe((msg) => {
+        if (msg.kind === 'roster_request') hostReply(host)
+      })
+    }
+    act(() => setStatus('connected'))
+    await advance(6100)
+  }
+
+  it('checks the host again after reconnecting, in case room_closed was missed', async () => {
+    await reconnectAfterDrop(false)
+    expect(screen.getByRole('region', { name: '找不到房間' })).toBeInTheDocument()
+    await advance(5000)
+    expect(goHome).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays in the room after reconnecting while the host is still there', async () => {
+    await reconnectAfterDrop(true)
     await advance(20000)
     expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
     expect(goHome).not.toHaveBeenCalled()

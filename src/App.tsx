@@ -512,7 +512,7 @@ function ProjectorRouter({
     }
   }, [stageChannelName])
 
-  // Optional remote room bridge when opened via ?room=XXXXXX&mode=projector
+  // Optional remote room bridge when opened via ?room=XXXX&mode=projector
   useEffect(() => {
     if (!roomId) return
     const factory = createRoomTransport ?? createSupabaseRoomTransport
@@ -681,7 +681,9 @@ function ProjectorRouter({
         startSyncWait()
         announceReady()
       } else {
-        // Our own connection is down, which says nothing about the room
+        // Our own connection is down, which says nothing about the room.
+        // We may miss room_closed meanwhile, so check the host again once reconnected.
+        isHostKnown = false
         stopSyncWait()
       }
     })
