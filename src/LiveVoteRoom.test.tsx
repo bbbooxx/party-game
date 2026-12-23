@@ -150,6 +150,33 @@ describe('選我正解 in a room', () => {
     expect(total()).toHaveTextContent('已收 1 票')
   })
 
+  it.each([
+    ['wrong', WRONG, false],
+    ['silent', null, false],
+    ['right', RIGHT, true],
+  ])('淘汰制: changing names before the reveal does not change the outcome (%s)', (_, answer, isIn) => {
+    const { click, join, leave, vote, total, score } = setup()
+    click('淘汰制')
+    join('c1', '小明')
+    join('c2', '阿美')
+    click(/開放投票/)
+    if (answer !== null) vote('c1', 1, answer)
+    vote('c2', 1, RIGHT)
+    leave('c1')
+    join('c1', '小華')
+    click(/截止並揭曉/)
+    expect(score('小明')).toBe(isIn ? 1 : 0)
+    click(/下一題/)
+    click(/開放投票/)
+    vote('c1', 2, RIGHT)
+    expect(total()).toHaveTextContent(`已收 ${isIn ? 1 : 0} 票`)
+    // Going back to the first name changes nothing either
+    leave('c1')
+    join('c1', '小明')
+    vote('c1', 2, RIGHT)
+    expect(total()).toHaveTextContent(`已收 ${isIn ? 1 : 0} 票`)
+  })
+
   it('a new room does not take over the votes of the last one', () => {
     const { click, join, vote, total, openRoom, score } = setup()
     join('c1', '小明')

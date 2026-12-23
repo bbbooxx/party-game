@@ -161,7 +161,7 @@ export function LiveVoteApp({
   const deadlineRef = useRef<number | null>(null)
   /** Time left while 同步投影 is off: nobody can see the question, so the clock stops. */
   const pausedMsRef = useRef<number | null>(null)
-  /** Players in the room at 開放投票; later joiners are not out for staying silent. */
+  /** Phones in the room at 開放投票; later joiners are not out for staying silent. */
   const openedWithRef = useRef<ReadonlySet<string>>(new Set())
   /** Member id → phone of everyone who took part since the last reset. */
   const matchRef = useRef<Map<string, string>>(new Map())
@@ -337,7 +337,6 @@ export function LiveVoteApp({
           match.delete(oldId)
           const { [oldId]: vote, ...others } = votesRef.current
           if (vote) votesRef.current = { ...others, [id]: vote }
-          openedWithRef.current = follow(openedWithRef.current)
         }
       }),
     [broadcastState],
@@ -420,7 +419,7 @@ export function LiveVoteApp({
     votesRef.current = {}
     correctIndicesRef.current = getCorrectIndices(cleanedOptions)
     const players = getPlayers()
-    openedWithRef.current = new Set(players.map((p) => p.id))
+    openedWithRef.current = new Set(players.map((p) => p.clientId))
     for (const p of players) matchRef.current.set(p.id, p.clientId)
     const limitMs = answerSeconds > 0 ? answerSeconds * 1000 : null
     const canStartClock = limitMs !== null && isProjectingRef.current
@@ -457,20 +456,38 @@ export function LiveVoteApp({
       current.points ?? 1,
       current.speedBonus ?? false,
     )
+    // Points belong to a name, but surviving a question belongs to the phone: changing names
+    // between answering and the reveal must neither save nor cost anyone
+    const answers = Object.values(votesRef.current)
     const elimination =
       quizMode === 'elimination' && current.hasAnswer
         ? resolveElimination({
             players,
             eliminatedIds,
-            correctIds: winners,
+            correctIds: players
+              .filter((p) =>
+                answers.some(
+                  (a) =>
+                    a.clientId === p.clientId &&
+                    correctIndicesRef.current.includes(a.optionIndex),
+                ),
+              )
+              .map((p) => p.id),
             lateIds: players
-              .map((p) => p.id)
-              .filter((id) => !openedWithRef.current.has(id) && !votesRef.current[id]),
+              .filter(
+                (p) =>
+                  !openedWithRef.current.has(p.clientId) &&
+                  !answers.some((a) => a.clientId === p.clientId),
+              )
+              .map((p) => p.id),
             matchSize: matchRef.current.size,
           })
         : null
     if (elimination) {
-      const nextOut = new Set([...eliminatedIds, ...elimination.outIds])
+      const outPhones = new Set(elimination.outIds.map((id) => matchRef.current.get(id)))
+      const nextOut = new Set(eliminatedIds)
+      // Every name the phone has used, so going back to one does not help
+      for (const [id, phone] of matchRef.current) if (outPhones.has(phone)) nextOut.add(id)
       setEliminatedIds(nextOut)
       broadcastState(
         buildRevealedState(
