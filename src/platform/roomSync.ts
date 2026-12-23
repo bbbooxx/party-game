@@ -129,6 +129,13 @@ export interface RoomTransport {
   close: () => void
 }
 
+/** Null when Supabase is not configured. */
+export type RoomTransportFactory = (
+  roomId: string,
+  role: RoomPeerRole,
+  presenceKey: string,
+) => RoomTransport | null
+
 export type RoomPeerRole = 'host' | 'viewer' | 'roster' | 'screen'
 
 /** Short enough to read out loud: about 1 million codes, and only rooms open right now can clash. */

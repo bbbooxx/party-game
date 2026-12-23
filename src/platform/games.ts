@@ -80,3 +80,13 @@ export const PARTY_GAMES: readonly PartyGameEntry[] = [
     status: 'active',
   },
 ]
+
+export function isActiveGameId(gameId: string | null | undefined): gameId is string {
+  return PARTY_GAMES.some((game) => game.id === gameId && game.status === 'active')
+}
+
+/** From `?game=`, or the first game. */
+export function resolveInitialGameId(): string {
+  const gameId = new URLSearchParams(window.location.search).get('game')
+  return isActiveGameId(gameId) ? gameId : TEXT_DISASSEMBLE_GAME_ID
+}
