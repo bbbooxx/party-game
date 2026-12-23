@@ -53,7 +53,7 @@ describe('phone play, host side', () => {
 
   it('sends private content through the open room', () => {
     const sendPrivate = vi.fn()
-    registerHostRoom({ getRoster: () => roster, applyRosterCommands: vi.fn(), sendPrivate, sendLegacyPrivate: vi.fn() })
+    registerHostRoom({ getRoster: () => roster, applyRosterCommands: vi.fn(), sendPrivate })
     const deliveries = [{ memberIds: [member.id], content: hand }]
     cardPhone.sendPrivate(deliveries)
     expect(sendPrivate).toHaveBeenCalledExactlyOnceWith(CARD_DEALER_GAME_ID, deliveries)

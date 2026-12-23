@@ -32,7 +32,8 @@ import { ToggleRow } from '../../platform/ToggleRow'
 import { useFullscreen } from '../../platform/useFullscreen'
 import { useProjectorWindow } from '../../platform/useProjectorWindow'
 import { useSpaceShortcut } from '../../platform/useSpaceShortcut'
-import { hasUcPlayed, markUcPlayed, subscribeUcAction } from './bridge'
+import { undercoverPhone } from './phone'
+import { hasUcPlayed, markUcPlayed } from './playedMembers'
 import { RepresentativeCard } from './components/RepresentativeCard'
 import { UndercoverStage } from './components/UndercoverStage'
 import {
@@ -42,6 +43,7 @@ import {
   dealGame,
   eliminateManually,
   finishGame,
+  followRejoinedPlayers,
   getDealBlocker,
   judgeWhiteboardGuess,
   reshuffleSpeakingOrder,
@@ -228,6 +230,8 @@ export function UndercoverApp({
       subscribeHostRoster((next) => {
         setRoster(next)
         if (next) {
+          const memberIds = next.members.map((m) => m.id)
+          commit((s) => followRejoinedPlayers(s, memberIds, toCandidates(next)))
           setSignupClientIds((prev) =>
             prev.filter((id) => next.members.some((m) => m.claimedByClientId === id)),
           )
@@ -237,7 +241,7 @@ export function UndercoverApp({
           isScoredRef.current = false
         }
       }),
-    [resetReps],
+    [commit, resetReps],
   )
 
   // Mirror public state to projectors / phones while 同步投影 is ON (ADR 0003)
@@ -296,11 +300,13 @@ export function UndercoverApp({
   const sendDealSync = useCallback(() => {
     const current = gameRef.current
     if (current.dealId === 0 || current.phase === 'lobby') return
-    getHostRoom()?.sendLegacyPrivate({
-      kind: 'uc_deal_sync',
-      dealId: current.dealId,
-      assignments: toAssignments(current),
-    })
+    const { dealId } = current
+    undercoverPhone.sendPrivate(
+      Object.entries(toAssignments(current)).map(([id, assignment]) => ({
+        memberIds: [id],
+        content: { dealId, ...assignment },
+      })),
+    )
   }, [])
 
   useEffect(() => {
@@ -312,27 +318,21 @@ export function UndercoverApp({
   // Authoritative handling of phone actions
   useEffect(
     () =>
-      subscribeUcAction((action) => {
+      undercoverPhone.subscribeActions(({ member, clientId, action }) => {
         const current = gameRef.current
-        const playerId =
-          current.players.find((p) => p.clientId === action.clientId)?.id ??
-          getHostRoom()
-            ?.getRoster()
-            ?.members.find((m) => m.claimedByClientId === action.clientId)?.id
-        if (!playerId) return
         if (action.type === 'signup') {
           if (!isRepMode || current.phase !== 'lobby') return
           setSignupClientIds((prev) => [
-            ...prev.filter((id) => id !== action.clientId),
-            ...(action.joined ? [action.clientId] : []),
+            ...prev.filter((id) => id !== clientId),
+            ...(action.joined ? [clientId] : []),
           ])
         } else if (action.type === 'ack') {
-          commit((s) => ackWord(s, playerId))
+          commit((s) => ackWord(s, member.id))
         } else if (action.type === 'vote') {
           if (action.voteRound !== current.voteRound) return
-          commit((s) => castVote(s, playerId, action.targetId).state)
+          commit((s) => castVote(s, member.id, action.targetId).state)
         } else {
-          commit((s) => submitWhiteboardGuess(s, playerId, action.guess))
+          commit((s) => submitWhiteboardGuess(s, member.id, action.guess))
         }
       }),
     [commit, isRepMode],

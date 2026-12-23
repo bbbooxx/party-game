@@ -1,15 +1,5 @@
-import { createEmitter, subscribeHostRoster } from '../../platform/hostRoom'
+import { subscribeHostRoster } from '../../platform/hostRoom'
 import type { RosterMember } from '../../platform/roomRoster'
-
-/** Viewer → Host actions relayed by App.tsx from the room transport. */
-export type UcViewerAction =
-  | { type: 'ack'; clientId: string }
-  | { type: 'signup'; clientId: string; joined: boolean }
-  | { type: 'vote'; clientId: string; targetId: string; voteRound: number }
-  | { type: 'guess'; clientId: string; guess: string }
-
-export const { emit: emitUcAction, subscribe: subscribeUcAction } =
-  createEmitter<UcViewerAction>()
 
 /** Kept here because the host page unmounts when switching games; cleared when the room closes. */
 const playedIds = new Set<string>()

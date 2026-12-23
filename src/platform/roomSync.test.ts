@@ -49,24 +49,19 @@ describe('roomSync helpers', () => {
     ).toBe(true)
   })
 
-  it('accepts undercover room messages and rejects malformed ones', () => {
-    expect(
-      isRoomMessage({
-        kind: 'uc_deal_sync',
-        hostToken: 'T',
-        dealId: 1,
-        assignments: { m1: { word: '蘋果', isWhiteboard: false } },
-      }),
-    ).toBe(true)
-    expect(isRoomMessage({ kind: 'uc_deal_sync', hostToken: 'T', dealId: 1 })).toBe(false)
-    expect(isRoomMessage({ kind: 'uc_ack_word', clientId: 'c1' })).toBe(true)
-    expect(
-      isRoomMessage({ kind: 'uc_vote', clientId: 'c1', targetId: 'm2', voteRound: 1 }),
-    ).toBe(true)
-    expect(isRoomMessage({ kind: 'uc_vote', clientId: 'c1', targetId: 'm2' })).toBe(false)
-    expect(
-      isRoomMessage({ kind: 'uc_whiteboard_guess', clientId: 'c1', guess: '蘋果' }),
-    ).toBe(true)
+  it('accepts generic game messages and rejects malformed envelopes', () => {
+    const action = { kind: 'phone_action', gameId: 'g', clientId: 'c1', action: null }
+    expect(isRoomMessage(action)).toBe(true)
+    expect(isRoomMessage({ ...action, gameId: 1 })).toBe(false)
+    const content = {
+      kind: 'private_content',
+      hostToken: 'T',
+      gameId: 'g',
+      deliveries: [{ memberIds: ['m1'], content: { any: 1 } }],
+    }
+    expect(isRoomMessage(content)).toBe(true)
+    expect(isRoomMessage({ ...content, deliveries: [{ content: 1 }] })).toBe(false)
+    expect(isRoomMessage({ ...content, deliveries: undefined })).toBe(false)
   })
 
   it('delivers messages between mock hub peers without echoing to sender', () => {

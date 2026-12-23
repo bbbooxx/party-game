@@ -1,6 +1,5 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { GuessEntry } from '../games/bulls-and-cows/types'
-import type { UcAssignment } from '../games/undercover/types'
 import type { PrivateDelivery } from './phonePlay'
 import type {
   DrawScope,
@@ -128,17 +127,6 @@ export type RoomMessage =
       guesses: GuessEntry[]
       rejected?: { clientId: string; reason: string }
     }
-  | {
-      kind: 'uc_deal_sync'
-      hostToken: string
-      dealId: number
-      /** Keyed by roster member id; each phone renders only its own entry. */
-      assignments: Record<string, UcAssignment>
-    }
-  | { kind: 'uc_ack_word'; clientId: string }
-  | { kind: 'uc_signup'; clientId: string; joined: boolean }
-  | { kind: 'uc_vote'; clientId: string; targetId: string; voteRound: number }
-  | { kind: 'uc_whiteboard_guess'; clientId: string; guess: string }
   /** The payload belongs to the game, which validates it itself (see `definePhonePlay`). */
   | { kind: 'phone_action'; gameId: string; clientId: string; action: unknown }
   /** Goes to the whole room; each phone keeps only its own entry. */
@@ -408,29 +396,6 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
       typeof record.teamId === 'string' &&
       Array.isArray(record.guesses)
     )
-  }
-  if (record.kind === 'uc_deal_sync') {
-    return (
-      typeof record.hostToken === 'string' &&
-      typeof record.dealId === 'number' &&
-      Boolean(record.assignments && typeof record.assignments === 'object')
-    )
-  }
-  if (record.kind === 'uc_ack_word') {
-    return typeof record.clientId === 'string'
-  }
-  if (record.kind === 'uc_signup') {
-    return typeof record.clientId === 'string' && typeof record.joined === 'boolean'
-  }
-  if (record.kind === 'uc_vote') {
-    return (
-      typeof record.clientId === 'string' &&
-      typeof record.targetId === 'string' &&
-      typeof record.voteRound === 'number'
-    )
-  }
-  if (record.kind === 'uc_whiteboard_guess') {
-    return typeof record.clientId === 'string' && typeof record.guess === 'string'
   }
   if (record.kind === 'phone_action') {
     return (

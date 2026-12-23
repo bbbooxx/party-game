@@ -120,7 +120,16 @@ export interface UndercoverProjectorState {
   entry?: UcEntryInfo
 }
 
-/** Private per-player payload broadcast in `uc_deal_sync` (UI-filtered on each phone). */
+/** Phone → host. */
+export type UcAction =
+  | { type: 'ack' }
+  | { type: 'signup'; joined: boolean }
+  | { type: 'vote'; targetId: string; voteRound: number }
+  | { type: 'guess'; guess: string }
+
+/** Host → one player. */
+export type UcSecret = { dealId: number } & UcAssignment
+
 export interface UcAssignment {
   word: string
   isWhiteboard: boolean

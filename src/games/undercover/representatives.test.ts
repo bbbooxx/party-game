@@ -6,7 +6,7 @@ import {
   type TeamId,
 } from '../../platform/roomRoster'
 import { emitHostRoster } from '../../platform/hostRoom'
-import { hasUcPlayed, markUcPlayed } from './bridge'
+import { hasUcPlayed, markUcPlayed } from './playedMembers'
 import {
   buildRepGroups,
   getDrawBlocker,

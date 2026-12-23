@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import type { UcAction, UcSecret } from './games/undercover/types'
+import { UNDERCOVER_GAME_ID } from './platform/games'
 import {
   createMockRoomHub,
   type RoomMessage,
@@ -22,6 +24,21 @@ afterEach(() => {
   restoreBroadcastChannel = null
   window.localStorage.clear()
 })
+
+const phoneAction = (clientId: string, action: UcAction): RoomMessage => ({
+  kind: 'phone_action',
+  gameId: UNDERCOVER_GAME_ID,
+  clientId,
+  action,
+})
+
+/** The latest private words, by member id */
+function assignmentsIn(received: readonly RoomMessage[]): Record<string, UcSecret> {
+  const last = received.findLast((m) => m.kind === 'private_content')
+  return Object.fromEntries(
+    (last?.deliveries ?? []).map((d) => [d.memberIds[0], d.content as UcSecret]),
+  )
+}
 
 describe('誰是臥底 room flow', () => {
   it('host page starts covered with collapsed spoiler tools and blocks dealing without a room', async () => {
@@ -88,11 +105,9 @@ describe('誰是臥底 room flow', () => {
     expect(host.getByRole('checkbox', { name: '同步投影' })).toBeChecked()
 
     // Every phone received the deal
-    const deal = fakes[0].received.find(
-      (m): m is Extract<RoomMessage, { kind: 'uc_deal_sync' }> => m.kind === 'uc_deal_sync',
-    )
-    expect(deal && Object.keys(deal.assignments)).toHaveLength(4)
-    const words = [...new Set(Object.values(deal!.assignments).map((a) => a.word))].filter(Boolean)
+    const deal = assignmentsIn(fakes[0].received)
+    expect(Object.keys(deal)).toHaveLength(4)
+    const words = [...new Set(Object.values(deal).map((a) => a.word))].filter(Boolean)
     expect(words).toHaveLength(2)
     // Public game_sync traffic must never carry either word before the game finishes
     const expectNoWordLeak = () => {
@@ -121,26 +136,97 @@ describe('誰是臥底 room flow', () => {
     await user.click(within(panel).getByRole('button', { name: '送出投票' }))
     expect(panel).toHaveTextContent('已投票')
 
+    // 同步投影 off takes the panel away; on again, the sent vote is still there
+    const sync = host.getByRole('checkbox', { name: '同步投影' })
+    const phonePanel = () => viewer.queryByRole('region', { name: '誰是臥底 手機面板' })
+    await user.click(sync)
+    expect(phonePanel()).not.toBeInTheDocument()
+    await user.click(sync)
+    expect(phonePanel()).toHaveTextContent('已投票')
+
     // Resolve member ids from the latest roster broadcast
     const roster = [...fakes[0].received]
       .reverse()
       .find((m): m is Extract<RoomMessage, { kind: 'roster_sync' }> => m.kind === 'roster_sync')!.roster
     const idOf = (name: string) => roster.members.find((m) => m.name === name)!.id
     act(() => {
-      fakes[0].t.send({ kind: 'uc_vote', clientId: 'f1', targetId: idOf('玩家f2'), voteRound: 1 })
-      fakes[1].t.send({ kind: 'uc_vote', clientId: 'f2', targetId: idOf('玩家f1'), voteRound: 1 })
+      fakes[0].t.send(phoneAction('f1', { type: 'vote', targetId: idOf('玩家f2'), voteRound: 1 }))
+      fakes[1].t.send(phoneAction('f2', { type: 'vote', targetId: idOf('玩家f1'), voteRound: 1 }))
       // stale ballot from a previous round is ignored
-      fakes[2].t.send({ kind: 'uc_vote', clientId: 'f3', targetId: idOf('阿明'), voteRound: 0 })
+      fakes[2].t.send(phoneAction('f3', { type: 'vote', targetId: idOf('阿明'), voteRound: 0 }))
     })
     expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent('已投票 3 / 4')
     expectNoWordLeak()
     act(() => {
-      fakes[2].t.send({ kind: 'uc_vote', clientId: 'f3', targetId: idOf('玩家f1'), voteRound: 1 })
+      fakes[2].t.send(phoneAction('f3', { type: 'vote', targetId: idOf('玩家f1'), voteRound: 1 }))
     })
 
     expect(viewer.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent(/玩家f1/)
     const stage = host.getByRole('region', { name: '誰是臥底舞台' })
     expect(stage).toHaveTextContent(/玩家f1 被投票淘汰|平民勝利/)
+  })
+
+  it('a returning phone keeps its seat, and a phone that takes another name acts only as that name', async () => {
+    const user = userEvent.setup()
+    const hub = createMockRoomHub()
+    render(
+      <App
+        mode="host"
+        channelName="uc-rejoin"
+        createRoomTransport={(_id: string, role: RoomPeerRole) => hub.connect(role)}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: '裝置互動' }))
+    const dialog = screen.getByRole('dialog', { name: '裝置互動房間' })
+    fireEvent.change(within(dialog).getAllByRole('textbox')[0], { target: { value: '甲\n乙' } })
+    await user.click(within(dialog).getByRole('button', { name: '建立互動房間' }))
+    await user.click(within(dialog).getByRole('button', { name: '關閉視窗' }))
+    await user.click(screen.getByRole('button', { name: '誰是臥底' }))
+
+    const phone = hub.connect('viewer')
+    const received: RoomMessage[] = []
+    phone.subscribe((m) => received.push(m))
+    const send = (...messages: RoomMessage[]) =>
+      act(() => messages.forEach((m) => void phone.send(m)))
+    const idOf = (name: string) =>
+      received
+        .findLast((m) => m.kind === 'roster_sync')!
+        .roster.members.find((m) => m.name === name)!.id
+    const claim = (clientId: string, who: { memberId: string } | { manualName: string }): RoomMessage => ({
+      kind: 'claim_member', clientId, teamId: null, ...who,
+    })
+    send({ kind: 'roster_request' })
+    send(
+      claim('c1', { memberId: idOf('甲') }),
+      claim('c2', { memberId: idOf('乙') }),
+      claim('c3', { manualName: '丙' }),
+      claim('c4', { manualName: '丁' }),
+    )
+    await user.click(screen.getByRole('button', { name: '開始發詞' }))
+    const stage = screen.getByRole('region', { name: '誰是臥底舞台' })
+
+    // 丙 leaves and types a name again: same word, and the seat still counts
+    const oldId = idOf('丙')
+    const { word } = assignmentsIn(received)[oldId]
+    send({ kind: 'leave_room', clientId: 'c3' }, claim('c3', { manualName: '丙丙' }), { kind: 'roster_request' })
+    expect(idOf('丙丙')).not.toBe(oldId)
+    expect(assignmentsIn(received)[idOf('丙丙')].word).toBe(word)
+    send(phoneAction('c3', { type: 'ack' }))
+    expect(stage).toHaveTextContent('已確認 1 / 4 人')
+
+    // 甲 leaves, 乙 leaves, and 甲's phone takes 乙: it no longer acts for 甲
+    send({ kind: 'leave_room', clientId: 'c1' }, { kind: 'leave_room', clientId: 'c2' })
+    send(claim('c1', { memberId: idOf('乙') }), phoneAction('c1', { type: 'ack' }))
+    await user.click(screen.getByRole('button', { name: '進入描述階段' }))
+    await user.click(screen.getByRole('button', { name: '開始投票' }))
+    send(phoneAction('c1', { type: 'vote', targetId: idOf('甲'), voteRound: 1 }))
+    expect(stage).toHaveTextContent('已投票 1 / 4')
+    const { votedIds } = received.flatMap((m) =>
+      m.kind === 'game_sync' && m.message.type === 'SYNC_STATE'
+        ? [m.message.state as { votedIds: string[] }]
+        : [],
+    ).at(-1)!
+    expect(votedIds).toEqual([idOf('乙')])
   })
 
   it('代表戰: signs up, draws, deals straight over the animation, keeps spectators out, and scores once', async () => {
@@ -192,7 +278,7 @@ describe('誰是臥底 room flow', () => {
     await user.click(viewer.getByRole('button', { name: '我要上場' }))
     expect(viewer.getByRole('button', { name: /已報名/ })).toBeInTheDocument()
     act(() => {
-      for (const id of ['f1', 'f2', 'f3']) fake.send({ kind: 'uc_signup', clientId: id, joined: true })
+      for (const id of ['f1', 'f2', 'f3']) fake.send(phoneAction(id, { type: 'signup', joined: true }))
     })
 
     // Exactly the four who signed up are drawn
@@ -214,7 +300,7 @@ describe('誰是臥底 room flow', () => {
     // Dealing closes the animation, so the phone sees its word at once
     await user.click(host.getByRole('button', { name: '開始發詞' }))
     expect(viewer.getByRole('button', { name: /我的詞語/ })).toBeInTheDocument()
-    expect(Object.keys(latest('uc_deal_sync').assignments)).toHaveLength(4)
+    expect(Object.keys(assignmentsIn(received))).toHaveLength(4)
 
     // 結束揭曉 scores nothing
     await user.click(host.getByRole('button', { name: '結束揭曉' }))
@@ -248,7 +334,7 @@ describe('誰是臥底 room flow', () => {
 
     // Vote the undercover out: three civilians score 1 each
     await user.click(host.getByRole('button', { name: '進入描述階段' }))
-    const { assignments } = latest('uc_deal_sync')
+    const assignments = assignmentsIn(received)
     const words = Object.values(assignments).map((a) => a.word)
     const spyId = Object.keys(assignments).find(
       (id) => words.filter((w) => w === assignments[id].word).length === 1,
@@ -338,7 +424,7 @@ describe('誰是臥底 room flow', () => {
 
     // Leaving drops the sign-up; the next phone on that name starts fresh
     const card = () => within(host.getByRole('region', { name: '出場代表' }))
-    act(() => fake.send({ kind: 'uc_signup', clientId: 'c-a1', joined: true }))
+    act(() => fake.send(phoneAction('c-a1', { type: 'signup', joined: true })))
     expect(card().getByText(/A 組/)).toHaveTextContent('報名 1 / 3 人')
     act(() => {
       fake.send({ kind: 'leave_room', clientId: 'c-a1' })

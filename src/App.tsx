@@ -10,13 +10,7 @@ import type {
   BullsAndCowsProjectorState,
   GuessEntry,
 } from './games/bulls-and-cows/types'
-import { emitUcAction } from './games/undercover/bridge'
 import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
-import { UndercoverViewerPanel } from './games/undercover/components/UndercoverViewerPanel'
-import type {
-  UcAssignment,
-  UndercoverProjectorState,
-} from './games/undercover/types'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
@@ -24,7 +18,6 @@ import {
   BULLS_AND_COWS_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
-  UNDERCOVER_GAME_ID,
 } from './platform/games'
 import { HostBuzzBar } from './platform/HostBuzzBar'
 import {
@@ -78,6 +71,7 @@ import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
   type SyncChannel,
+  type SyncMessage,
 } from './platform/syncChannel'
 import { PAPER_THEME } from './platform/theme'
 import { setActiveHostRoomId } from './platform/useProjectorWindow'
@@ -394,6 +388,25 @@ interface ProjectorRouterState {
   lastStateByGame: Partial<Record<string, unknown>>
 }
 
+/** Which game is on, and its last public state; no state (standby) also means no phone panel. */
+function applyStageMessage(
+  prev: ProjectorRouterState,
+  message: SyncMessage,
+): ProjectorRouterState {
+  const { gameId } = message
+  if (!isActiveGameId(gameId)) return prev
+  if (message.type === 'SYNC_STATE') {
+    return { activeGameId: gameId, lastStateByGame: { [gameId]: message.state } }
+  }
+  if (message.type === 'SWITCH_GAME' && prev.activeGameId !== gameId) {
+    return { activeGameId: gameId, lastStateByGame: {} }
+  }
+  if (message.type === 'SET_STANDBY' && gameId in prev.lastStateByGame) {
+    return { ...prev, lastStateByGame: {} }
+  }
+  return prev
+}
+
 function ProjectorRouter({
   channelName,
   roomId,
@@ -424,10 +437,6 @@ function ProjectorRouter({
     guesses: GuessEntry[]
     error: string | null
   }>({ teamId: null, guesses: [], error: null })
-  const [ucDeal, setUcDeal] = useState<{
-    dealId: number
-    assignment: UcAssignment | null
-  }>({ dealId: 0, assignment: null })
   /** This member's own private content; what the others received is never kept */
   const [received, setReceived] = useState<{
     gameId: string
@@ -475,31 +484,9 @@ function ProjectorRouter({
 
   useEffect(() => {
     const channel = createSyncChannel(stageChannelName)
-    const unsubscribe = channel.subscribe((message) => {
-      if (message.type === 'SWITCH_GAME' && isActiveGameId(message.gameId)) {
-        setRouterState((prev) => {
-          if (prev.activeGameId === message.gameId) return prev
-          const nextCache = { ...prev.lastStateByGame }
-          delete nextCache[prev.activeGameId]
-          return {
-            activeGameId: message.gameId,
-            lastStateByGame: nextCache,
-          }
-        })
-      } else if (message.type === 'SYNC_STATE' && isActiveGameId(message.gameId)) {
-        setRouterState((prev) => {
-          const nextCache = { ...prev.lastStateByGame }
-          if (prev.activeGameId !== message.gameId) {
-            delete nextCache[prev.activeGameId]
-          }
-          nextCache[message.gameId] = message.state
-          return {
-            activeGameId: message.gameId,
-            lastStateByGame: nextCache,
-          }
-        })
-      }
-    })
+    const unsubscribe = channel.subscribe((message) =>
+      setRouterState((prev) => applyStageMessage(prev, message)),
+    )
     return () => {
       unsubscribe()
       channel.close()
@@ -570,23 +557,7 @@ function ProjectorRouter({
     const unsubRemote = transport.subscribe((msg) => {
       if (msg.kind === 'game_sync') {
         const inner = msg.message
-        if (inner.type === 'SWITCH_GAME' && isActiveGameId(inner.gameId)) {
-          setRouterState((prev) => {
-            if (prev.activeGameId === inner.gameId) return prev
-            const nextCache = { ...prev.lastStateByGame }
-            delete nextCache[prev.activeGameId]
-            return { activeGameId: inner.gameId, lastStateByGame: nextCache }
-          })
-        } else if (inner.type === 'SYNC_STATE' && isActiveGameId(inner.gameId)) {
-          setRouterState((prev) => {
-            const nextCache = { ...prev.lastStateByGame }
-            if (prev.activeGameId !== inner.gameId) {
-              delete nextCache[prev.activeGameId]
-            }
-            nextCache[inner.gameId] = inner.state
-            return { activeGameId: inner.gameId, lastStateByGame: nextCache }
-          })
-        }
+        setRouterState((prev) => applyStageMessage(prev, inner))
         // Another viewer's PROJECTOR_READY is for the host only: a second tab of this browser
         // would forward it to the room again, and the two tabs would never stop
         if (inner.type !== 'PROJECTOR_READY') localBridge.postMessage(inner)
@@ -644,13 +615,6 @@ function ProjectorRouter({
                     : null,
           }))
         }
-      } else if (msg.kind === 'uc_deal_sync') {
-        // Keep only this phone's own word; other players' entries are discarded.
-        const ownId = claimedMemberIdRef.current
-        setUcDeal({
-          dealId: msg.dealId,
-          assignment: ownId ? (msg.assignments[ownId] ?? null) : null,
-        })
       } else if (msg.kind === 'private_content') {
         const ownId = claimedMemberIdRef.current
         const own = msg.deliveries.find((d) => ownId && d.memberIds.includes(ownId))
@@ -756,31 +720,6 @@ function ProjectorRouter({
     [clientId],
   )
 
-  const handleUcSignup = useCallback(
-    (joined: boolean) => {
-      transportRef.current?.send({ kind: 'uc_signup', clientId, joined })
-    },
-    [clientId],
-  )
-
-  const handleUcAck = useCallback(() => {
-    transportRef.current?.send({ kind: 'uc_ack_word', clientId })
-  }, [clientId])
-
-  const handleUcVote = useCallback(
-    (targetId: string, voteRound: number) => {
-      transportRef.current?.send({ kind: 'uc_vote', clientId, targetId, voteRound })
-    },
-    [clientId],
-  )
-
-  const handleUcGuess = useCallback(
-    (guess: string) => {
-      transportRef.current?.send({ kind: 'uc_whiteboard_guess', clientId, guess })
-    },
-    [clientId],
-  )
-
   const sendAction = useCallback(
     (gameId: string, action: unknown) => {
       transportRef.current?.send({ kind: 'phone_action', gameId, clientId, action })
@@ -803,20 +742,6 @@ function ProjectorRouter({
       bacState.playMode === 'race' &&
       bacState.phase === 'playing' &&
       claimedMember?.teamId,
-  )
-  const ucState =
-    projectedGameId === UNDERCOVER_GAME_ID
-      ? ((lastStateByGame[UNDERCOVER_GAME_ID] as
-          | UndercoverProjectorState
-          | undefined) ?? null)
-      : null
-  const showUcPanel = Boolean(
-    !isScreenView &&
-      !roster?.showPodium &&
-      (!roster?.draw || roster.draw.phase === 'idle') &&
-      ucState &&
-      (ucState.phase !== 'lobby' || ucState.entry) &&
-      claimedMember,
   )
   const viewerContextValue = useMemo(
     () => ({
@@ -941,21 +866,6 @@ function ProjectorRouter({
             }
             solved={bacTeamSolved}
             onSubmitGuess={handleBacGuess}
-          />
-        )}
-        {showUcPanel && ucState && claimedMember && (
-          <UndercoverViewerPanel
-            key={ucState.dealId}
-            state={ucState}
-            memberId={claimedMember.id}
-            assignment={
-              ucDeal.dealId === ucState.dealId ? ucDeal.assignment : null
-            }
-            needsTeam={Boolean(roster?.teamsEnabled && !claimedMember.teamId)}
-            onSignup={handleUcSignup}
-            onAck={handleUcAck}
-            onVote={handleUcVote}
-            onGuess={handleUcGuess}
           />
         )}
         {renderPhonePanel()}
@@ -1098,9 +1008,6 @@ function App({
           gameId,
           deliveries,
         })
-      },
-      sendLegacyPrivate: (message) => {
-        roomTransportRef.current?.send({ ...message, hostToken: hostTokenRef.current })
       },
     })
     registerVoteHostBridge({
@@ -1296,19 +1203,6 @@ function App({
           })
         } else if (msg.kind === 'bac_guess') {
           emitBacGuess({ clientId: msg.clientId, guess: msg.guess })
-        } else if (msg.kind === 'uc_ack_word') {
-          emitUcAction({ type: 'ack', clientId: msg.clientId })
-        } else if (msg.kind === 'uc_signup') {
-          emitUcAction({ type: 'signup', clientId: msg.clientId, joined: msg.joined })
-        } else if (msg.kind === 'uc_vote') {
-          emitUcAction({
-            type: 'vote',
-            clientId: msg.clientId,
-            targetId: msg.targetId,
-            voteRound: msg.voteRound,
-          })
-        } else if (msg.kind === 'uc_whiteboard_guess') {
-          emitUcAction({ type: 'guess', clientId: msg.clientId, guess: msg.guess })
         } else if (msg.kind === 'phone_action') {
           deliverPhoneAction(rosterRef.current, msg)
         }

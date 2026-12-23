@@ -2,9 +2,10 @@ import { Eye, EyeOff, Hand, Send } from 'lucide-react'
 import { useState } from 'react'
 import { PAPER_THEME } from '../../../platform/theme'
 import { ActionButton } from '../../../platform/ActionButton'
+import { undercoverPhone } from '../phone'
 import type { UcAssignment, UndercoverProjectorState } from '../types'
 
-export interface UndercoverViewerPanelProps {
+interface PlayerPanelProps {
   state: UndercoverProjectorState
   memberId: string
   /** This phone's own word for the current deal (null until synced). */
@@ -17,11 +18,30 @@ export interface UndercoverViewerPanelProps {
   onGuess: (guess: string) => void
 }
 
+export function UndercoverPhonePanel({ state }: { state: UndercoverProjectorState }) {
+  const phone = undercoverPhone.usePhone()
+  if (!phone || (state.phase === 'lobby' && !state.entry)) return null
+  const { member, teamsEnabled, content, send } = phone
+  return (
+    <PlayerPanel
+      key={state.dealId}
+      state={state}
+      memberId={member.id}
+      assignment={content?.dealId === state.dealId ? content : null}
+      needsTeam={teamsEnabled && !member.teamId}
+      onSignup={(joined) => send({ type: 'signup', joined })}
+      onAck={() => send({ type: 'ack' })}
+      onVote={(targetId, voteRound) => send({ type: 'vote', targetId, voteRound })}
+      onGuess={(guess) => send({ type: 'guess', guess })}
+    />
+  )
+}
+
 /**
- * Audience phone panel for 誰是臥底: private word card (tap to reveal),
+ * Private word card (tap to reveal),
  * "我記好了" ack, vote ballot, and the eliminated whiteboard's last guess.
  */
-export function UndercoverViewerPanel({
+function PlayerPanel({
   state,
   memberId,
   assignment,
@@ -30,7 +50,7 @@ export function UndercoverViewerPanel({
   onAck,
   onVote,
   onGuess,
-}: UndercoverViewerPanelProps) {
+}: PlayerPanelProps) {
   const [showWord, setShowWord] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sentVoteRound, setSentVoteRound] = useState<number | null>(null)

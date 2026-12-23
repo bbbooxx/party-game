@@ -106,6 +106,45 @@ export function toAssignments(state: UcGameState): Record<string, UcAssignment> 
   return out
 }
 
+/**
+ * Someone who leaves and types a name again gets a new member id. When a player's old id is gone
+ * from the roster and the same phone is back under another one, the seat follows the phone.
+ */
+export function followRejoinedPlayers(
+  state: UcGameState,
+  memberIds: readonly string[],
+  candidates: readonly UcCandidate[],
+): UcGameState {
+  const back = new Map<string, UcCandidate>()
+  for (const p of state.players) {
+    if (memberIds.includes(p.id)) continue
+    const now = candidates.find((c) => c.clientId === p.clientId)
+    if (now && !state.players.some((other) => other.id === now.id)) back.set(p.id, now)
+  }
+  if (back.size === 0) return state
+  const swap = (id: string) => back.get(id)?.id ?? id
+  const swapKeys = <T>(record: Record<string, T>) =>
+    Object.fromEntries(Object.entries(record).map(([id, value]) => [swap(id), value]))
+  const { lastResult: last } = state
+  return {
+    ...state,
+    players: state.players.map((p) => ({ ...p, ...back.get(p.id) })),
+    ackedIds: state.ackedIds.map(swap),
+    speakingOrder: state.speakingOrder.map(swap),
+    votes: Object.fromEntries(
+      Object.entries(state.votes).map(([voter, target]) => [swap(voter), swap(target)]),
+    ),
+    pkCandidateIds: state.pkCandidateIds?.map(swap) ?? null,
+    whiteboardGuesserId: state.whiteboardGuesserId && swap(state.whiteboardGuesserId),
+    lastResult: last && {
+      ...last,
+      tally: swapKeys(last.tally),
+      ...(last.type === 'eliminated' ? { playerId: swap(last.playerId) } : {}),
+      ...(last.type === 'pk' ? { candidateIds: last.candidateIds.map(swap) } : {}),
+    },
+  }
+}
+
 function getPlayer(state: UcGameState, id: string): UcPlayer | undefined {
   return state.players.find((p) => p.id === id)
 }

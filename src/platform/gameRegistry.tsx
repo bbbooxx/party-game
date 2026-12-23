@@ -29,6 +29,7 @@ import { TextDisassembleProjector } from '../games/text-disassemble/TextDisassem
 import type { TextDisassembleProjectorState } from '../games/text-disassemble/types'
 import { UndercoverApp } from '../games/undercover/UndercoverApp'
 import { UndercoverProjector } from '../games/undercover/UndercoverProjector'
+import { UndercoverPhonePanel } from '../games/undercover/components/UndercoverPhonePanel'
 import type { UndercoverProjectorState } from '../games/undercover/types'
 import {
   BOPOMOFO_PARTY_GAME_ID,
@@ -159,6 +160,9 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
           (initialState as UndercoverProjectorState | undefined) ?? null
         }
       />
+    ),
+    renderPhonePanel: (state) => (
+      <UndercoverPhonePanel state={state as UndercoverProjectorState} />
     ),
   },
   [CARD_DEALER_GAME_ID]: {

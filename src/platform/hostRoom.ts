@@ -1,21 +1,14 @@
 import type { RosterState } from './roomRoster'
 import type { PrivateDelivery } from './phonePlay'
-import type { RoomMessage, RosterCommand } from './roomSync'
-
-type WithoutToken<T> = T extends unknown ? Omit<T, 'hostToken'> : never
-
-/** Content meant for single phones; each phone keeps only its own entry. */
-export type PrivateRoomMessage = WithoutToken<
-  Extract<RoomMessage, { kind: 'uc_deal_sync' }>
->
+import type { RosterCommand } from './roomSync'
 
 /** What a game page may do with the room that App.tsx owns. */
 export interface HostRoom {
   getRoster: () => RosterState | null
   /** Applies the commands in order and broadcasts the roster once. */
   applyRosterCommands: (commands: readonly RosterCommand[]) => void
+  /** Games use the typed `sendPrivate` of their phone play instead */
   sendPrivate: (gameId: string, deliveries: PrivateDelivery[]) => void
-  sendLegacyPrivate: (message: PrivateRoomMessage) => void
 }
 
 type Listener<T> = (value: T) => void
