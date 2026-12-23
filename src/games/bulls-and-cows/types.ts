@@ -1,3 +1,5 @@
+import type { TeamId } from '../../platform/roomRoster'
+
 export type DigitLength = 3 | 4 | 5
 export type PlayMode = 'relay' | 'race'
 export const PLAY_MODE_LABELS: Record<PlayMode, string> = {
@@ -21,6 +23,19 @@ export interface GuessEntry {
   timestamp: number
   teamLabel?: string
   teamColor?: string
+}
+
+/** Phone → host, from the captain of a team. */
+export interface RaceGuess {
+  guess: string
+}
+
+/** Host → every member of one team. */
+export interface RaceHistory {
+  teamId: TeamId
+  guesses: GuessEntry[]
+  /** Only for the member whose guess was just refused */
+  rejected?: string
 }
 
 export interface RaceTeamProgress {

@@ -1,5 +1,4 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
-import type { GuessEntry } from '../games/bulls-and-cows/types'
 import type { PrivateDelivery } from './phonePlay'
 import type {
   DrawScope,
@@ -114,18 +113,6 @@ export type RoomMessage =
   | {
       kind: 'roster_command'
       command: RosterCommand
-    }
-  | {
-      kind: 'bac_guess'
-      clientId: string
-      guess: string
-    }
-  | {
-      kind: 'bac_team_sync'
-      hostToken: string
-      teamId: TeamId
-      guesses: GuessEntry[]
-      rejected?: { clientId: string; reason: string }
     }
   /** The payload belongs to the game, which validates it itself (see `definePhonePlay`). */
   | { kind: 'phone_action'; gameId: string; clientId: string; action: unknown }
@@ -386,16 +373,6 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   }
   if (record.kind === 'roster_command') {
     return Boolean(record.command && typeof record.command === 'object')
-  }
-  if (record.kind === 'bac_guess') {
-    return typeof record.clientId === 'string' && typeof record.guess === 'string'
-  }
-  if (record.kind === 'bac_team_sync') {
-    return (
-      typeof record.hostToken === 'string' &&
-      typeof record.teamId === 'string' &&
-      Array.isArray(record.guesses)
-    )
   }
   if (record.kind === 'phone_action') {
     return (

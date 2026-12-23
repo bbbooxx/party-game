@@ -4,6 +4,7 @@ import { BopomofoPartyProjector } from '../games/bopomofo-party/BopomofoPartyPro
 import type { BopomofoProjectorState } from '../games/bopomofo-party/types'
 import { BullsAndCowsApp } from '../games/bulls-and-cows/BullsAndCowsApp'
 import { BullsAndCowsProjector } from '../games/bulls-and-cows/BullsAndCowsProjector'
+import { RacePhonePanel } from '../games/bulls-and-cows/components/RacePhonePanel'
 import type { BullsAndCowsProjectorState } from '../games/bulls-and-cows/types'
 import { CardDealerApp } from '../games/card-dealer/CardDealerApp'
 import { CardDealerProjector } from '../games/card-dealer/CardDealerProjector'
@@ -115,6 +116,7 @@ const REGISTRY: Record<PartyGameId, RegisteredGame> = {
         }
       />
     ),
+    renderPhonePanel: (state) => <RacePhonePanel state={state as BullsAndCowsProjectorState} />,
   },
   [BOPOMOFO_PARTY_GAME_ID]: {
     renderHost: (channelName) => <BopomofoPartyApp channelName={channelName} />,

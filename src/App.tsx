@@ -1,21 +1,10 @@
 import { QrCode } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RaceViewerPanel } from './games/bulls-and-cows/components/RaceViewerPanel'
-import {
-  emitBacGuess,
-  emitBacSyncRequest,
-  registerBacHostBridge,
-} from './games/bulls-and-cows/raceBridge'
-import type {
-  BullsAndCowsProjectorState,
-  GuessEntry,
-} from './games/bulls-and-cows/types'
 import { emitVoteRoomOpened, registerVoteHostBridge } from './games/live-vote/bridge'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import {
-  BULLS_AND_COWS_GAME_ID,
   PARTY_GAMES,
   TEXT_DISASSEMBLE_GAME_ID,
 } from './platform/games'
@@ -432,11 +421,6 @@ function ProjectorRouter({
   )
   const [claimError, setClaimError] = useState<string | null>(null)
   const [claimSubmitting, setClaimSubmitting] = useState(false)
-  const [bacSync, setBacSync] = useState<{
-    teamId: TeamId | null
-    guesses: GuessEntry[]
-    error: string | null
-  }>({ teamId: null, guesses: [], error: null })
   /** This member's own private content; what the others received is never kept */
   const [received, setReceived] = useState<{
     gameId: string
@@ -450,7 +434,6 @@ function ProjectorRouter({
   const stageChannelName = roomId ? `${channelName}:room:${roomId}` : channelName
   const transportRef = useRef<RoomTransport | null>(null)
   const activeGameIdRef = useRef<string>(routerState.activeGameId)
-  const claimedTeamIdRef = useRef<TeamId | null>(null)
   const claimedMemberIdRef = useRef<string | null>(claimedMemberId)
   const recheckHostRef = useRef<(() => void) | null>(null)
 
@@ -470,10 +453,6 @@ function ProjectorRouter({
       ) ?? null
     )
   }, [claimedMemberId, clientId, roster])
-
-  useEffect(() => {
-    claimedTeamIdRef.current = claimedMember?.teamId ?? null
-  }, [claimedMember?.teamId])
 
   const effectiveNickname = claimedMember ? claimedMember.name : viewerNickname
 
@@ -600,21 +579,6 @@ function ProjectorRouter({
         if (transportRef.current === transport) {
           transportRef.current = null
         }
-      } else if (msg.kind === 'bac_team_sync') {
-        if (claimedTeamIdRef.current && msg.teamId === claimedTeamIdRef.current) {
-          setBacSync((prev) => ({
-            teamId: msg.teamId,
-            guesses: msg.guesses,
-            error:
-              msg.rejected && msg.rejected.clientId === clientId
-                ? msg.rejected.reason
-                : !msg.rejected
-                  ? null
-                  : prev.teamId === msg.teamId
-                    ? prev.error
-                    : null,
-          }))
-        }
       } else if (msg.kind === 'private_content') {
         const ownId = claimedMemberIdRef.current
         const own = msg.deliveries.find((d) => ownId && d.memberIds.includes(ownId))
@@ -708,18 +672,6 @@ function ProjectorRouter({
     })
   }, [clientId])
 
-  const handleBacGuess = useCallback(
-    (guess: string) => {
-      setBacSync((prev) => ({ ...prev, error: null }))
-      transportRef.current?.send({
-        kind: 'bac_guess',
-        clientId,
-        guess,
-      })
-    },
-    [clientId],
-  )
-
   const sendAction = useCallback(
     (gameId: string, action: unknown) => {
       transportRef.current?.send({ kind: 'phone_action', gameId, clientId, action })
@@ -728,21 +680,6 @@ function ProjectorRouter({
   )
 
   const { activeGameId: projectedGameId, lastStateByGame } = routerState
-  const bacState =
-    projectedGameId === BULLS_AND_COWS_GAME_ID
-      ? ((lastStateByGame[BULLS_AND_COWS_GAME_ID] as
-          | BullsAndCowsProjectorState
-          | undefined) ?? null)
-      : null
-  const showBacRacePanel = Boolean(
-    !isScreenView &&
-      !roster?.showPodium &&
-      (!roster?.draw || roster.draw.phase === 'idle') &&
-      bacState &&
-      bacState.playMode === 'race' &&
-      bacState.phase === 'playing' &&
-      claimedMember?.teamId,
-  )
   const viewerContextValue = useMemo(
     () => ({
       nickname: effectiveNickname,
@@ -768,12 +705,6 @@ function ProjectorRouter({
       sendAction,
     ],
   )
-  const bacTeamSolved = Boolean(
-    claimedMember?.teamId &&
-      bacState?.raceProgress.find((p) => p.teamId === claimedMember.teamId)
-        ?.solved,
-  )
-
   const renderStage = () => {
     const entry = getRegisteredGame(projectedGameId)
     return entry.renderProjector(stageChannelName, lastStateByGame[projectedGameId])
@@ -851,23 +782,6 @@ function ProjectorRouter({
             renderStage()
           )}
         </div>
-        {showBacRacePanel && bacState && claimedMember?.teamId && (
-          <RaceViewerPanel
-            teamId={claimedMember.teamId}
-            isCaptain={claimedMember.isCaptain}
-            digitLength={bacState.digitLength}
-            maxAttempts={bacState.maxAttempts}
-            allowNotes={bacState.allowNotes}
-            guesses={
-              bacSync.teamId === claimedMember.teamId ? bacSync.guesses : []
-            }
-            error={
-              bacSync.teamId === claimedMember.teamId ? bacSync.error : null
-            }
-            solved={bacTeamSolved}
-            onSubmitGuess={handleBacGuess}
-          />
-        )}
         {renderPhonePanel()}
         {!isScreenView &&
           !roster?.showPodium &&
@@ -983,18 +897,6 @@ function App({
   useEffect(() => {
     // Only the host window owns the bridges; projector/roster Apps in the same page must not overwrite them
     if (viewMode !== 'host') return
-    registerBacHostBridge({
-      getRoster: () => rosterRef.current,
-      sendTeamSync: (payload) => {
-        roomTransportRef.current?.send({
-          kind: 'bac_team_sync',
-          hostToken: hostTokenRef.current,
-          teamId: payload.teamId,
-          guesses: payload.guesses,
-          rejected: payload.rejected,
-        })
-      },
-    })
     registerHostRoom({
       getRoster: () => rosterRef.current,
       applyRosterCommands: (commands) => {
@@ -1027,7 +929,6 @@ function App({
     })
     return () => {
       registerVoteHostBridge(null)
-      registerBacHostBridge(null)
       registerHostRoom(null)
     }
   }, [broadcastRoster, viewMode])
@@ -1087,7 +988,6 @@ function App({
             enabled: buzzEnabledRef.current,
             open: buzzOpenRef.current,
           })
-          emitBacSyncRequest()
           emitRoomSyncRequest()
           if (rosterRef.current) {
             transport.send({
@@ -1114,7 +1014,6 @@ function App({
             enabled: buzzEnabledRef.current,
             open: buzzOpenRef.current,
           })
-          emitBacSyncRequest()
           emitRoomSyncRequest()
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
@@ -1201,8 +1100,6 @@ function App({
             roundId: msg.roundId,
             optionIndex: msg.optionIndex,
           })
-        } else if (msg.kind === 'bac_guess') {
-          emitBacGuess({ clientId: msg.clientId, guess: msg.guess })
         } else if (msg.kind === 'phone_action') {
           deliverPhoneAction(rosterRef.current, msg)
         }

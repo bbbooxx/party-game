@@ -3,6 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { BULLS_AND_COWS_GAME_ID } from '../../platform/games'
+import {
+  getHostRoom,
+  subscribeHostRoster,
+  subscribeRoomSyncRequest,
+} from '../../platform/hostRoom'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import {
@@ -33,11 +38,7 @@ import {
   TURN_SECONDS_OPTIONS,
   validateGuess,
 } from './engine'
-import {
-  getBacHostBridge,
-  subscribeBacGuess,
-  subscribeBacSyncRequest,
-} from './raceBridge'
+import { racePhone } from './phone'
 import { CollapsibleCard } from '../../platform/CollapsibleCard'
 import {
   PLAY_MODE_LABELS,
@@ -48,6 +49,7 @@ import {
   type MaxAttemptsOption,
   type NoteState,
   type PlayMode,
+  type RaceHistory,
   type RaceTeamProgress,
   type TurnSecondsOption,
 } from './types'
@@ -209,24 +211,36 @@ export function BullsAndCowsApp({
     return () => window.clearInterval(timer)
   }, [phase, playMode, turnSeconds])
 
+  /** Every phone gets its own team's history; `rejected` also tells one member what went wrong. */
+  const sendRaceHistory = useCallback((rejected?: { memberId: string; reason: string }) => {
+    const members = getHostRoom()?.getRoster()?.members ?? []
+    const historyOf = (teamId: TeamId) => ({
+      teamId,
+      guesses: raceTeamGuessesRef.current[teamId] ?? [],
+    })
+    const deliveries = [...new Set(members.flatMap((m) => m.teamId ?? []))].map((teamId) => ({
+      memberIds: members
+        .filter((m) => m.teamId === teamId && m.id !== rejected?.memberId)
+        .map((m) => m.id),
+      content: historyOf(teamId) as RaceHistory,
+    }))
+    const refused = members.find((m) => m.id === rejected?.memberId)
+    if (rejected && refused?.teamId) {
+      deliveries.push({
+        memberIds: [refused.id],
+        content: { ...historyOf(refused.teamId), rejected: rejected.reason },
+      })
+    }
+    racePhone.sendPrivate(deliveries.filter((d) => d.memberIds.length > 0))
+  }, [])
+
   // Authoritative Host handler for captain guesses during `race` mode
   useEffect(() => {
-    return subscribeBacGuess(({ clientId, guess }) => {
-      const bridge = getBacHostBridge()
-      if (!bridge) return
-      const roster = bridge.getRoster()
-      if (!roster || !roster.teamsEnabled) return
-      const member = roster.members.find((m) => m.claimedByClientId === clientId)
-      if (!member || !member.teamId) return
-      const teamId = member.teamId
+    return racePhone.subscribeActions(({ member, action: { guess } }) => {
+      const { teamId } = member
+      if (!teamId) return
       const existingGuesses = raceTeamGuessesRef.current[teamId] ?? []
-      const reject = (reason: string) => {
-        bridge.sendTeamSync({
-          teamId,
-          guesses: existingGuesses,
-          rejected: { clientId, reason },
-        })
-      }
+      const reject = (reason: string) => sendRaceHistory({ memberId: member.id, reason })
 
       if (phaseRef.current !== 'playing' || playModeRef.current !== 'race') {
         reject('目前非競速進行中')
@@ -321,7 +335,7 @@ export function BullsAndCowsApp({
       raceProgressRef.current = nextProgress
       setRaceProgress(nextProgress)
 
-      bridge.sendTeamSync({ teamId, guesses: nextGuesses })
+      sendRaceHistory()
 
       if (solvedSorted.length > 0) {
         const leader = solvedSorted[0]
@@ -334,7 +348,7 @@ export function BullsAndCowsApp({
         setPhase('revealed')
       }
     })
-  }, [])
+  }, [sendRaceHistory])
 
   const handleToggleProjecting = useCallback(() => {
     const next = !isProjectingRef.current
@@ -354,28 +368,29 @@ export function BullsAndCowsApp({
     }
   }, [])
 
-  // Resend each team's private guess history when a viewer joins/reconnects mid-round
+  // Send the history again when a phone (re)joins, and when anyone changes teams mid-race
   useEffect(() => {
-    return subscribeBacSyncRequest(() => {
-      if (playModeRef.current !== 'race') return
-      const bridge = getBacHostBridge()
-      if (!bridge) return
-      for (const [teamId, teamGuesses] of Object.entries(
-        raceTeamGuessesRef.current,
-      )) {
-        if (teamGuesses) {
-          bridge.sendTeamSync({
-            teamId: teamId as TeamId,
-            guesses: teamGuesses,
-          })
-        }
-      }
+    const getTeams = () =>
+      (getHostRoom()?.getRoster()?.members ?? []).map((m) => `${m.id}:${m.teamId}`).join()
+    let teams = getTeams()
+    const resend = () => {
+      if (playModeRef.current === 'race') sendRaceHistory()
+    }
+    const stopRequests = subscribeRoomSyncRequest(resend)
+    const stopRoster = subscribeHostRoster(() => {
+      const next = getTeams()
+      if (next === teams) return
+      teams = next
+      resend()
     })
-  }, [])
+    return () => {
+      stopRequests()
+      stopRoster()
+    }
+  }, [sendRaceHistory])
 
   const initRaceState = useCallback(() => {
-    const bridge = getBacHostBridge()
-    const roster = bridge?.getRoster()
+    const roster = getHostRoom()?.getRoster()
     if (!roster || !roster.teamsEnabled) {
       setRaceTeamGuesses({})
       setRaceProgress([])
@@ -385,7 +400,6 @@ export function BullsAndCowsApp({
     const emptyGuesses: Partial<Record<TeamId, GuessEntry[]>> = {}
     const initialProgress: RaceTeamProgress[] = activeTeams.map((teamId) => {
       emptyGuesses[teamId] = []
-      bridge?.sendTeamSync({ teamId, guesses: [] })
       return {
         teamId,
         teamLabel: TEAM_META[teamId].label,
@@ -402,7 +416,8 @@ export function BullsAndCowsApp({
     raceProgressRef.current = initialProgress
     setRaceTeamGuesses(emptyGuesses)
     setRaceProgress(initialProgress)
-  }, [])
+    sendRaceHistory()
+  }, [sendRaceHistory])
 
   const startNewRound = (
     nextLength: DigitLength,

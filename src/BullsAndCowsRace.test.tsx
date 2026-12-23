@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
-import type { BullsAndCowsProjectorState } from './games/bulls-and-cows/types'
+import type { BullsAndCowsProjectorState, RaceHistory } from './games/bulls-and-cows/types'
+import { BULLS_AND_COWS_GAME_ID } from './platform/games'
 import type { TeamId } from './platform/roomRoster'
 import { createMockRoomHub, type RoomMessage, type RoomPeerRole } from './platform/roomSync'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
@@ -21,17 +22,19 @@ afterEach(() => {
 })
 
 const guessMessage = (clientId: string, guess: string): RoomMessage => ({
-  kind: 'bac_guess',
+  kind: 'phone_action',
+  gameId: BULLS_AND_COWS_GAME_ID,
   clientId,
-  guess,
+  action: { guess },
 })
 
 /** What the phone of this member would show of its team's race. */
-function raceContent(received: readonly RoomMessage[], _memberId: string, teamId: TeamId) {
-  const last = received.findLast((m) => m.kind === 'bac_team_sync' && m.teamId === teamId)
-  return last?.kind === 'bac_team_sync'
-    ? { guesses: last.guesses, rejected: last.rejected?.reason }
-    : null
+function raceContent(received: readonly RoomMessage[], memberId: string, teamId: TeamId) {
+  const last = received.findLast((m) => m.kind === 'private_content')
+  const own = last?.deliveries.find((d) => d.memberIds.includes(memberId))?.content as
+    | RaceHistory
+    | undefined
+  return own?.teamId === teamId ? own : null
 }
 
 /** Teams A and B in a race with the secret 1234; `a` and `b` are captains, `a2` is not. */
@@ -95,6 +98,54 @@ function setup() {
 }
 
 describe('1A2B 各組競速', () => {
+  it('phone: only the captain types, sees refusals, and 同步投影 off takes the panel away', () => {
+    const { rerender, host, factory, click, send, idOf, guess } = setup()
+    rerender(
+      <>
+        <div data-testid="host-pane">{host}</div>
+        <div data-testid="viewer-pane">
+          <App mode="projector" channelName="race-phone" roomId="AB3K" createRoomTransport={factory} />
+        </div>
+      </>,
+    )
+    const viewer = within(screen.getByTestId('viewer-pane'))
+    fireEvent.change(viewer.getByRole('textbox', { name: /名稱/ }), { target: { value: '小華' } })
+    fireEvent.click(viewer.getByRole('button', { name: /A 組/ }))
+    fireEvent.click(viewer.getByRole('button', { name: '加入房間' }))
+    const panel = () => viewer.queryByRole('region', { name: '1A2B 本組競速面板' })
+    expect(panel()).not.toBeInTheDocument()
+    click('翻開題目')
+    guess('a', '1243')
+    expect(panel()).toHaveTextContent('2A2B')
+    expect(viewer.queryByRole('textbox')).not.toBeInTheDocument()
+
+    send({ kind: 'roster_command', command: { action: 'toggle_captain', memberId: idOf('小華') } })
+    const type = (value: string) => {
+      fireEvent.change(viewer.getByRole('textbox'), { target: { value } })
+      fireEvent.click(viewer.getByRole('button', { name: '送出' }))
+    }
+    type('1123')
+    expect(viewer.getByRole('alert')).toHaveTextContent('數字不可重複')
+    type('1235')
+    expect(viewer.queryByRole('alert')).not.toBeInTheDocument()
+    expect(panel()).toHaveTextContent('已猜 2 次')
+
+    const sync = screen.getByRole('checkbox', { name: '同步投影' })
+    fireEvent.click(sync)
+    expect(panel()).not.toBeInTheDocument()
+    fireEvent.click(sync)
+    expect(panel()).toHaveTextContent('已猜 2 次')
+
+    // Moving to the other team shows that team's history at once
+    guess('b', '5678')
+    send({
+      kind: 'roster_command',
+      command: { action: 'update_member_team', memberId: idOf('小華'), teamId: 'B' },
+    })
+    expect(panel()).toHaveTextContent('5678')
+    expect(panel()).not.toHaveTextContent('1243')
+  })
+
   it('scores captain guesses, keeps each history inside its team, ranks, and reveals at the end', () => {
     const { click, guess, content, lastState, received } = setup()
     click('翻開題目')
@@ -131,7 +182,8 @@ describe('1A2B 各組競速', () => {
     guess('stranger', '1243')
     expect(lastState().raceProgress.map((p) => p.attempts)).toEqual([0, 0])
     guess('a', '1243')
-    expect(content('a', 'A')).toMatchObject({ guesses: [{ guess: '1243' }], rejected: undefined })
+    expect(content('a', 'A')?.guesses.map((g) => g.guess)).toEqual(['1243'])
+    expect(content('a', 'A')?.rejected).toBeUndefined()
   })
 
   it('sends the history again when a phone joins mid-race', () => {
