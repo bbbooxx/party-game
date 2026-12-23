@@ -1,4 +1,4 @@
-import type { TeamId } from '../../platform/roomRoster'
+import type { JoinedMember, TeamId } from '../../platform/roomRoster'
 
 export type UcRole = 'civilian' | 'undercover' | 'whiteboard'
 export type UcWinner = UcRole
@@ -19,13 +19,8 @@ export interface UcWordPair {
 }
 
 /** A claimed room member eligible to be dealt into a game. */
-export interface UcCandidate {
-  /** Roster member id — the player's stable identity for the whole game. */
-  id: string
-  clientId: string
-  name: string
-  teamId: TeamId | null
-}
+/** The member id is the player's stable identity for the whole game. */
+export type UcCandidate = JoinedMember
 
 export interface UcPlayer extends UcCandidate {
   role: UcRole

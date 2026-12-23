@@ -12,7 +12,7 @@ import {
 } from '../../platform/hostRoom'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
-import type { RosterState } from '../../platform/roomRoster'
+import { getJoinedMembers, type RosterState } from '../../platform/roomRoster'
 import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
@@ -68,14 +68,6 @@ const CARD_STYLE = {
   borderColor: PAPER_THEME.frameInnerGold,
 }
 
-function toCandidates(roster: RosterState | null): CardCandidate[] {
-  return (roster?.members ?? []).flatMap((m) =>
-    m.claimedByClientId
-      ? [{ id: m.id, clientId: m.claimedByClientId, name: m.name, teamId: m.teamId }]
-      : [],
-  )
-}
-
 export function CardDealerApp({
   channelName = DEFAULT_SYNC_CHANNEL_NAME,
 }: {
@@ -85,7 +77,7 @@ export function CardDealerApp({
     () => getHostRoom()?.getRoster() ?? null,
   )
   const hasRoomRef = useRef(roster !== null)
-  const candidates = useMemo(() => toCandidates(roster), [roster])
+  const candidates = useMemo(() => getJoinedMembers(roster), [roster])
   /** Members sitting this game out */
   const [excludedIds, setExcludedIds] = useState<string[]>([])
   const participants = candidates.filter((c) => !excludedIds.includes(c.id))
@@ -165,7 +157,7 @@ export function CardDealerApp({
         const isSameRoom = next !== null && hasRoomRef.current
         hasRoomRef.current = next !== null
         setRoster(next)
-        const present = toCandidates(next)
+        const present = getJoinedMembers(next)
         setExcludedIds((prev) => prev.filter((id) => present.some((c) => c.id === id)))
         if (isSameRoom) commit((s) => syncPlayers(s, present))
         else backToLobby()

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installMockBroadcastChannel } from '../../test/mockBroadcastChannel'
 import { BullsAndCowsApp } from './BullsAndCowsApp'
-import { RaceViewerPanel } from './components/RaceViewerPanel'
+import { RaceTeamPanel } from './components/RaceTeamPanel'
 
 let restoreBroadcastChannel: (() => void) | null = null
 
@@ -60,9 +60,9 @@ describe('BullsAndCowsApp', () => {
     expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
   })
 
-  it('shows guess input only to team captain in RaceViewerPanel', () => {
+  it('shows guess input only to team captain in RaceTeamPanel', () => {
     const { rerender } = render(
-      <RaceViewerPanel
+      <RaceTeamPanel
         teamId="A"
         isCaptain={false}
         digitLength={4}
@@ -80,7 +80,7 @@ describe('BullsAndCowsApp', () => {
     ).not.toBeInTheDocument()
 
     rerender(
-      <RaceViewerPanel
+      <RaceTeamPanel
         teamId="A"
         isCaptain
         digitLength={4}

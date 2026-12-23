@@ -1,7 +1,7 @@
 import { QrCode } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
-import { applyBuzzCommand, BUZZ_OFF, type BuzzState, raiseHand } from './platform/buzz'
+import { applyBuzzCommand, BUZZ_OFF, type BuzzState, isBuzzCommand, raiseHand } from './platform/buzz'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import { PARTY_GAMES, resolveInitialGameId } from './platform/games'
@@ -16,6 +16,7 @@ import {
   type HostStatus,
   openRoomLink,
 } from './platform/roomLink'
+import { PhoneContext } from './platform/PhoneContext'
 import { QrDisplayWindow } from './platform/QrDisplayWindow'
 import { RoomProjectionModal } from './platform/RoomProjectionModal'
 import {
@@ -39,14 +40,12 @@ import {
   generateRoomId,
   getOrCreateClientId,
   hasSupabaseConfig,
-  loadSavedNickname,
   resolveRoomIdFromUrl,
   resolveIsScreenView,
   type RoomStatus,
   type RoomTransport,
   type RoomTransportFactory,
   type RosterCommand,
-  saveNickname,
 } from './platform/roomSync'
 import { goHome } from './platform/goHome'
 import { RoomNoticeScreen } from './platform/RoomNoticeScreen'
@@ -60,7 +59,6 @@ import { PAPER_THEME } from './platform/theme'
 import { setActiveHostRoomId } from './platform/useProjectorWindow'
 import { usePhoneRoom } from './platform/usePhoneRoom'
 import { ViewerBuzzPanel } from './platform/ViewerBuzzPanel'
-import { ViewerContext } from './platform/ViewerContext'
 import { ActionButton } from './platform/ActionButton'
 import {
   ViewerIdentityBar,
@@ -299,27 +297,11 @@ function ProjectorRouter({
   const isScreenView = resolveIsScreenView()
   const room = usePhoneRoom({ channelName, roomId, isScreen: isScreenView, createRoomTransport })
   const { stage, roster, member, phone, hostStatus } = room
-  const [savedNickname, setSavedNickname] = useState<string>(loadSavedNickname)
-  const nickname = member ? member.name : savedNickname
-
   useEffect(() => {
     if (hostStatus !== 'missing') return
     const timer = window.setTimeout(goHome, ROOM_MISSING_REDIRECT_MS)
     return () => window.clearTimeout(timer)
   }, [hostStatus])
-
-  const viewerContextValue = useMemo(
-    () => ({
-      nickname,
-      setNickname: (name: string) => {
-        setSavedNickname(name)
-        saveNickname(name)
-      },
-      isScreen: isScreenView,
-      phone,
-    }),
-    [isScreenView, nickname, phone],
-  )
 
   if (hostStatus === 'closed') {
     return (
@@ -366,7 +348,7 @@ function ProjectorRouter({
   }
 
   return (
-    <ViewerContext.Provider value={viewerContextValue}>
+    <PhoneContext.Provider value={phone}>
       <div
         className={`flex h-dvh w-full flex-col overflow-hidden overscroll-none ${
           member ? 'viewer-has-top-bar' : ''
@@ -402,7 +384,7 @@ function ProjectorRouter({
           </>
         )}
       </div>
-    </ViewerContext.Provider>
+    </PhoneContext.Provider>
   )
 }
 
@@ -496,7 +478,7 @@ function App({
   }, [channelName, viewMode])
 
   useEffect(() => {
-    // Only the host window owns the bridges; projector/roster Apps in the same page must not overwrite them
+    // Only the host window owns the room; projector/roster Apps in the same page must not overwrite them
     if (viewMode !== 'host') return
     registerHostRoom({
       getRoster: () => rosterRef.current,
@@ -618,11 +600,7 @@ function App({
           broadcastRoster(releaseClientMember(rosterRef.current, msg.clientId))
         } else if (msg.kind === 'roster_command') {
           const cmd = msg.command
-          if (
-            cmd.action === 'set_buzz_enabled' ||
-            cmd.action === 'set_buzz_open' ||
-            cmd.action === 'clear_buzz'
-          ) {
+          if (isBuzzCommand(cmd)) {
             broadcastBuzz(applyBuzzCommand(buzzRef.current, cmd))
           } else if (rosterRef.current) {
             broadcastRoster(applyRosterCommand(rosterRef.current, cmd))

@@ -1,18 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FullscreenButton } from '../../platform/FullscreenButton'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
 import {
-  getOrCreateClientId,
-  loadSavedNickname,
-} from '../../platform/roomSync'
-import {
   createSyncChannel,
   DEFAULT_SYNC_CHANNEL_NAME,
-  type SyncChannel,
 } from '../../platform/syncChannel'
 import { PAPER_THEME } from '../../platform/theme'
 import { useFullscreen } from '../../platform/useFullscreen'
-import { useViewerContext } from '../../platform/ViewerContext'
 import { LiveVoteStage } from './components/LiveVoteStage'
 import { votePhone } from './phone'
 import type { LiveVoteProjectorState } from './types'
@@ -29,23 +23,18 @@ export function LiveVoteProjector({
   const [projectorState, setProjectorState] = useState<LiveVoteProjectorState>(
     () => initialState ?? { mode: 'standby' },
   )
-  const viewerCtx = useViewerContext()
+  /** Null on the big screen and in a window without a room: those only watch */
   const phone = votePhone.usePhone()
-  // The big screen shares this browser's client id with a player tab, so it must stay neutral
-  const isScreen = viewerCtx?.isScreen ?? false
-  const [fallbackName] = useState<string>(loadSavedNickname)
-  const voterName = viewerCtx ? viewerCtx.nickname : fallbackName
+  const memberId = phone?.member.id
   const [votedRound, setVotedRound] = useState<{
+    memberId: string
     roundId: number
     optionIndex: number
   } | null>(null)
-  const channelRef = useRef<SyncChannel<LiveVoteProjectorState> | null>(null)
-  const [clientId] = useState<string>(getOrCreateClientId)
   const { isFullscreen, toggleFullscreen } = useFullscreen(true)
 
   useEffect(() => {
     const channel = createSyncChannel<LiveVoteProjectorState>(channelName)
-    channelRef.current = channel
     const unsubscribe = channel.subscribe((message) => {
       if (message.gameId !== LIVE_VOTE_GAME_ID) return
       if (message.type === 'SET_STANDBY') {
@@ -64,35 +53,20 @@ export function LiveVoteProjector({
     return () => {
       unsubscribe()
       channel.close()
-      if (channelRef.current === channel) {
-        channelRef.current = null
-      }
     }
   }, [channelName])
 
   const handleCastVote = (optionIndex: number) => {
-    if (projectorState.mode !== 'voting') return
-    const cleanName = voterName.trim()
-    if (!cleanName) return
-    setVotedRound({ roundId: projectorState.roundId, optionIndex })
-    if (phone) {
-      phone.send({ roundId: projectorState.roundId, optionIndex })
-      return
-    }
-    // Without a room, this window votes straight to the host page of the same browser
-    channelRef.current?.postMessage({
-      type: 'VOTE_CAST',
-      gameId: LIVE_VOTE_GAME_ID,
-      clientId,
-      name: cleanName,
-      roundId: projectorState.roundId,
-      optionIndex,
-    })
+    if (!phone || projectorState.mode !== 'voting') return
+    const { roundId } = projectorState
+    setVotedRound({ memberId: phone.member.id, roundId, optionIndex })
+    phone.send({ roundId, optionIndex })
   }
 
   const selectedOptionIndex =
     projectorState.mode !== 'standby' &&
-    votedRound?.roundId === projectorState.roundId
+    votedRound?.roundId === projectorState.roundId &&
+    votedRound.memberId === memberId
       ? votedRound.optionIndex
       : null
 
@@ -108,15 +82,14 @@ export function LiveVoteProjector({
       <LiveVoteStage
         state={projectorState}
         variant="projector"
-        voterName={voterName}
         selectedOptionIndex={selectedOptionIndex}
-        clientId={isScreen ? undefined : clientId}
+        memberId={memberId}
         isEliminated={
-          !isScreen &&
+          memberId !== undefined &&
           projectorState.mode !== 'standby' &&
-          (projectorState.eliminatedIds?.includes(clientId) ?? false)
+          (projectorState.eliminatedIds?.includes(memberId) ?? false)
         }
-        onCastVote={isScreen ? undefined : handleCastVote}
+        onCastVote={phone ? handleCastVote : undefined}
       />
 
       <FullscreenButton

@@ -11,7 +11,6 @@ import type { SyncMessage } from './syncChannel'
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CLIENT_ID_STORAGE_KEY = 'party-game-client-id'
-const NICKNAME_STORAGE_KEY = 'party-game-nickname'
 const VIEWER_SESSION_KEY_PREFIX = 'party-game-viewer-session:'
 
 export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'error'
@@ -265,24 +264,6 @@ export function getOrCreateClientId(): string {
   } catch {
     fallbackClientId ??= `c-${generateRoomId(8)}`
     return fallbackClientId
-  }
-}
-
-export function loadSavedNickname(): string {
-  if (typeof window === 'undefined') return ''
-  try {
-    return window.localStorage.getItem(NICKNAME_STORAGE_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-export function saveNickname(name: string): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(NICKNAME_STORAGE_KEY, name)
-  } catch {
-    // Ignore storage quota or private mode restrictions
   }
 }
 

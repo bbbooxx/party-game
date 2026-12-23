@@ -7,7 +7,7 @@ import type { DigitLength, GuessEntry, NoteState } from '../types'
 import { ActionButton } from '../../../platform/ActionButton'
 import { NotePalette } from './NotePalette'
 
-export interface RaceViewerPanelProps {
+export interface RaceTeamPanelProps {
   teamId: TeamId
   isCaptain: boolean
   digitLength: DigitLength
@@ -24,7 +24,7 @@ export interface RaceViewerPanelProps {
  * - Shows this team's private guess history to all members of the team.
  * - Only the team captain sees the input box and submit button.
  */
-export function RaceViewerPanel({
+export function RaceTeamPanel({
   teamId,
   isCaptain,
   digitLength,
@@ -34,7 +34,7 @@ export function RaceViewerPanel({
   error,
   solved,
   onSubmitGuess,
-}: RaceViewerPanelProps) {
+}: RaceTeamPanelProps) {
   const [input, setInput] = useState('')
   const [notes, setNotes] = useState<Record<string, NoteState>>(createEmptyNotes)
   const meta = TEAM_META[teamId]

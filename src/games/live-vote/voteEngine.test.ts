@@ -3,9 +3,9 @@ import type { VoterRecord } from './types'
 import {
   canStartVote,
   computeAwards,
-  getCorrectClientIds,
+  getCorrectIds,
   getCorrectIndices,
-  recordClientVote,
+  recordVote,
   resolveElimination,
   sanitizeOptions,
   tallyVotes,
@@ -29,29 +29,38 @@ describe('voteEngine', () => {
     expect(getCorrectIndices(cleaned)).toEqual([1])
   })
 
-  it('deduplicates votes by clientId, requires non-blank name, allows changing vote, and ignores out-of-range options', () => {
-    let votes: Record<string, VoterRecord> = {}
-    votes = recordClientVote(votes, 'c1', '阿明', 0, 2)
-    votes = recordClientVote(votes, 'c2', '小美', 1, 2)
-    votes = recordClientVote(votes, 'c1', '阿明', 1, 2) // c1 changes vote to option 1
-    votes = recordClientVote(votes, 'c3', '   ', 0, 2) // blank name -> ignored
-    votes = recordClientVote(votes, 'c4', '凱文', 5, 2) // out of bounds -> ignored
-
+  it('one vote per member and per phone; changing it moves to the back of the queue', () => {
+    const ming = { id: 'm1', clientId: 'c1', name: '阿明' }
+    const mei = { id: 'm2', clientId: 'c2', name: '小美' }
+    const votes = (
+      [
+        [ming, 0],
+        [mei, 1],
+        [ming, 1],
+        [{ id: 'm4', clientId: 'c4', name: '凱文' }, 5],
+      ] as const
+    ).reduce<Readonly<Record<string, VoterRecord>>>(
+      (all, [who, option]) => recordVote(all, who, option, 2),
+      {},
+    )
     expect(votes).toEqual({
-      c1: { optionIndex: 1, name: '阿明', seq: 3 }, // changed answer: behind c2
-      c2: { optionIndex: 1, name: '小美', seq: 2 },
+      m1: { clientId: 'c1', optionIndex: 1, name: '阿明', seq: 3 },
+      m2: { clientId: 'c2', optionIndex: 1, name: '小美', seq: 2 },
     })
     // Same option again keeps the place
-    expect(recordClientVote(votes, 'c2', '小美', 1, 2).c2.seq).toBe(2)
-    expect(getCorrectClientIds(votes, [1])).toEqual(['c2', 'c1'])
+    expect(recordVote(votes, mei, 1, 2).m2.seq).toBe(2)
+    expect(getCorrectIds(votes, [1])).toEqual(['m2', 'm1'])
+    // The phone of m1 votes as m3
+    const moved = recordVote(votes, { id: 'm3', clientId: 'c1', name: '小華' }, 0, 2)
+    expect(Object.keys(moved)).toEqual(['m2', 'm3'])
   })
 
-  it('tallies votes and picks the clients who chose any correct option', () => {
+  it('tallies votes and picks the players who chose any correct option', () => {
     const votes: Record<string, VoterRecord> = {
-      c1: { optionIndex: 0, name: '阿明', seq: 1 },
-      c2: { optionIndex: 0, name: '小美', seq: 2 },
-      c3: { optionIndex: 2, name: '凱文', seq: 3 },
-      c4: { optionIndex: 1, name: '小華', seq: 4 },
+      c1: { clientId: 'p1', optionIndex: 0, name: '阿明', seq: 1 },
+      c2: { clientId: 'p2', optionIndex: 0, name: '小美', seq: 2 },
+      c3: { clientId: 'p3', optionIndex: 2, name: '凱文', seq: 3 },
+      c4: { clientId: 'p4', optionIndex: 1, name: '小華', seq: 4 },
     }
     expect(tallyVotes(votes, 3)).toEqual({
       counts: [2, 1, 1],
@@ -59,32 +68,32 @@ describe('voteEngine', () => {
       totalVotes: 4,
       votersByOption: [['阿明', '小美'], ['小華'], ['凱文']],
     })
-    expect(getCorrectClientIds(votes, [1, 2])).toEqual(['c3', 'c4'])
-    expect(getCorrectClientIds(votes, [])).toEqual([])
+    expect(getCorrectIds(votes, [1, 2])).toEqual(['c3', 'c4'])
+    expect(getCorrectIds(votes, [])).toEqual([])
   })
 })
 
 describe('resolveElimination', () => {
-  const players = ['a', 'b', 'c'].map((id) => ({ clientId: id, name: id.toUpperCase() }))
+  const players = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase() }))
   const run = (patch: Partial<Parameters<typeof resolveElimination>[0]>) =>
     resolveElimination({
       players,
       eliminatedIds: new Set(),
-      correctClientIds: [],
-      lateClientIds: [],
+      correctIds: [],
+      lateIds: [],
       matchSize: 3,
       ...patch,
     })
 
   it('drops wrong and silent players, and spares everyone when no survivor is right', () => {
-    expect(run({ correctClientIds: ['a', 'b'] })).toEqual({
+    expect(run({ correctIds: ['a', 'b'] })).toEqual({
       outIds: ['c'],
       aliveCount: 2,
       allWrong: false,
       winnerName: null,
     })
     // An eliminated player's correct answer must not count as a survivor
-    expect(run({ eliminatedIds: new Set(['c']), correctClientIds: ['c'] })).toEqual({
+    expect(run({ eliminatedIds: new Set(['c']), correctIds: ['c'] })).toEqual({
       outIds: [],
       aliveCount: 2,
       allWrong: true,
@@ -93,29 +102,29 @@ describe('resolveElimination', () => {
   })
 
   it('keeps late joiners who did not answer, and needs a roster', () => {
-    expect(run({ correctClientIds: ['a'], lateClientIds: ['c'] })).toMatchObject({
+    expect(run({ correctIds: ['a'], lateIds: ['c'] })).toMatchObject({
       outIds: ['b'],
       aliveCount: 2,
       winnerName: null,
     })
-    expect(run({ players: [], correctClientIds: ['x'] })).toBeNull()
+    expect(run({ players: [], correctIds: ['x'] })).toBeNull()
   })
 
   it('names the last player standing even when the others simply left', () => {
-    expect(run({ correctClientIds: ['a'] })?.winnerName).toBe('A')
-    expect(run({ players: [players[0]], correctClientIds: ['a'] })?.winnerName).toBe('A')
+    expect(run({ correctIds: ['a'] })?.winnerName).toBe('A')
+    expect(run({ players: [players[0]], correctIds: ['a'] })?.winnerName).toBe('A')
     expect(
-      run({ players: [players[0]], correctClientIds: ['a'], matchSize: 1 })?.winnerName,
+      run({ players: [players[0]], correctIds: ['a'], matchSize: 1 })?.winnerName,
     ).toBeNull()
   })
 })
 
 describe('computeAwards', () => {
   it('adds the speed bonus by rank and skips people outside the room', () => {
-    const players = ['a', 'b', 'c', 'd'].map((id) => ({ clientId: id, name: id }))
+    const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }))
     const order = ['stranger', 'b', 'a', 'd', 'c']
     const pick = (speed: boolean) =>
-      computeAwards(players, order, 2, speed).map((x) => [x.clientId, x.points, x.bonus])
+      computeAwards(players, order, 2, speed).map((x) => [x.id, x.points, x.bonus])
     expect(pick(true)).toEqual([
       ['b', 5, 3],
       ['a', 4, 2],

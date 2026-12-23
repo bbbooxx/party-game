@@ -1,6 +1,6 @@
 import { racePhone } from '../phone'
 import type { BullsAndCowsProjectorState } from '../types'
-import { RaceViewerPanel } from './RaceViewerPanel'
+import { RaceTeamPanel } from './RaceTeamPanel'
 
 /** Phone panel while the teams race; other modes are played on the host page. */
 export function RacePhonePanel({ state }: { state: BullsAndCowsProjectorState }) {
@@ -10,7 +10,7 @@ export function RacePhonePanel({ state }: { state: BullsAndCowsProjectorState })
   // Just moved to another team: the old team's history must not show under the new name
   const history = phone.content?.teamId === teamId ? phone.content : null
   return (
-    <RaceViewerPanel
+    <RaceTeamPanel
       teamId={teamId}
       isCaptain={phone.member.isCaptain}
       digitLength={state.digitLength}

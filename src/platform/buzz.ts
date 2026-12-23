@@ -1,4 +1,4 @@
-import type { RosterState } from './roomRoster'
+import { findMemberByPhone, type RosterState } from './roomRoster'
 
 export interface BuzzEntry {
   /** The phone: it raises its hand once, even if its player joins again under another name */
@@ -19,6 +19,16 @@ export type BuzzCommand =
   | { action: 'set_buzz_enabled'; enabled: boolean }
   | { action: 'set_buzz_open'; open: boolean }
   | { action: 'clear_buzz' }
+
+const BUZZ_ACTIONS: Record<BuzzCommand['action'], true> = {
+  set_buzz_enabled: true,
+  set_buzz_open: true,
+  clear_buzz: true,
+}
+
+export function isBuzzCommand(command: { action: string }): command is BuzzCommand {
+  return command.action in BUZZ_ACTIONS
+}
 
 export const BUZZ_OFF: BuzzState = { enabled: false, open: false, entries: [] }
 
@@ -43,7 +53,7 @@ export function raiseHand(
   roster: RosterState | null,
   clientId: string,
 ): BuzzState {
-  const member = roster?.members.find((m) => m.claimedByClientId === clientId)
+  const member = findMemberByPhone(roster, clientId)
   if (!state.open || !member || hasRaisedHand(state, clientId)) return state
   return { ...state, entries: [...state.entries, { clientId, name: member.name }] }
 }

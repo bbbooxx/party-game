@@ -33,15 +33,15 @@ export function getCorrectIndices(options: readonly QuizOption[]): number[] {
   return options.flatMap((option, idx) => (option.correct ? [idx] : []))
 }
 
-/** Clients whose final choice is any of the correct options, fastest first. */
-export function getCorrectClientIds(
-  votesByClient: Readonly<Record<string, VoterRecord>>,
+/** Players whose final choice is any of the correct options, fastest first. */
+export function getCorrectIds(
+  votes: Readonly<Record<string, VoterRecord>>,
   correctIndices: readonly number[],
 ): string[] {
-  return Object.entries(votesByClient)
+  return Object.entries(votes)
     .filter(([, vote]) => correctIndices.includes(vote.optionIndex))
     .sort(([, a], [, b]) => a.seq - b.seq)
-    .map(([clientId]) => clientId)
+    .map(([id]) => id)
 }
 
 export const MIN_POINTS = 1
@@ -52,15 +52,15 @@ export const SPEED_BONUSES: readonly number[] = [3, 2, 1]
 /** Points per correct player in the room; people outside the roster never take a bonus slot. */
 export function computeAwards(
   players: readonly QuizPlayer[],
-  correctClientIds: readonly string[],
+  correctIds: readonly string[],
   points: number,
   speedBonus: boolean,
 ): QuizAward[] {
-  return correctClientIds
-    .flatMap((id) => players.find((p) => p.clientId === id) ?? [])
-    .map(({ clientId, name }, rank) => {
+  return correctIds
+    .flatMap((id) => players.find((p) => p.id === id) ?? [])
+    .map(({ id, name }, rank) => {
       const bonus = speedBonus ? (SPEED_BONUSES[rank] ?? 0) : 0
-      return { clientId, name, points: points + bonus, bonus }
+      return { id, name, points: points + bonus, bonus }
     })
 }
 
@@ -71,28 +71,28 @@ export function computeAwards(
 export function resolveElimination({
   players,
   eliminatedIds,
-  correctClientIds,
-  lateClientIds,
+  correctIds,
+  lateIds,
   matchSize,
 }: {
   players: readonly QuizPlayer[]
   eliminatedIds: ReadonlySet<string>
-  correctClientIds: readonly string[]
+  correctIds: readonly string[]
   /** Joined after the question opened and did not answer: they stay in */
-  lateClientIds: readonly string[]
+  lateIds: readonly string[]
   /** Distinct players seen this match, so people leaving still produces a winner */
   matchSize: number
 }): EliminationResult | null {
   if (players.length === 0) return null
-  const alive = players.filter((p) => !eliminatedIds.has(p.clientId))
-  if (!alive.some((p) => correctClientIds.includes(p.clientId))) {
+  const alive = players.filter((p) => !eliminatedIds.has(p.id))
+  if (!alive.some((p) => correctIds.includes(p.id))) {
     return { outIds: [], aliveCount: alive.length, allWrong: true, winnerName: null }
   }
   const remaining = alive.filter(
-    (p) => correctClientIds.includes(p.clientId) || lateClientIds.includes(p.clientId),
+    (p) => correctIds.includes(p.id) || lateIds.includes(p.id),
   )
   return {
-    outIds: alive.filter((p) => !remaining.includes(p)).map((p) => p.clientId),
+    outIds: alive.filter((p) => !remaining.includes(p)).map((p) => p.id),
     aliveCount: remaining.length,
     allWrong: false,
     winnerName: remaining.length === 1 && matchSize > 1 ? remaining[0].name : null,
@@ -100,42 +100,35 @@ export function resolveElimination({
 }
 
 /**
- * Records or updates a voter's selection by clientId (1 vote per client, overwritable before reveal).
- * Rejects blank nicknames and out-of-range options.
+ * Records or changes one player's choice. A phone has one vote per question: voting under another
+ * name takes back the earlier vote. Out-of-range options are ignored.
  */
-export function recordClientVote(
-  votesByClient: Readonly<Record<string, VoterRecord>>,
-  clientId: string,
-  name: string,
+export function recordVote(
+  votes: Readonly<Record<string, VoterRecord>>,
+  { id, clientId, name }: QuizPlayer & { clientId: string },
   optionIndex: number,
   optionCount: number,
-): Record<string, VoterRecord> {
-  const cleanName = name.trim().slice(0, 16)
-  if (!clientId.trim() || !cleanName) return { ...votesByClient }
-  if (
-    !Number.isInteger(optionIndex) ||
-    optionIndex < 0 ||
-    optionIndex >= optionCount
-  ) {
-    return { ...votesByClient }
-  }
-  const previous = votesByClient[clientId]
+): Readonly<Record<string, VoterRecord>> {
+  if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= optionCount) return votes
+  const previous = votes[id]
+  const others = Object.entries(votes).filter(([, vote]) => vote.clientId !== clientId)
   return {
-    ...votesByClient,
-    [clientId]: {
+    ...Object.fromEntries(others),
+    [id]: {
+      clientId,
       optionIndex,
-      name: cleanName,
+      name,
       // Tapping the same option again keeps the place in the queue
       seq:
         previous?.optionIndex === optionIndex
           ? previous.seq
-          : Math.max(0, ...Object.values(votesByClient).map((v) => v.seq)) + 1,
+          : Math.max(0, ...Object.values(votes).map((v) => v.seq)) + 1,
     },
   }
 }
 
 export function tallyVotes(
-  votesByClient: Readonly<Record<string, VoterRecord>>,
+  votes: Readonly<Record<string, VoterRecord>>,
   optionCount: number,
 ): VoteTallyResult {
   const counts = Array.from({ length: optionCount }, () => 0)
@@ -145,7 +138,7 @@ export function tallyVotes(
   )
   let totalVotes = 0
 
-  for (const record of Object.values(votesByClient)) {
+  for (const record of Object.values(votes)) {
     const choice = record.optionIndex
     if (Number.isInteger(choice) && choice >= 0 && choice < optionCount) {
       counts[choice] += 1

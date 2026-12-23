@@ -65,6 +65,28 @@ export interface RosterMember {
   score: number
 }
 
+/** A member who is playing on a phone right now */
+export interface JoinedMember {
+  id: string
+  /** The phone */
+  clientId: string
+  name: string
+  teamId: TeamId | null
+}
+
+export function getJoinedMembers(roster: RosterState | null): JoinedMember[] {
+  return (roster?.members ?? []).flatMap(({ id, claimedByClientId: clientId, name, teamId }) =>
+    clientId ? [{ id, clientId, name, teamId }] : [],
+  )
+}
+
+export function findMemberByPhone(
+  roster: RosterState | null,
+  clientId: string,
+): RosterMember | undefined {
+  return roster?.members.find((m) => m.claimedByClientId === clientId)
+}
+
 export interface RosterConfig {
   teamsEnabled: boolean
   teamCount: TeamCount

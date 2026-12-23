@@ -17,10 +17,11 @@ import {
   closeRoomOverlays,
   getHostRoom,
   subscribeHostRoster,
+  subscribeRoomOpened,
   subscribeRoomSyncRequest,
 } from '../../platform/hostRoom'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
-import type { RosterState } from '../../platform/roomRoster'
+import { getJoinedMembers, type RosterState } from '../../platform/roomRoster'
 import type { RosterCommand } from '../../platform/roomSync'
 import {
   createSyncChannel,
@@ -71,7 +72,6 @@ import {
   refillLineup,
 } from './representatives'
 import type {
-  UcCandidate,
   UcEntryMode,
   UcGameState,
   UcRoleConfig,
@@ -92,15 +92,6 @@ const CARD_STYLE = {
   borderColor: PAPER_THEME.frameInnerGold,
 }
 
-function toCandidates(roster: RosterState | null): UcCandidate[] {
-  if (!roster) return []
-  return roster.members.flatMap((m) =>
-    m.claimedByClientId
-      ? [{ id: m.id, clientId: m.claimedByClientId, name: m.name, teamId: m.teamId }]
-      : [],
-  )
-}
-
 function getLineupTotal(lineup: Lineup | null): number {
   return lineup ? lineup.count * Math.max(1, lineup.teams.length) : 0
 }
@@ -111,7 +102,7 @@ export function UndercoverApp({
   const [roster, setRoster] = useState<RosterState | null>(
     () => getHostRoom()?.getRoster() ?? null,
   )
-  const candidates = useMemo(() => toCandidates(roster), [roster])
+  const candidates = useMemo(() => getJoinedMembers(roster), [roster])
 
   const [entryMode, setEntryMode] = useState<UcEntryMode>('all')
   const isRepMode = entryMode === 'representatives'
@@ -231,14 +222,12 @@ export function UndercoverApp({
         setRoster(next)
         if (next) {
           const memberIds = next.members.map((m) => m.id)
-          commit((s) => followRejoinedPlayers(s, memberIds, toCandidates(next)))
+          commit((s) => followRejoinedPlayers(s, memberIds, getJoinedMembers(next)))
           setSignupClientIds((prev) =>
             prev.filter((id) => next.members.some((m) => m.claimedByClientId === id)),
           )
         } else {
           resetReps()
-          // Same preset names get the same ids in the next room: the old game must not score there
-          isScoredRef.current = false
         }
       }),
     [commit, resetReps],
@@ -423,6 +412,14 @@ export function UndercoverApp({
       words: s.words,
     }))
   }
+
+  // The game of the last room must not reach the phones of the next one, nor score there: the same
+  // preset names get the same ids
+  useEffect(() =>
+    subscribeRoomOpened(() => {
+      if (gameRef.current.phase !== 'lobby') handleNewGame()
+    }),
+  )
 
   const handleForceReveal = () => commit((s) => finishGame(s, null))
 

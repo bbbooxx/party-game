@@ -1,4 +1,4 @@
-import type { TeamId } from '../../platform/roomRoster'
+import type { JoinedMember, TeamId } from '../../platform/roomRoster'
 
 export type Suit = 'spade' | 'heart' | 'diamond' | 'club'
 export type CardFace = { suit: Suit; rank: number } | { joker: 'big' | 'small' }
@@ -25,12 +25,7 @@ export interface CardConfig {
   jokers: boolean
 }
 
-export interface CardCandidate {
-  id: string
-  clientId: string
-  name: string
-  teamId: TeamId | null
-}
+export type CardCandidate = JoinedMember
 
 export interface CardPlayer extends CardCandidate {
   hand: Card[]

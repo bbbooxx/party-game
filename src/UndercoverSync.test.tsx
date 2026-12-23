@@ -229,6 +229,47 @@ describe('誰是臥底 room flow', () => {
     expect(votedIds).toEqual([idOf('乙')])
   })
 
+  it('a new room starts in the lobby: the words of the last game never reach it', async () => {
+    const user = userEvent.setup()
+    const hub = createMockRoomHub()
+    render(
+      <App
+        mode="host"
+        channelName="uc-new-room"
+        createRoomTransport={(_id: string, role: RoomPeerRole) => hub.connect(role)}
+      />,
+    )
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }))
+    const phone = hub.connect('viewer')
+    const received: RoomMessage[] = []
+    phone.subscribe((m) => received.push(m))
+    const joinAll = () =>
+      act(() => {
+        for (const n of [1, 2, 3, 4]) {
+          void phone.send({ kind: 'claim_member', clientId: `c${n}`, manualName: `玩家${n}`, teamId: null })
+        }
+        void phone.send({ kind: 'roster_request' })
+      })
+    await click('裝置互動')
+    await click('建立互動房間')
+    await click('關閉視窗')
+    await click('誰是臥底')
+    joinAll()
+    await click('開始發詞')
+    expect(Object.keys(assignmentsIn(received))).toHaveLength(4)
+
+    await click(/· 4 人$/)
+    await click('關閉房間')
+    await click('確定關閉')
+    received.length = 0
+    await click(/裝置互動/)
+    await click('建立互動房間')
+    await click('關閉視窗')
+    joinAll()
+    expect(assignmentsIn(received)).toEqual({})
+    expect(screen.getByRole('button', { name: '開始發詞' })).toBeEnabled()
+  })
+
   it('代表戰: signs up, draws, deals straight over the animation, keeps spectators out, and scores once', async () => {
     const user = userEvent.setup()
     const hub = createMockRoomHub()
@@ -446,7 +487,7 @@ describe('誰是臥底 room flow', () => {
     await user.click(host.getByRole('button', { name: '選我正解' }))
     expect(roster().draw?.phase).toBe('idle')
 
-    // Close mid-game, reopen with the same names, then finish the old game
+    // Close mid-game and reopen with the same names: the old game is over and scores nothing
     await user.click(host.getByRole('button', { name: '誰是臥底' }))
     await user.click(host.getByRole('button', { name: '抽代表' }))
     await user.click(host.getByRole('button', { name: '抽出代表' }))
@@ -461,10 +502,8 @@ describe('誰是臥底 room flow', () => {
     if (close) await user.click(close)
     await openRoom()
     claimAll()
-    for (let i = 0; i < 4 && !host.queryByRole('button', { name: '新局' }); i += 1) {
-      await user.click(host.getAllByRole('button', { name: '手動淘汰' })[0])
-    }
-    expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent(/勝利/)
+    expect(host.queryByRole('button', { name: '手動淘汰' })).not.toBeInTheDocument()
+    expect(host.getByRole('button', { name: '抽代表' })).toBeInTheDocument()
     expect(roster().members.map((m) => m.score)).toEqual(names.map(() => 0))
   })
 })

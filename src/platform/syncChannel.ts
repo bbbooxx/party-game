@@ -18,14 +18,6 @@ export type SyncMessage<TState = unknown> =
       type: 'SWITCH_GAME'
       gameId: string
     }
-  | {
-      type: 'VOTE_CAST'
-      gameId: string
-      clientId: string
-      name: string
-      roundId: number
-      optionIndex: number
-    }
 
 export interface SyncChannel<TState = unknown> {
   postMessage: (message: SyncMessage<TState>) => void
@@ -46,14 +38,6 @@ function isSyncMessage<TState>(value: unknown): value is SyncMessage<TState> {
   }
   if (record.type === 'SYNC_STATE') {
     return 'state' in record
-  }
-  if (record.type === 'VOTE_CAST') {
-    return (
-      typeof record.clientId === 'string' &&
-      typeof record.name === 'string' &&
-      typeof record.roundId === 'number' &&
-      typeof record.optionIndex === 'number'
-    )
   }
   return (
     record.type === 'PROJECTOR_READY' ||

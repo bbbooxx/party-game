@@ -15,7 +15,7 @@ import { registerHostRoom } from './hostRoom'
 import { deliverPhoneAction, type PhoneSession } from './phonePlay'
 import { claimRosterMember, createInitialRosterState } from './roomRoster'
 import { createMockRoomHub, type RoomMessage } from './roomSync'
-import { ViewerContext } from './ViewerContext'
+import { PhoneContext } from './PhoneContext'
 
 const claim = claimRosterMember(createInitialRosterState({ teamsEnabled: false, teamCount: 2 }), {
   clientId: 'c1',
@@ -84,19 +84,15 @@ describe('phone play, host side', () => {
 
 describe('phone play, phone side', () => {
   function usePhoneWith(phone: Partial<PhoneSession> | null) {
-    const value = {
-      nickname: '小美',
-      setNickname: () => {},
-      phone: phone && {
-        member,
-        teamsEnabled: false,
-        received: null,
-        sendAction: vi.fn(),
-        ...phone,
-      },
+    const value = phone && {
+      member,
+      teamsEnabled: false,
+      received: null,
+      sendAction: vi.fn(),
+      ...phone,
     }
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <ViewerContext.Provider value={value}>{children}</ViewerContext.Provider>
+      <PhoneContext.Provider value={value}>{children}</PhoneContext.Provider>
     )
     return renderHook(() => cardPhone.usePhone(), { wrapper }).result.current
   }

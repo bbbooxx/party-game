@@ -2,13 +2,18 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
-import { getTeamTotalScore } from '../../platform/roomRoster'
+import {
+  claimRosterMember,
+  createInitialRosterState,
+  getTeamTotalScore,
+  type RosterState,
+} from '../../platform/roomRoster'
 import {
   createMockRoomHub,
-  getOrCreateClientId,
   type RoomMessage,
 } from '../../platform/roomSync'
-import { ViewerContext } from '../../platform/ViewerContext'
+import { PhoneContext } from '../../platform/PhoneContext'
+import { deliverPhoneAction, type PhoneSession } from '../../platform/phonePlay'
 import { LiveVoteStage, type LiveVoteStageProps } from './components/LiveVoteStage'
 import { LiveVoteApp } from './LiveVoteApp'
 import { LiveVoteProjector } from './LiveVoteProjector'
@@ -56,6 +61,15 @@ class MockBroadcastChannel {
     MockBroadcastChannel.channels.get(this.name)?.delete(this)
     this.listeners.clear()
   }
+}
+
+/** Members joined from phones whose client id is their name. */
+function rosterWith(...names: string[]): RosterState {
+  return names.reduce((roster, name) => {
+    const result = claimRosterMember(roster, { clientId: name, manualName: name, teamId: null })
+    if (!result.ok) throw new Error(result.reason)
+    return result.state
+  }, createInitialRosterState({ teamsEnabled: false, teamCount: 2 }))
 }
 
 describe('LiveVoteApp & remote room voting', () => {
@@ -489,16 +503,13 @@ describe('LiveVoteApp & remote room voting', () => {
     vi.useFakeTimers()
     try {
       render(<LiveVoteApp channelName="quiz-timer" />)
-      const phone = new MockBroadcastChannel('quiz-timer')
+      const roster = rosterWith('early', 'in-flight', 'too-late')
       const vote = (clientId: string) =>
         act(() =>
-          phone.postMessage({
-            type: 'VOTE_CAST',
+          deliverPhoneAction(roster, {
             gameId: LIVE_VOTE_GAME_ID,
             clientId,
-            name: clientId,
-            roundId: 1,
-            optionIndex: 1,
+            action: { roundId: 1, optionIndex: 1 },
           }),
         )
       fireEvent.click(screen.getByRole('button', { name: '10 秒' }))
@@ -568,9 +579,9 @@ describe('LiveVoteApp & remote room voting', () => {
       totalVotes: 1,
       correctIndices: [1],
     }
-    const award = { clientId: 'me', name: '我', points: 6, bonus: 3 }
+    const award = { id: 'me', name: '我', points: 6, bonus: 3 }
     const show = (props: Partial<LiveVoteStageProps>) =>
-      render(<LiveVoteStage state={revealed} variant="projector" clientId="me" {...props} />)
+      render(<LiveVoteStage state={revealed} variant="projector" memberId="me" {...props} />)
 
     // Older host: no awards or correctIds
     const old = show({ selectedOptionIndex: 1 })
@@ -604,12 +615,19 @@ describe('LiveVoteApp & remote room voting', () => {
       totalVotes: 0,
       hasAnswer: true,
     }
-    const me = getOrCreateClientId()
+    const [member] = rosterWith('我').members
+    const me = member.id
+    const session: PhoneSession = {
+      member,
+      teamsEnabled: false,
+      received: null,
+      sendAction: () => {},
+    }
     const renderAs = (isScreen: boolean) =>
       render(
-        <ViewerContext.Provider value={{ nickname: '我', setNickname: () => {}, isScreen }}>
+        <PhoneContext.Provider value={isScreen ? null : session}>
           <LiveVoteProjector channelName="quiz-phone" />
-        </ViewerContext.Provider>,
+        </PhoneContext.Provider>,
       )
     const phone = renderAs(false)
     send({ type: 'SYNC_STATE', state: voting })
@@ -637,7 +655,7 @@ describe('LiveVoteApp & remote room voting', () => {
         correctIndices: [1],
         correctIds: [me],
         votedIds: [me],
-        awards: [{ clientId: me, name: '我', points: 6, bonus: 3 }],
+        awards: [{ id: me, name: '我', points: 6, bonus: 3 }],
       },
     })
     expect(screen.queryByText(/答對了/)).not.toBeInTheDocument()

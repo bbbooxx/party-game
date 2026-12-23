@@ -12,11 +12,9 @@ const PHONE_FRAME_CLASS = 'max-sm:portrait:aspect-[3/4] max-sm:portrait:max-h-fu
 export interface LiveVoteStageProps {
   state: LiveVoteProjectorState
   variant?: 'host' | 'projector'
-  /** Shared viewer nickname from ViewerContext / bottom bar */
-  voterName?: string
   selectedOptionIndex?: number | null
-  /** Shows this viewer what they earned */
-  clientId?: string
+  /** The player on this phone; shows what they earned */
+  memberId?: string
   /** 淘汰制: this viewer is out and only watches questions that have an answer */
   isEliminated?: boolean
   onCastVote?: (optionIndex: number) => void
@@ -25,9 +23,8 @@ export interface LiveVoteStageProps {
 export function LiveVoteStage({
   state,
   variant = 'host',
-  voterName = '',
   selectedOptionIndex = null,
-  clientId,
+  memberId,
   isEliminated = false,
   onCastVote,
 }: LiveVoteStageProps) {
@@ -75,24 +72,23 @@ export function LiveVoteStage({
   ].join('・')
   const awards = isRevealed ? (state.awards ?? []) : []
   const fastest = awards.filter((a) => a.bonus > 0)
-  const earned = awards.find((a) => a.clientId === clientId)?.points ?? 0
+  const earned = awards.find((a) => a.id === memberId)?.points ?? 0
   const pickedCorrect =
     isRevealed &&
     selectedOptionIndex !== null &&
     state.correctIndices.includes(selectedOptionIndex)
   // The host's record wins: this phone may have reloaded, or its answer arrived too late
   const isCorrect =
-    isRevealed && state.correctIds && clientId
-      ? state.correctIds.includes(clientId)
+    isRevealed && state.correctIds && memberId
+      ? state.correctIds.includes(memberId)
       : pickedCorrect
   const isUncounted =
     isRevealed &&
     selectedOptionIndex !== null &&
-    Boolean(state.votedIds && clientId && !state.votedIds.includes(clientId))
+    Boolean(state.votedIds && memberId && !state.votedIds.includes(memberId))
   // Counted but not correct despite a correct pick: a last-second change arrived too late
   const isTooLate = isUncounted || (pickedCorrect && !isCorrect)
   const elimination = isRevealed ? state.elimination : undefined
-  const hasVoterName = voterName.trim().length > 0
   const optionCount = state.options.length
 
   const getFooterText = (): string => {
@@ -114,8 +110,7 @@ export function LiveVoteStage({
     if (isTimeUp) {
       return picked ? `已選擇選項 ${picked}，等待主持人揭曉` : '作答已截止，等待主持人揭曉'
     }
-    if (!canInteract) return '觀眾請於手機輸入名稱並點擊選項投票'
-    if (!hasVoterName) return '請先在下方輸入名稱即可點擊投票'
+    if (!canInteract) return '請用手機掃碼加入房間後投票'
     return picked ? `已選擇選項 ${picked}（截止前可點擊改選）` : '點擊上方選項投票'
   }
 
@@ -305,9 +300,8 @@ export function LiveVoteStage({
                     type="button"
                     data-testid={`vote-option-btn-${idx}`}
                     aria-pressed={isSelected}
-                    disabled={!hasVoterName}
                     onClick={() => onCastVote?.(idx)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 sm:px-4 sm:py-2.5 sm:text-base"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-sm tracking-wider shadow-sm transition hover:opacity-90 active:scale-[0.99] sm:px-4 sm:py-2.5 sm:text-base"
                     style={{
                       backgroundColor: isSelected
                         ? PAPER_THEME.frameOuter

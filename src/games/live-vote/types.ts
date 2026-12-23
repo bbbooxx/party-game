@@ -1,4 +1,6 @@
 export interface VoterRecord {
+  /** The phone: one vote per question, whatever name it uses */
+  clientId: string
   optionIndex: number
   name: string
   /** Arrival order of this choice; changing the answer moves to the back of the queue */
@@ -34,13 +36,14 @@ export interface QuizQuestion {
 export type QuizMode = 'score' | 'elimination'
 
 export interface QuizPlayer {
-  clientId: string
+  /** Roster member id, like every other id in this file unless it says phone */
+  id: string
   name: string
 }
 
 /** Outcome of one elimination round, frozen at reveal. */
 export interface EliminationResult {
-  /** Clients knocked out by this question */
+  /** Knocked out by this question */
   outIds: string[]
   aliveCount: number
   /** No surviving player got it right, so nobody is out */
@@ -51,7 +54,7 @@ export interface EliminationResult {
 
 /** What one player earned on a question. */
 export interface QuizAward {
-  clientId: string
+  id: string
   name: string
   /** Total earned, bonus included */
   points: number
@@ -77,7 +80,7 @@ export type LiveVoteProjectorState =
       hasAnswer: boolean
       /** Timed questions only, ticked by the host; 0 = answers closed, waiting for the reveal */
       remainingSeconds?: number
-      /** 淘汰制 only: clients already out, who may just watch */
+      /** 淘汰制 only: players already out, who may just watch */
       eliminatedIds?: string[]
     })
   | (QuestionRules & {
@@ -96,9 +99,9 @@ export type LiveVoteProjectorState =
       elimination?: EliminationResult
       /** Fastest first. Optional: a host page still on an older build does not send it */
       awards?: QuizAward[]
-      /** Clients whose counted answer is correct; the phone's own memory may differ */
+      /** Players whose counted answer is correct; the phone's own memory may differ */
       correctIds?: string[]
-      /** Clients whose answer was counted (not what they chose) */
+      /** Players whose answer was counted (not what they chose) */
       votedIds?: string[]
       /** Present only when host enables 公開投票名單 */
       votersByOption?: string[][]

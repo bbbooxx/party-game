@@ -1,7 +1,7 @@
 import { createEmitter, getHostRoom } from './hostRoom'
 import type { PartyGameId } from './games'
-import type { RosterMember, RosterState } from './roomRoster'
-import { useViewerContext } from './ViewerContext'
+import { findMemberByPhone, type RosterMember, type RosterState } from './roomRoster'
+import { usePhoneSession } from './PhoneContext'
 
 /** Content for some members only, e.g. one hand, or the guesses shared by a team. */
 export interface PrivateDelivery<TPrivate = unknown> {
@@ -51,7 +51,7 @@ export function deliverPhoneAction(
   message: { gameId: string; clientId: string; action: unknown },
 ): void {
   const { gameId, clientId, action } = message
-  const member = roster?.members.find((m) => m.claimedByClientId === clientId)
+  const member = findMemberByPhone(roster, clientId)
   if (member) emit({ gameId, clientId, action, member })
 }
 
@@ -75,7 +75,7 @@ export function definePhonePlay<TAction, TPrivate>({
       }),
     sendPrivate: (deliveries) => getHostRoom()?.sendPrivate(gameId, deliveries),
     usePhone: () => {
-      const phone = useViewerContext()?.phone
+      const phone = usePhoneSession()
       if (!phone) return null
       const { member, teamsEnabled, received, sendAction } = phone
       return {
