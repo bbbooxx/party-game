@@ -128,7 +128,13 @@ describe('誰是臥底 room flow', () => {
     expect(host.getByRole('region', { name: '誰是臥底舞台' })).toHaveTextContent('已確認 1 / 4 人')
 
     await user.click(host.getByRole('button', { name: '進入描述階段' }))
+    // The phone shows the number its name has on the stage
+    const speakers = within(viewer.getByRole('list', { name: '發言順序' })).getAllByRole('listitem')
+    const position = speakers.findIndex((li) => li.textContent?.includes('阿明')) + 1
+    expect(position).toBeGreaterThan(0)
+    expect(within(panel).getByText(`第 ${position} 位發言`)).toBeInTheDocument()
     await user.click(host.getByRole('button', { name: '開始投票' }))
+    expect(panel).not.toHaveTextContent('位發言')
 
     // Phone cannot vote for itself; votes 玩家f1, fakes vote so 玩家f1 is out
     expect(within(panel).queryByRole('button', { name: '阿明' })).not.toBeInTheDocument()

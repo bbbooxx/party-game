@@ -104,6 +104,11 @@ function PlayerPanel({
       p.id !== memberId &&
       (!state.pkCandidateIds || state.pkCandidateIds.includes(p.id)),
   )
+  // Same numbering as the stage: only the living; 0 when not speaking (平票加賽 of others)
+  const speakingPosition =
+    state.speakingOrder
+      .filter((id) => state.players.some((p) => p.id === id && p.alive))
+      .indexOf(memberId) + 1
   const isGuesser =
     state.phase === 'whiteboard_guess' && state.whiteboardGuesserId === memberId
 
@@ -163,6 +168,10 @@ function PlayerPanel({
         >
           {acked ? '已確認，等待開始' : '我記好了'}
         </ActionButton>
+      )}
+
+      {state.phase === 'describing' && speakingPosition > 0 && (
+        <p className="text-center text-lg tracking-widest">第 {speakingPosition} 位發言</p>
       )}
 
       {!me.alive && state.phase !== 'finished' && !isGuesser && (
