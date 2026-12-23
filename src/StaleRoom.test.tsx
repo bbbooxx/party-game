@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { goHome } from './platform/goHome'
-import { createMockRoomHub, type RoomPeerRole, type RoomStatus } from './platform/roomSync'
+import { createMockRoomHub, type RoomPeerRole, type RoomStatus, type RoomTransport } from './platform/roomSync'
 import { createInitialRosterState } from './platform/roomRoster'
 import { fakePopup } from './test/fakePopup'
 import { installMockBroadcastChannel } from './test/mockBroadcastChannel'
@@ -152,6 +152,35 @@ describe('stale room link', () => {
     await advance(20000)
     expect(screen.queryByRole('region', { name: '找不到房間' })).not.toBeInTheDocument()
     expect(goHome).not.toHaveBeenCalled()
+  })
+})
+
+describe('two tabs of one browser in the same room', () => {
+  it('does not pass PROJECTOR_READY back and forth forever', async () => {
+    vi.useFakeTimers()
+    const hub = createMockRoomHub()
+    let sent = 0
+    const factory = (_id: string, role: RoomPeerRole): RoomTransport => {
+      const transport = hub.connect(role)
+      return {
+        ...transport,
+        send: (message) => {
+          if (message.kind !== 'game_sync' || message.message.type !== 'PROJECTOR_READY') {
+            return transport.send(message)
+          }
+          sent += 1
+          // Later, like a network; the cap keeps a broken build from hanging the test
+          if (sent < 100) setTimeout(() => void transport.send(message), 1)
+        },
+      }
+    }
+    const tab = <App mode="projector" channelName="tabs" roomId="AB3K" createRoomTransport={factory} />
+    render(<>{tab}{tab}</>)
+    await advance(1000)
+    const settled = sent
+    expect(settled).toBeLessThan(10)
+    await advance(1000)
+    expect(sent).toBe(settled)
   })
 })
 

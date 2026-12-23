@@ -593,7 +593,9 @@ function ProjectorRouter({
             return { activeGameId: inner.gameId, lastStateByGame: nextCache }
           })
         }
-        localBridge.postMessage(inner)
+        // Another viewer's PROJECTOR_READY is for the host only: a second tab of this browser
+        // would forward it to the room again, and the two tabs would never stop
+        if (inner.type !== 'PROJECTOR_READY') localBridge.postMessage(inner)
       } else if (msg.kind === 'buzz_config') {
         setBuzzEnabled(msg.enabled)
         setBuzzOpen(msg.open ?? false)
