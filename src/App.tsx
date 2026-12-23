@@ -323,6 +323,23 @@ function ProjectorRouter({
     )
   }
 
+  // Whether this phone still has to join is unknown until the roster arrives: no stage before that
+  if (roomId && !isScreenView && !roster) {
+    return (
+      <div
+        role="status"
+        className="flex h-dvh w-full items-center justify-center p-6 text-center text-sm tracking-wider"
+        style={{
+          backgroundColor: PAPER_THEME.pageBackground,
+          color: PAPER_THEME.inkMuted,
+          fontFamily: PAPER_THEME.fontFamily,
+        }}
+      >
+        正在連線到房間 {roomId}…
+      </div>
+    )
+  }
+
   const isDrawActive = Boolean(roster?.draw && roster.draw.phase !== 'idle')
   const game = getRegisteredGame(stage.gameId)
 

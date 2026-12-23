@@ -71,6 +71,15 @@ describe('stale room link', () => {
     expect(goHome).not.toHaveBeenCalled()
   })
 
+  it('shows no stage before the phone knows whether it still has to join', async () => {
+    const hub = renderViewer()
+    await advance(100)
+    expect(screen.getByRole('status')).toHaveTextContent('正在連線到房間 OLD123')
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    act(() => void hostReply(hub.connect('host')))
+    expect(screen.getByRole('region', { name: '加入房間身分選擇' })).toBeInTheDocument()
+  })
+
   // The phone missed room_closed (asleep, or the host page was just closed)
   function joinAfterHostIsGone() {
     const hub = renderViewer()
