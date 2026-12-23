@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { BUZZ_OFF } from './buzz'
 import {
   getOrCreateClientId,
-  appendBuzzEntry,
   buildRoomProjectorUrl,
   createMockRoomHub,
   generateRoomId,
@@ -21,25 +21,13 @@ describe('roomSync helpers', () => {
     expect(url).toContain('mode=projector')
   })
 
-  it('deduplicates buzz entries, rejects blank nicknames, and preserves host arrival order', () => {
-    let entries = appendBuzzEntry([], 'c1', '小明')
-    entries = appendBuzzEntry(entries, 'c2', '小華')
-    entries = appendBuzzEntry(entries, 'c1', '小明重複')
-    entries = appendBuzzEntry(entries, 'c3', '   ')
-
-    expect(entries).toEqual([
-      { clientId: 'c1', name: '小明', order: 1 },
-      { clientId: 'c2', name: '小華', order: 2 },
-    ])
-  })
-
   it('validates room message envelopes', () => {
     expect(isRoomMessage(null)).toBe(false)
-    expect(isRoomMessage({ kind: 'buzz', clientId: 'c1', name: 'A' })).toBe(true)
+    expect(isRoomMessage({ kind: 'buzz', clientId: 'c1' })).toBe(true)
     expect(
-      isRoomMessage({ kind: 'buzz_config', hostToken: 'T', enabled: true }),
+      isRoomMessage({ kind: 'buzz_state', hostToken: 'T', buzz: BUZZ_OFF }),
     ).toBe(true)
-    expect(isRoomMessage({ kind: 'reset_buzz', hostToken: 'T' })).toBe(true)
+    expect(isRoomMessage({ kind: 'buzz_state', hostToken: 'T', buzz: { enabled: true } })).toBe(false)
     expect(isRoomMessage({ kind: 'room_closed', hostToken: 'T' })).toBe(true)
     expect(
       isRoomMessage({
@@ -74,15 +62,15 @@ describe('roomSync helpers', () => {
     host.subscribe((m) => hostReceived.push(m))
     viewer.subscribe((m) => viewerReceived.push(m))
 
-    host.send({ kind: 'buzz_config', hostToken: 'H1', enabled: true })
+    host.send({ kind: 'buzz_state', hostToken: 'H1', buzz: BUZZ_OFF })
     expect(viewerReceived).toEqual([
-      { kind: 'buzz_config', hostToken: 'H1', enabled: true },
+      { kind: 'buzz_state', hostToken: 'H1', buzz: BUZZ_OFF },
     ])
     expect(hostReceived).toEqual([])
 
-    viewer.send({ kind: 'buzz', clientId: 'v1', name: '阿美' })
+    viewer.send({ kind: 'buzz', clientId: 'v1' })
     expect(hostReceived).toEqual([
-      { kind: 'buzz', clientId: 'v1', name: '阿美' },
+      { kind: 'buzz', clientId: 'v1' },
     ])
 
     host.close()

@@ -4,33 +4,26 @@ import { PAPER_THEME } from './theme'
 export interface ViewerBuzzPanelProps {
   enabled: boolean
   open: boolean
-  buzzed: boolean
-  nickname?: string
-  onBuzz: (name: string) => void
+  /** `raised` only once the host confirmed it */
+  hand: 'down' | 'raising' | 'raised'
+  hasJoined: boolean
+  onRaiseHand: () => void
 }
 
 /**
  * Shared viewer bottom buzz button bar.
  * Completely unmounted when buzz is disabled so pure tablet displays stay clean.
- * Nickname always comes from the claimed room identity (no duplicate input field).
  */
 export function ViewerBuzzPanel({
   enabled,
   open,
-  buzzed,
-  nickname = '',
-  onBuzz,
+  hand,
+  hasJoined,
+  onRaiseHand,
 }: ViewerBuzzPanelProps) {
   if (!enabled) return null
 
-  const trimmedName = nickname.trim()
-  const hasName = trimmedName.length > 0
-  const canPress = open && !buzzed && hasName
-
-  const handleBuzzClick = () => {
-    if (!canPress) return
-    onBuzz(trimmedName)
-  }
+  const canPress = open && hand === 'down' && hasJoined
 
   return (
     <div
@@ -47,23 +40,28 @@ export function ViewerBuzzPanel({
         <button
           type="button"
           disabled={!canPress}
-          onClick={handleBuzzClick}
+          onClick={onRaiseHand}
           className="flex min-h-13 w-full touch-manipulation cursor-pointer items-center justify-center gap-2 rounded-2xl text-lg font-medium tracking-[0.2em] shadow-md transition active:scale-[0.98] disabled:cursor-default disabled:opacity-70 landscape:min-h-11 landscape:text-base"
           style={{
-            backgroundColor: buzzed
+            backgroundColor: hand === 'raised'
               ? '#2F855A'
-              : open && hasName
+              : open && hasJoined
                 ? PAPER_THEME.frameOuter
                 : PAPER_THEME.inkMuted,
             color: PAPER_THEME.canvasBackground,
           }}
         >
-          {buzzed ? (
+          {hand === 'raised' ? (
             <>
               <Check className="h-5 w-5" aria-hidden="true" />
               已舉手
             </>
-          ) : !hasName ? (
+          ) : hand === 'raising' ? (
+            <>
+              <Hand className="h-5 w-5" aria-hidden="true" />
+              舉手中…
+            </>
+          ) : !hasJoined ? (
             <>
               <Hand className="h-5 w-5" aria-hidden="true" />
               請先加入房間

@@ -1,5 +1,5 @@
 import { Hand } from 'lucide-react'
-import type { BuzzEntry } from './roomSync'
+import type { BuzzEntry } from './buzz'
 import { BuzzControls } from './BuzzControls'
 import { PAPER_THEME } from './theme'
 
@@ -59,7 +59,7 @@ export function HostBuzzBar({
                         : PAPER_THEME.inkDefault,
                   }}
                 >
-                  <span className="tabular-nums opacity-80">{entry.order}.</span>
+                  <span className="tabular-nums opacity-80">{idx + 1}.</span>
                   <span>{entry.name}</span>
                 </li>
               ))}

@@ -1,6 +1,7 @@
 import { QrCode } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AwardsPodiumView } from './platform/AwardsPodiumView'
+import { applyBuzzCommand, BUZZ_OFF, type BuzzState, raiseHand } from './platform/buzz'
 import { DrawStageView } from './platform/DrawStageView'
 import { getRegisteredGame } from './platform/gameRegistry'
 import { PARTY_GAMES, resolveInitialGameId } from './platform/games'
@@ -33,8 +34,6 @@ import {
   updateMemberTeam,
 } from './platform/roomRoster'
 import {
-  appendBuzzEntry,
-  type BuzzEntry,
   createSupabaseRoomTransport,
   generateHostToken,
   generateRoomId,
@@ -179,9 +178,7 @@ function RosterWindowRouter({
   createRoomTransport?: AppProps['createRoomTransport']
 }) {
   const [roster, setRoster] = useState<RosterState | null>(null)
-  const [buzzEnabled, setBuzzEnabled] = useState(false)
-  const [buzzOpen, setBuzzOpen] = useState(false)
-  const [buzzCount, setBuzzCount] = useState(0)
+  const [buzz, setBuzz] = useState(BUZZ_OFF)
   const [hostStatus, setHostStatus] = useState<HostStatus>('syncing')
   const [roomStatus, setRoomStatus] = useState<RoomStatus>('connecting')
   const [retryToken, setRetryToken] = useState(0)
@@ -203,16 +200,8 @@ function RosterWindowRouter({
       onMessage: (msg) => {
         if (msg.kind === 'roster_sync') {
           setRoster(msg.roster)
-        } else if (msg.kind === 'buzz_config') {
-          setBuzzEnabled(msg.enabled)
-          setBuzzOpen(msg.open ?? false)
-          if (typeof msg.count === 'number') {
-            setBuzzCount(msg.count)
-          } else if (!msg.enabled) {
-            setBuzzCount(0)
-          }
-        } else if (msg.kind === 'reset_buzz') {
-          setBuzzCount(0)
+        } else if (msg.kind === 'buzz_state') {
+          setBuzz(msg.buzz)
         }
       },
     })
@@ -283,14 +272,14 @@ function RosterWindowRouter({
       roomId={roomId}
       roster={roster}
       roomStatus={roomStatus}
-      buzzEnabled={buzzEnabled}
-      buzzOpen={buzzOpen}
-      buzzCount={buzzCount}
+      buzzEnabled={buzz.enabled}
+      buzzOpen={buzz.open}
+      buzzCount={buzz.entries.length}
       onToggleBuzz={(enabled) =>
         handleCommand({ action: 'set_buzz_enabled', enabled })
       }
       onToggleBuzzOpen={() =>
-        handleCommand({ action: 'set_buzz_open', open: !buzzOpen })
+        handleCommand({ action: 'set_buzz_open', open: !buzz.open })
       }
       onClearBuzz={() => handleCommand({ action: 'clear_buzz' })}
       onCommand={handleCommand}
@@ -404,11 +393,11 @@ function ProjectorRouter({
           <>
             {phone && stage.state ? game.renderPhonePanel?.(stage.state) : null}
             <ViewerBuzzPanel
-              enabled={room.buzzEnabled}
-              open={room.buzzOpen}
-              buzzed={room.buzzed}
-              nickname={nickname}
-              onBuzz={room.buzz}
+              enabled={room.buzz.enabled}
+              open={room.buzz.open}
+              hand={room.hand}
+              hasJoined={member !== null}
+              onRaiseHand={room.raiseHand}
             />
           </>
         )}
@@ -434,22 +423,14 @@ function App({
   const [hostRoomId, setHostRoomId] = useState<string | null>(null)
   const [roomStatus, setRoomStatus] = useState<RoomStatus>('idle')
   const [viewerCount, setViewerCount] = useState(0)
-  const [buzzEnabled, setBuzzEnabled] = useState(false)
-  const [buzzOpen, setBuzzOpen] = useState(false)
-  const [buzzEntries, setBuzzEntries] = useState<BuzzEntry[]>([])
-  const buzzEntriesRef = useRef<BuzzEntry[]>(buzzEntries)
+  const [buzz, setBuzz] = useState(BUZZ_OFF)
+  const buzzRef = useRef(buzz)
   const [claimedCount, setClaimedCount] = useState(0)
   const rosterRef = useRef<RosterState | null>(null)
-
-  useEffect(() => {
-    buzzEntriesRef.current = buzzEntries
-  }, [buzzEntries])
 
   const roomTransportRef = useRef<RoomTransport | null>(null)
   const hostTokenRef = useRef<string>('')
   const activeGameIdRef = useRef<string>(activeGameId)
-  const buzzEnabledRef = useRef<boolean>(buzzEnabled)
-  const buzzOpenRef = useRef<boolean>(buzzOpen)
 
   const broadcastRoster = useCallback((nextRoster: RosterState) => {
     rosterRef.current = nextRoster
@@ -464,20 +445,22 @@ function App({
     })
   }, [])
 
+  const broadcastBuzz = useCallback((next: BuzzState) => {
+    buzzRef.current = next
+    setBuzz(next)
+    roomTransportRef.current?.send({
+      kind: 'buzz_state',
+      hostToken: hostTokenRef.current,
+      buzz: next,
+    })
+  }, [])
+
   const isRemoteConfigured =
     Boolean(createRoomTransport) || hasSupabaseConfig()
 
   useEffect(() => {
     activeGameIdRef.current = activeGameId
   }, [activeGameId])
-
-  useEffect(() => {
-    buzzEnabledRef.current = buzzEnabled
-  }, [buzzEnabled])
-
-  useEffect(() => {
-    buzzOpenRef.current = buzzOpen
-  }, [buzzOpen])
 
   useEffect(() => {
     // 回到首頁 inside a popup keeps its window name; drop it so this host window is never
@@ -566,7 +549,6 @@ function App({
       rosterRef.current = initialRoster
       emitHostRoster(initialRoster)
       setHostRoomId(nextRoomId)
-      setBuzzEntries([])
       setRoomStatus('connecting')
       setViewerCount(0)
 
@@ -583,12 +565,7 @@ function App({
             hostToken: hostTokenRef.current,
             message: { type: 'SWITCH_GAME', gameId: currentGame },
           })
-          transport.send({
-            kind: 'buzz_config',
-            hostToken: hostTokenRef.current,
-            enabled: buzzEnabledRef.current,
-            open: buzzOpenRef.current,
-          })
+          broadcastBuzz(buzzRef.current)
           emitRoomSyncRequest()
           if (rosterRef.current) {
             transport.send({
@@ -609,12 +586,7 @@ function App({
               roster: rosterRef.current,
             })
           }
-          transport.send({
-            kind: 'buzz_config',
-            hostToken: hostTokenRef.current,
-            enabled: buzzEnabledRef.current,
-            open: buzzOpenRef.current,
-          })
+          broadcastBuzz(buzzRef.current)
           emitRoomSyncRequest()
         } else if (msg.kind === 'claim_member') {
           const current = rosterRef.current
@@ -646,58 +618,24 @@ function App({
           broadcastRoster(releaseClientMember(rosterRef.current, msg.clientId))
         } else if (msg.kind === 'roster_command') {
           const cmd = msg.command
-          if (cmd.action === 'set_buzz_enabled') {
-            setBuzzEnabled(cmd.enabled)
-            setBuzzOpen(false)
-            if (!cmd.enabled) setBuzzEntries([])
-            transport.send({
-              kind: 'buzz_config',
-              hostToken: hostTokenRef.current,
-              enabled: cmd.enabled,
-              open: false,
-            })
-          } else if (cmd.action === 'set_buzz_open') {
-            buzzOpenRef.current = cmd.open
-            setBuzzOpen(cmd.open)
-            transport.send({
-              kind: 'buzz_config',
-              hostToken: hostTokenRef.current,
-              enabled: buzzEnabledRef.current,
-              open: cmd.open,
-            })
-          } else if (cmd.action === 'clear_buzz') {
-            setBuzzEntries([])
-            transport.send({
-              kind: 'reset_buzz',
-              hostToken: hostTokenRef.current,
-            })
+          if (
+            cmd.action === 'set_buzz_enabled' ||
+            cmd.action === 'set_buzz_open' ||
+            cmd.action === 'clear_buzz'
+          ) {
+            broadcastBuzz(applyBuzzCommand(buzzRef.current, cmd))
           } else if (rosterRef.current) {
             broadcastRoster(applyRosterCommand(rosterRef.current, cmd))
           }
-        } else if (
-          msg.kind === 'buzz' &&
-          buzzEnabledRef.current &&
-          buzzOpenRef.current
-        ) {
-          const prev = buzzEntriesRef.current
-          const next = appendBuzzEntry(prev, msg.clientId, msg.name)
-          if (next.length !== prev.length) {
-            buzzEntriesRef.current = next
-            setBuzzEntries(next)
-            transport.send({
-              kind: 'buzz_config',
-              hostToken: hostTokenRef.current,
-              enabled: buzzEnabledRef.current,
-              open: buzzOpenRef.current,
-              count: next.length,
-            })
-          }
+        } else if (msg.kind === 'buzz') {
+          // Answers a refused hand too, so the phone is never left guessing
+          broadcastBuzz(raiseHand(buzzRef.current, rosterRef.current, msg.clientId))
         } else if (msg.kind === 'phone_action') {
           deliverPhoneAction(rosterRef.current, msg)
         }
       })
     },
-    [broadcastRoster, createRoomTransport, hostRoomId],
+    [broadcastBuzz, broadcastRoster, createRoomTransport, hostRoomId],
   )
 
   const handleCloseRoom = useCallback(() => {
@@ -711,9 +649,8 @@ function App({
     setHostRoomId(null)
     setRoomStatus('idle')
     setViewerCount(0)
-    setBuzzEnabled(false)
-    setBuzzOpen(false)
-    setBuzzEntries([])
+    buzzRef.current = BUZZ_OFF
+    setBuzz(BUZZ_OFF)
 
     if (transport) {
       const sendResult = transport.send({
@@ -731,26 +668,6 @@ function App({
         transport.close()
       }
     }
-  }, [])
-
-  const handleToggleBuzzOpen = useCallback(() => {
-    const next = !buzzOpenRef.current
-    buzzOpenRef.current = next
-    setBuzzOpen(next)
-    roomTransportRef.current?.send({
-      kind: 'buzz_config',
-      hostToken: hostTokenRef.current,
-      enabled: buzzEnabledRef.current,
-      open: next,
-    })
-  }, [])
-
-  const handleClearBuzz = useCallback(() => {
-    setBuzzEntries([])
-    roomTransportRef.current?.send({
-      kind: 'reset_buzz',
-      hostToken: hostTokenRef.current,
-    })
   }, [])
 
   if (viewMode === 'qr' && viewerRoomId) {
@@ -870,12 +787,18 @@ function App({
         </div>
       </nav>
 
-      {hostRoomId && buzzEnabled && (
+      {hostRoomId && buzz.enabled && (
         <HostBuzzBar
-          entries={buzzEntries}
-          buzzOpen={buzzOpen}
-          onToggleOpen={handleToggleBuzzOpen}
-          onClear={handleClearBuzz}
+          entries={buzz.entries}
+          buzzOpen={buzz.open}
+          onToggleOpen={() =>
+            broadcastBuzz(
+              applyBuzzCommand(buzzRef.current, { action: 'set_buzz_open', open: !buzz.open }),
+            )
+          }
+          onClear={() =>
+            broadcastBuzz(applyBuzzCommand(buzzRef.current, { action: 'clear_buzz' }))
+          }
         />
       )}
 

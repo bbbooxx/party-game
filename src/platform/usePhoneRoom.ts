@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BUZZ_OFF, hasRaisedHand } from './buzz'
 import { isActiveGameId, resolveInitialGameId } from './games'
 import type { PhoneSession } from './phonePlay'
 import { type HostStatus, openRoomLink, type RoomLink } from './roomLink'
@@ -13,6 +14,8 @@ import {
   saveViewerSession,
 } from './roomSync'
 import { createSyncChannel, type SyncMessage } from './syncChannel'
+
+const RAISE_HAND_TIMEOUT_MS = 3000
 
 interface StageGame {
   gameId: string
@@ -58,9 +61,9 @@ export function usePhoneRoom({
     memberId: string | null
     content: unknown
   } | null>(null)
-  const [buzzEnabled, setBuzzEnabled] = useState(false)
-  const [buzzOpen, setBuzzOpen] = useState(false)
-  const [buzzed, setBuzzed] = useState(false)
+  const [buzz, setBuzz] = useState(BUZZ_OFF)
+  /** 舉手 sent, and the host has not said yet whether it counts */
+  const [isRaising, setIsRaising] = useState(false)
   const [clientId] = useState(getOrCreateClientId)
   // Isolate room viewer/screen BroadcastChannel from the Host's default channel
   // so remote SYNC_STATE / PROJECTOR_READY messages never echo back into Host -> Supabase.
@@ -127,12 +130,10 @@ export function usePhoneRoom({
           // Another viewer's PROJECTOR_READY is for the host only: a second tab of this browser
           // would forward it to the room again, and the two tabs would never stop
           if (inner.type !== 'PROJECTOR_READY') localBridge.postMessage(inner)
-        } else if (msg.kind === 'buzz_config') {
-          setBuzzEnabled(msg.enabled)
-          setBuzzOpen(msg.open ?? false)
-          if (!msg.enabled) setBuzzed(false)
-        } else if (msg.kind === 'reset_buzz') {
-          setBuzzed(false)
+        } else if (msg.kind === 'buzz_state') {
+          setBuzz(msg.buzz)
+          // Someone else's hand says nothing about ours
+          if (!msg.buzz.open || hasRaisedHand(msg.buzz, clientId)) setIsRaising(false)
         } else if (msg.kind === 'roster_sync') {
           setRoster(msg.roster)
         } else if (msg.kind === 'claim_ack' && msg.clientId === clientId) {
@@ -148,9 +149,6 @@ export function usePhoneRoom({
           setIsClaiming(false)
           setClaimError(msg.reason)
         } else if (msg.kind === 'room_closed') {
-          setBuzzEnabled(false)
-          setBuzzOpen(false)
-          setBuzzed(false)
           clearViewerSession(roomId)
           setClaimedMemberId(null)
         } else if (msg.kind === 'private_content') {
@@ -171,6 +169,13 @@ export function usePhoneRoom({
     }
   }, [clientId, createRoomTransport, isScreen, roomId, stageChannelName])
 
+  // The message may be lost: let the player press again
+  useEffect(() => {
+    if (!isRaising) return
+    const timer = window.setTimeout(() => setIsRaising(false), RAISE_HAND_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [isRaising])
+
   const member =
     roster?.members.find((m) => m.id === claimedMemberId && m.claimedByClientId === clientId) ??
     null
@@ -187,13 +192,13 @@ export function usePhoneRoom({
     if (roomId) clearViewerSession(roomId)
     setClaimedMemberId(null)
     setClaimError(null)
-    setBuzzed(false)
+    setIsRaising(false)
     transportRef.current?.send({ kind: 'leave_room', clientId })
   }
 
-  const buzz = (name: string) => {
-    setBuzzed(true)
-    transportRef.current?.send({ kind: 'buzz', clientId, name })
+  const raiseHand = () => {
+    setIsRaising(true)
+    transportRef.current?.send({ kind: 'buzz', clientId })
   }
 
   const sendAction = useCallback(
@@ -230,8 +235,7 @@ export function usePhoneRoom({
     isClaiming,
     leave,
     buzz,
-    buzzEnabled,
-    buzzOpen,
-    buzzed,
-  }
+    hand: hasRaisedHand(buzz, clientId) ? 'raised' : isRaising ? 'raising' : 'down',
+    raiseHand,
+  } as const
 }

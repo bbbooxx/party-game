@@ -171,16 +171,18 @@ describe('Remote QR room projection and buzz ordering', () => {
 
     const extraPlayer = hub.connect('viewer')
     act(() => {
-      extraPlayer.send({ kind: 'buzz', clientId: 'p-early', name: '偷跑王' })
+      extraPlayer.send({ kind: 'claim_member', clientId: 'p-first', manualName: '小美', teamId: null })
+      extraPlayer.send({ kind: 'buzz', clientId: 'p-first' })
     })
-    expect(buzzBar.textContent).not.toContain('偷跑王')
+    expect(buzzBar.textContent).not.toContain('小美')
 
     // Host opens buzzing -> viewer can immediately buzz using their claimed room identity
     await user.click(within(buzzBar).getByRole('button', { name: '開放搶答' }))
     expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
 
     act(() => {
-      extraPlayer.send({ kind: 'buzz', clientId: 'p-first', name: '小美' })
+      extraPlayer.send({ kind: 'buzz', clientId: 'stranger' })
+      extraPlayer.send({ kind: 'buzz', clientId: 'p-first' })
     })
     await user.click(viewer.getByRole('button', { name: '舉手搶答' }))
 

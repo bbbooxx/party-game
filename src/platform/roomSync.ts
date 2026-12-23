@@ -1,4 +1,5 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
+import { type BuzzCommand, type BuzzState, isBuzzState } from './buzz'
 import type { PrivateDelivery } from './phonePlay'
 import type {
   DrawScope,
@@ -41,9 +42,7 @@ export type RosterCommand =
       order?: Readonly<Record<string, number>>
     }
   | { action: 'close_draw' }
-  | { action: 'set_buzz_enabled'; enabled: boolean }
-  | { action: 'set_buzz_open'; open: boolean }
-  | { action: 'clear_buzz' }
+  | BuzzCommand
 
 export type RoomMessage =
   | {
@@ -52,20 +51,13 @@ export type RoomMessage =
       message: SyncMessage
     }
   | {
-      kind: 'buzz_config'
+      kind: 'buzz_state'
       hostToken: string
-      enabled: boolean
-      open?: boolean
-      count?: number
+      buzz: BuzzState
     }
   | {
       kind: 'buzz'
       clientId: string
-      name: string
-    }
-  | {
-      kind: 'reset_buzz'
-      hostToken: string
     }
   | {
       kind: 'room_closed'
@@ -115,12 +107,6 @@ export type RoomMessage =
       gameId: string
       deliveries: PrivateDelivery[]
     }
-
-export interface BuzzEntry {
-  clientId: string
-  name: string
-  order: number
-}
 
 export interface RoomTransport {
   send: (msg: RoomMessage) => void | Promise<void>
@@ -323,13 +309,13 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
   if (record.kind === 'game_sync') {
     return Boolean(record.message && typeof record.message === 'object')
   }
-  if (record.kind === 'buzz_config') {
-    return typeof record.hostToken === 'string' && typeof record.enabled === 'boolean'
+  if (record.kind === 'buzz_state') {
+    return typeof record.hostToken === 'string' && isBuzzState(record.buzz)
   }
   if (record.kind === 'buzz') {
-    return typeof record.clientId === 'string' && typeof record.name === 'string'
+    return typeof record.clientId === 'string'
   }
-  if (record.kind === 'reset_buzz' || record.kind === 'room_closed') {
+  if (record.kind === 'room_closed') {
     return typeof record.hostToken === 'string'
   }
   if (record.kind === 'roster_request') {
@@ -380,28 +366,6 @@ export function isRoomMessage(value: unknown): value is RoomMessage {
     )
   }
   return false
-}
-
-/**
- * Deduplicate and append a buzz entry strictly by host arrival order
- * so device clock skew cannot affect rankings. Rejects blank nicknames.
- */
-export function appendBuzzEntry(
-  entries: readonly BuzzEntry[],
-  clientId: string,
-  name: string,
-): BuzzEntry[] {
-  const cleanName = name.trim()
-  if (!cleanName) return [...entries]
-  if (entries.some((e) => e.clientId === clientId)) return [...entries]
-  return [
-    ...entries,
-    {
-      clientId,
-      name: cleanName.slice(0, 16),
-      order: entries.length + 1,
-    },
-  ]
 }
 
 export function createSupabaseRoomTransport(
