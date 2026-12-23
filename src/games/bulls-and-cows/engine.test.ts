@@ -37,6 +37,8 @@ describe('bulls-and-cows engine', () => {
 
   it('compares best hints by A first then B', () => {
     expect(isBetterHint({ a: 1, b: 0, label: '1A0B' }, null)).toBe(true)
+    expect(isBetterHint(null, { a: 1, b: 0, label: '1A0B' })).toBe(false)
+    expect(isBetterHint(null, null)).toBe(false)
     expect(isBetterHint({ a: 2, b: 0, label: '2A0B' }, { a: 1, b: 3, label: '1A3B' })).toBe(true)
     expect(isBetterHint({ a: 1, b: 2, label: '1A2B' }, { a: 1, b: 1, label: '1A1B' })).toBe(true)
     expect(isBetterHint({ a: 0, b: 4, label: '0A4B' }, { a: 1, b: 0, label: '1A0B' })).toBe(false)

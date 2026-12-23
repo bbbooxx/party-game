@@ -273,9 +273,8 @@ export function BullsAndCowsStage({
                     if (a.solved && b.solved) {
                       return (a.rank ?? 99) - (b.rank ?? 99)
                     }
-                    if (!a.bestHint && !b.bestHint) return 0
-                    if (isBetterHint(a.bestHint!, b.bestHint)) return -1
-                    if (isBetterHint(b.bestHint!, a.bestHint)) return 1
+                    if (isBetterHint(a.bestHint, b.bestHint)) return -1
+                    if (isBetterHint(b.bestHint, a.bestHint)) return 1
                     return 0
                   })
                   .map((team) => {

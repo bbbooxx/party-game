@@ -76,9 +76,10 @@ export function evaluateGuess(secret: string, guess: string): GuessHint {
 }
 
 export function isBetterHint(
-  candidate: GuessHint,
+  candidate: GuessHint | null,
   currentBest: GuessHint | null,
 ): boolean {
+  if (!candidate) return false
   if (!currentBest) return true
   if (candidate.a !== currentBest.a) return candidate.a > currentBest.a
   return candidate.b > currentBest.b
