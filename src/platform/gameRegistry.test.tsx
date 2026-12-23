@@ -107,7 +107,7 @@ describe('同步投影 default (ADR 0003)', () => {
         render(<div data-testid="audience">{game.renderProjector(`default-on-${id}`, undefined)}</div>)
         const host = within(screen.getByTestId('host'))
         const cover = () =>
-          within(screen.getByTestId('audience')).queryByRole('region', { name: '準備畫面' })
+          within(screen.getByTestId('audience')).queryByRole('region', { name: '待機畫面' })
         const projecting = host.getByRole('checkbox', { name: '同步投影' })
         expect(projecting).toBeChecked()
         expect(cover()).toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('同步投影 default (ADR 0003)', () => {
         fireEvent.click(projecting)
         fireEvent.click(projecting)
         expect(cover()).toBeInTheDocument()
-        expect(host.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+        expect(host.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
 
         const flip = host.queryByRole('button', { name: '翻開題目' })
         if (flip) {
@@ -165,7 +165,7 @@ describe('同步投影 default (ADR 0003)', () => {
       render(<div data-testid="audience"><App mode="projector" channelName="reload" /></div>)
       const before = render(<App mode="host" channelName="reload" />)
       const cover = () =>
-        within(screen.getByTestId('audience')).queryByRole('region', { name: '準備畫面' })
+        within(screen.getByTestId('audience')).queryByRole('region', { name: '待機畫面' })
       fireEvent.click(before.getByRole('button', { name: open }))
       expect(cover()).not.toBeInTheDocument()
       before.unmount()
@@ -202,7 +202,7 @@ describe('ModeToggleBar', () => {
     [BULLS_AND_COWS_GAME_ID, '對戰模式', '輪流接力', '各組競速'],
   ])('%s: sits below 裝置投影 and the cover names the current mode (ADR 0002)', (id, label, first, second) => {
     render(getRegisteredGame(id).renderHost(`mode-row-${id}`))
-    const cover = () => screen.getByRole('region', { name: '準備畫面' })
+    const cover = () => screen.getByRole('region', { name: '待機畫面' })
     const projectorSwitch = screen.getByRole('checkbox', { name: /同步投影/ })
     const group = screen.getByRole('group', { name: label })
     expect(
@@ -218,7 +218,7 @@ describe('ModeToggleBar', () => {
 
   it('1A2B projector does not guess a mode before the host syncs', () => {
     render(getRegisteredGame(BULLS_AND_COWS_GAME_ID).renderProjector('bac-await', undefined))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toHaveTextContent('準備中，請稍候')
+    expect(screen.getByRole('region', { name: '待機畫面' })).toHaveTextContent('準備中，請稍候')
   })
 
   it('toggles active option and exposes aria-pressed accurately', () => {

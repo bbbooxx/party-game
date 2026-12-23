@@ -118,7 +118,7 @@ describe('發牌員 room flow', () => {
     await user.click(screen.getByRole('button', { name: '翻一張公牌' }))
     expect(screen.getByRole('region', { name: '發牌員舞台' })).toHaveTextContent('剩 51 張')
     await user.click(screen.getByRole('button', { name: '重新洗牌' }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
   })
 
   it('deals private hands, draws, reveals, and never leaks a face-down card', async () => {
@@ -183,7 +183,7 @@ describe('發牌員 room flow', () => {
 
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(panel()).not.toBeInTheDocument()
-    expect(viewer.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(viewer.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
     expect(within(panel()!).getAllByRole('button', { name: /^第/ })).toHaveLength(1)
   })
@@ -378,7 +378,7 @@ describe('發牌員 room flow', () => {
     await user.click(screen.getByRole('button', { name: '翻一張公牌' }))
     await user.click(screen.getByRole('button', { name: '裝置互動' }))
     await user.click(screen.getByRole('button', { name: '建立互動房間' }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
   })
 
   it('closing the room ends the game', async () => {
@@ -389,6 +389,6 @@ describe('發牌員 room flow', () => {
     const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
     await user.click(dialog.getByRole('button', { name: '關閉房間' }))
     await user.click(dialog.getByRole('button', { name: '確定關閉' }))
-    expect(host.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(host.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
   })
 })

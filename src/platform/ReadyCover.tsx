@@ -20,7 +20,7 @@ export function ReadyCover({
   return (
     <div
       role="region"
-      aria-label="準備畫面"
+      aria-label="待機畫面"
       className="flex h-full w-full flex-col items-center justify-center gap-3 px-4 text-center select-none sm:gap-4"
     >
       <Sparkles

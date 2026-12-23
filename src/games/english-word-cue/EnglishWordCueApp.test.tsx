@@ -192,7 +192,7 @@ describe('EnglishWordCueApp', () => {
     render(<EnglishWordCueApp channelName="word-cue-no-topic" />)
     await user.click(screen.getByRole('button', { name: '主題＋單字母' }))
     await user.click(screen.getByRole('button', { name: '無主題' }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).not.toHaveTextContent('主題')
+    expect(screen.getByRole('region', { name: '待機畫面' })).not.toHaveTextContent('主題')
     await user.click(screen.getByRole('button', { name: /翻開題目/ }))
     await user.click(screen.getByRole('button', { name: /下一題/ }))
     expect(screen.getAllByTestId('word-cue-letter')).toHaveLength(1)

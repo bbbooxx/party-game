@@ -22,7 +22,7 @@ describe('BullsAndCowsApp', () => {
     render(<BullsAndCowsApp channelName="bac-test-1" startCovered />)
 
     // Starts covered with ReadyCover and external flip button
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
     expect(
       screen.getByRole('group', { name: '對戰模式' }),
     ).toBeInTheDocument()
@@ -37,7 +37,7 @@ describe('BullsAndCowsApp', () => {
 
     // Flip open -> next round stays uncovered (ADR 0001)
     await user.click(screen.getByRole('button', { name: '翻開題目' }))
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '待機畫面' })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '輸入猜測數字' })).toBeInTheDocument()
 
     // Rejects duplicate digits
@@ -53,11 +53,11 @@ describe('BullsAndCowsApp', () => {
 
     // Next round keeps stage uncovered
     await user.click(screen.getByRole('button', { name: '下一題' }))
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '待機畫面' })).not.toBeInTheDocument()
 
     // Switching playMode re-covers stage
     await user.click(screen.getByRole('button', { name: '各組競速' }))
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
   })
 
   it('shows guess input only to team captain in RaceTeamPanel', () => {

@@ -193,7 +193,7 @@ describe('Remote QR room projection and buzz ordering', () => {
     // Host clears buzz -> viewer button unlocks
     await user.click(within(buzzBar).getByRole('button', { name: /^清空順序/ }))
     expect(viewer.getByRole('button', { name: '舉手搶答' })).toBeEnabled()
-    expect(buzzBar.textContent).toContain('等待觀眾舉手')
+    expect(buzzBar.textContent).toContain('等待成員舉手')
 
     // Host locks buzzing again -> viewer button returns to locked waiting state
     await user.click(within(buzzBar).getByRole('button', { name: '鎖定搶答' }))

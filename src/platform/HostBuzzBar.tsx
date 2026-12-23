@@ -39,7 +39,7 @@ export function HostBuzzBar({
 
           {entries.length === 0 ? (
             <span className="text-xs" style={{ color: PAPER_THEME.inkMuted }}>
-              {buzzOpen ? '等待觀眾舉手…' : '按下「開放搶答」讓大家舉手'}
+              {buzzOpen ? '等待成員舉手…' : '按下「開放搶答」讓大家舉手'}
             </span>
           ) : (
             <ol className="flex flex-wrap items-center gap-1.5">

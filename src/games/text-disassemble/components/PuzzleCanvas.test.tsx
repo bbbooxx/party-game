@@ -34,7 +34,7 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
 
     render(<PuzzleCanvas layout={layout} />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const partElements = within(canvas).getAllByTestId('puzzle-part')
 
     const svgRadicals = new Set(['氵', '冂', '丷', '亠'])
@@ -60,7 +60,7 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
 
     const { rerender } = render(<PuzzleCanvas layout={layout} colorByChar={false} />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const getPartEl = (char: string) =>
       within(canvas)
         .getAllByTestId('puzzle-part')
@@ -99,7 +99,7 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
 
     const { rerender } = render(<PuzzleCanvas layout={layout} colorByChar={false} />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const parts = within(canvas).getAllByTestId('puzzle-part')
 
     const xiaoPart = parts.find((el) => el.textContent === '⺌')
@@ -145,7 +145,7 @@ describe('PuzzleCanvas radical SVG rendering & dynamic coloring', () => {
 
     render(<PuzzleCanvas layout={layout} colorByChar={true} />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const parts = within(canvas).getAllByTestId('puzzle-part')
 
     for (const rawPua of ['\uE003', '\uE004', '\uE005', '\uE006']) {
@@ -184,7 +184,7 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
       />,
     )
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(canvas).toHaveAttribute('data-phase', 'scrambled')
     expect(within(canvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
 
@@ -256,7 +256,7 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
       />,
     )
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(canvas).toHaveAttribute('data-motion-mode', 'reduced')
     expect(within(canvas).getByLabelText('揭曉答案')).toHaveTextContent('好')
   })
@@ -278,7 +278,7 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
       />,
     )
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(canvas).toHaveAttribute('data-motion-mode', 'full')
   })
 
@@ -297,7 +297,7 @@ describe('PuzzleCanvas controlled reveal animation & reduced motion', () => {
       />,
     )
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const parts = within(canvas).getAllByTestId('puzzle-part')
     expect(parts).toHaveLength(decomposed.parts.length)
     for (const part of parts) {

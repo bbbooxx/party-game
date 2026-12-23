@@ -70,7 +70,7 @@ describe('StroopColorApp', () => {
   it('starts covered with answer collapsed, flips open on 翻開題目, and toggles answer check card', () => {
     render(<StroopColorApp channelName="stroop-solo-test" startCovered />)
 
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '單機遊玩' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '主持人控制台' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
@@ -81,14 +81,14 @@ describe('StroopColorApp', () => {
     expect(screen.queryByTestId('stroop-host-answer')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '待機畫面' })).not.toBeInTheDocument()
     const stage = screen.getByRole('region', { name: '不可以色色舞台' })
     const firstId = stage.getAttribute('data-card-id')
     expect(screen.getByTestId('stroop-word')).toBeInTheDocument()
     expect(screen.getByTestId('stroop-prompt-badge')).toHaveTextContent('唸顏色')
 
     fireEvent.click(screen.getByRole('button', { name: /下一題/ }))
-    expect(screen.queryByRole('region', { name: '準備畫面' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '待機畫面' })).not.toBeInTheDocument()
     expect(stage.getAttribute('data-card-id')).not.toBe(firstId)
   })
 

@@ -116,13 +116,13 @@ describe('Dual-window sync and projector mode', () => {
     expect(
       projector.getByRole('region', { name: '投影待機畫面' }),
     ).toBeInTheDocument()
-    expect(projector.queryByRole('region', { name: '題目畫布' })).not.toBeInTheDocument()
+    expect(projector.queryByRole('region', { name: '文字解體舞台' })).not.toBeInTheDocument()
     expect(screen.getByTestId('projector-pane').textContent).not.toContain('想')
 
     // Toggle 同步投影 ON -> projector renders 木, 目, 心 without leaking answer 「想」
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
-    const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    const projectorCanvas = projector.getByRole('region', { name: '文字解體舞台' })
     expect(
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -198,7 +198,7 @@ describe('Dual-window sync and projector mode', () => {
     )
 
     const projector = within(screen.getByTestId('projector-pane'))
-    const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    const projectorCanvas = projector.getByRole('region', { name: '文字解體舞台' })
     expect(
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -228,7 +228,7 @@ describe('Dual-window sync and projector mode', () => {
     expect(projector.getByRole('region', { name: '投影待機畫面' })).toBeInTheDocument()
     await user.click(host.getByRole('button', { name: '翻開題目' }))
 
-    const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    const projectorCanvas = projector.getByRole('region', { name: '文字解體舞台' })
     expect(within(projectorCanvas).getByLabelText('字數提示')).toBeInTheDocument()
 
     // Toggle off 字數提示 -> projector hides char count hint immediately
@@ -328,7 +328,7 @@ describe('Dual-window sync and projector mode', () => {
     await user.type(input, '明')
     await user.click(host.getByRole('button', { name: '出題' }))
 
-    const projectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    const projectorCanvas = projector.getByRole('region', { name: '文字解體舞台' })
     expect(
       within(projectorCanvas)
         .getAllByTestId('puzzle-part')
@@ -365,12 +365,12 @@ describe('Dual-window sync and projector mode', () => {
 
     // 4. Host previews reveal again on draft 「好」, then toggles 同步投影 ON -> must force scrambled & no spoiler on both projector and host
     await user.click(host.getByRole('button', { name: /公布解答/ }))
-    const hostCanvas = host.getByRole('region', { name: '題目畫布' })
+    const hostCanvas = host.getByRole('region', { name: '文字解體舞台' })
     expect(hostCanvas).toHaveAttribute('data-phase', 'revealed')
 
     await user.click(host.getByRole('checkbox', { name: '同步投影' }))
 
-    const nextProjectorCanvas = projector.getByRole('region', { name: '題目畫布' })
+    const nextProjectorCanvas = projector.getByRole('region', { name: '文字解體舞台' })
     expect(hostCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(nextProjectorCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(

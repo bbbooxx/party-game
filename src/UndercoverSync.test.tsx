@@ -46,7 +46,7 @@ describe('誰是臥底 room flow', () => {
     render(<App mode="host" channelName="uc-host-only" />)
     await user.click(screen.getByRole('button', { name: '誰是臥底' }))
 
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /上帝視角/ })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: '自訂詞組' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: '開始發詞' })).toBeDisabled()

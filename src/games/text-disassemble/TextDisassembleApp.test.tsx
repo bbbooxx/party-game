@@ -47,7 +47,7 @@ describe('TextDisassembleApp', () => {
   it('renders the default preset parts inside a square puzzle canvas with a reshuffle button', () => {
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(canvas).toBeInTheDocument()
 
     // Default demo puzzle: 「松江南京」
@@ -63,7 +63,7 @@ describe('TextDisassembleApp', () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const getPositions = () =>
       within(canvas)
         .getAllByTestId('puzzle-part')
@@ -88,7 +88,7 @@ describe('TextDisassembleApp', () => {
     await user.type(input, '好')
     await user.click(screen.getByRole('button', { name: '出題' }))
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const renderedTexts = within(canvas)
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
@@ -106,7 +106,7 @@ describe('TextDisassembleApp', () => {
     await user.type(input, ' 「好，　明！松江南京台」 ')
     await user.click(screen.getByRole('button', { name: '出題' }))
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const renderedTexts = within(canvas)
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
@@ -143,7 +143,7 @@ describe('TextDisassembleApp', () => {
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: '出題' }))
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const colorSwitch = screen.getByRole('checkbox', { name: '同字同色' })
     const charCountSwitch = screen.getByRole('checkbox', { name: '字數提示' })
     const fineSwitch = screen.getByRole('checkbox', { name: '進階細拆' })
@@ -205,7 +205,7 @@ describe('TextDisassembleApp', () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
 
     // Default preset 「松江南京」 has 4 chars -> ○ ○ ○ ○
     const charCountHint = within(canvas).getByLabelText('字數提示')
@@ -239,7 +239,7 @@ describe('TextDisassembleApp', () => {
     const input = screen.getByRole('textbox', { name: /題目詞彙/ })
     await user.type(input, '想')
     await user.click(screen.getByRole('button', { name: '出題' }))
-    const freshCanvas = screen.getByRole('region', { name: '題目畫布' })
+    const freshCanvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(
       within(freshCanvas)
         .getAllByTestId('puzzle-part')
@@ -264,7 +264,7 @@ describe('TextDisassembleApp', () => {
     await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const getCanvasParts = () =>
       within(canvas)
         .getAllByTestId('puzzle-part')
@@ -292,7 +292,7 @@ describe('TextDisassembleApp', () => {
 
     const categorySelect = screen.getByRole('combobox', { name: '題庫分類' })
     const drawButton = screen.getByRole('button', { name: /隨機抽題/ })
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
 
     const initialParts = within(canvas)
       .getAllByTestId('puzzle-part')
@@ -302,7 +302,7 @@ describe('TextDisassembleApp', () => {
     await user.selectOptions(categorySelect, '台灣小吃')
     await user.click(drawButton)
 
-    const revealedCanvas = screen.getByRole('region', { name: '題目畫布' })
+    const revealedCanvas = screen.getByRole('region', { name: '文字解體舞台' })
     const drawnParts = within(revealedCanvas)
       .getAllByTestId('puzzle-part')
       .map((el) => el.textContent)
@@ -315,7 +315,7 @@ describe('TextDisassembleApp', () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const getPositions = () =>
       within(canvas)
         .getAllByTestId('puzzle-part')
@@ -357,7 +357,7 @@ describe('TextDisassembleApp', () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
 
     await user.click(screen.getByRole('checkbox', { name: '同字同色' }))
     await user.click(screen.getByRole('button', { name: /公布解答/ }))
@@ -371,7 +371,7 @@ describe('TextDisassembleApp', () => {
     await user.type(input, '好')
     await user.click(screen.getByRole('button', { name: '出題' }))
 
-    const nextCanvas = screen.getByRole('region', { name: '題目畫布' })
+    const nextCanvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(nextCanvas).toHaveAttribute('data-phase', 'scrambled')
     expect(within(nextCanvas).queryByLabelText('揭曉答案')).not.toBeInTheDocument()
   })
@@ -381,7 +381,7 @@ describe('TextDisassembleApp', () => {
     const user = userEvent.setup()
     render(<TextDisassembleApp />)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const animationToggle = screen.getByRole('checkbox', { name: '揭曉動畫' })
     expect(animationToggle).toBeChecked()
     expect(canvas).toHaveAttribute('data-motion-mode', 'full')
@@ -411,7 +411,7 @@ describe('TextDisassembleApp', () => {
     await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const getCanvasParts = () =>
       within(canvas)
         .getAllByTestId('puzzle-part')
@@ -446,7 +446,7 @@ describe('TextDisassembleApp', () => {
     expect(within(tweakPanel).getByText('留字頭左上部件')).toBeInTheDocument()
     expect(tweakPanel.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     expect(canvas.textContent).not.toContain(JI_TOP_LEFT_RADICAL)
     expect(canvas.textContent).not.toContain(LIU_TOP_LEFT_RADICAL)
     expect(within(canvas).getByText('祭字頭左上部件')).toBeInTheDocument()
@@ -463,7 +463,7 @@ describe('TextDisassembleApp', () => {
     await user.click(screen.getByRole('button', { name: '出題' }))
     await expandTweakPanel(user)
 
-    const canvas = screen.getByRole('region', { name: '題目畫布' })
+    const canvas = screen.getByRole('region', { name: '文字解體舞台' })
     const tweakPanel = screen.getByRole('region', { name: '單字拆解微調' })
 
     expect(
@@ -515,7 +515,7 @@ describe('TextDisassembleApp', () => {
     ).toHaveAttribute('aria-expanded', 'false')
 
     // Core play controls remain available
-    expect(screen.getByRole('region', { name: '題目畫布' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '文字解體舞台' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '難度與提示設定' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: '題庫分類' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /隨機抽題/ })).toBeInTheDocument()

@@ -101,7 +101,7 @@ export function LiveVoteStage({
         const praise = elimination ? '答對了，晉級！' : '答對了！'
         return earned > 0 ? `${praise}+${earned} 分` : praise
       }
-      if (state.totalVotes === 0) return '本輪尚無人投票'
+      if (state.totalVotes === 0) return '本題尚無人投票'
       if (hasAnswer && selectedOptionIndex !== null) return '答錯了，下一題加油'
       return state.votersByOption ? '投票結果與名單已公開' : '投票結果已揭曉（匿名）'
     }

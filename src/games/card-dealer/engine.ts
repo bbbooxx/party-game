@@ -76,7 +76,7 @@ export function createLobbyState(dealId = 0): CardGameState {
 }
 
 export function getDealBlocker(playerCount: number, config: CardConfig): string | null {
-  if (playerCount === 0) return '至少要有 1 位參加者'
+  if (playerCount === 0) return '至少要有 1 位玩家'
   if (playerCount * config.handSize > getDeckSize(config)) {
     return '牌不夠，請增加副數或減少張數'
   }

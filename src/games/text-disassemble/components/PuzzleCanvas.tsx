@@ -191,7 +191,7 @@ export function PuzzleCanvas({
       <div
         ref={canvasRef}
         role="region"
-        aria-label="題目畫布"
+        aria-label="文字解體舞台"
         data-phase={phase}
         data-reveal-run={String(revealRunId)}
         data-skip-color-phase={String(skipColorPhase)}

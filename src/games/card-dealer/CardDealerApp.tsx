@@ -368,7 +368,7 @@ export function CardDealerApp({
         <section aria-label="玩家" className={CARD_CLASS} style={CARD_STYLE}>
           <span className="text-xs tracking-wider" style={{ color: PAPER_THEME.inkMuted }}>
             {isLobby
-              ? `參加者（${participants.length} / ${candidates.length}），點名字切換這局要不要參加`
+              ? `玩家（${participants.length} / ${candidates.length}），點名字切換這局要不要參加`
               : `本局玩家（${players.length}）`}
           </span>
           {candidates.length === 0 && <p className="text-sm">等待玩家用手機加入</p>}

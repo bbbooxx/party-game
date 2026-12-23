@@ -344,10 +344,10 @@ export function RosterManagerView({
                   borderColor: PAPER_THEME.frameInnerGold,
                 }}
               >
-                <span>觀眾端顯示分數</span>
+                <span>手機顯示分數</span>
                 <input
                   type="checkbox"
-                  aria-label="觀眾端顯示分數"
+                  aria-label="手機顯示分數"
                   checked={roster.showScores}
                   onChange={() =>
                     onCommand({
@@ -781,7 +781,7 @@ export function RosterManagerView({
                           className="text-xs"
                           style={{ color: PAPER_THEME.inkMuted }}
                         >
-                          目前尚無組員
+                          目前尚無成員
                         </p>
                       ) : (
                         <div

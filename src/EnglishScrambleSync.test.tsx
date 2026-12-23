@@ -39,7 +39,7 @@ describe('English Scramble switching and spoiler-free dual-window sync', () => {
     expect(
       within(nav).getByRole('button', { name: /瞎拼英文/ }),
     ).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('region', { name: '準備畫面' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '待機畫面' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /翻開題目/ }))
     expect(
       screen.getByRole('region', { name: '瞎拼英文舞台' }),

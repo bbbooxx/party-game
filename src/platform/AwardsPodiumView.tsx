@@ -201,7 +201,7 @@ export function AwardsPodiumView({
                             className="py-2 text-center text-[11px]"
                             style={{ color: PAPER_THEME.inkMuted }}
                           >
-                            尚無組員
+                            尚無成員
                           </p>
                         ) : (
                           contributors.map(({ member, rank }, idx) => {
