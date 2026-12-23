@@ -45,6 +45,16 @@ export function getHostRoom(): HostRoom | null {
 export const { emit: emitHostRoster, subscribe: subscribeHostRoster } =
   createEmitter<RosterState | null>()
 
+/** A new room is a new match: games drop what belongs to the players of the last one. */
+export function subscribeRoomOpened(listener: () => void): () => void {
+  let hasRoom = Boolean(hostRoom?.getRoster())
+  return subscribeHostRoster((roster) => {
+    const isOpened = roster !== null && !hasRoom
+    hasRoom = roster !== null
+    if (isOpened) listener()
+  })
+}
+
 /** A phone (re)joined, so private content has to be sent again. */
 export const { emit: emitRoomSyncRequest, subscribe: subscribeRoomSyncRequest } =
   createEmitter<void>()

@@ -190,6 +190,43 @@ describe('1A2B 各組競速', () => {
     expect(content('a', 'A')?.rejected).toBeUndefined()
   })
 
+  /** Closes the room and opens a new one, which x joins as captain of team A. */
+  function reopenRoom({ click, send, received, idOf }: ReturnType<typeof setup>) {
+    click(/· 3 人$/)
+    click('關閉房間')
+    click('確定關閉')
+    click('裝置互動')
+    const dialog = within(screen.getByRole('dialog', { name: '裝置互動房間' }))
+    const teams = dialog.getByRole<HTMLInputElement>('checkbox', { name: '啟用分組' })
+    if (!teams.checked) fireEvent.click(teams)
+    received.length = 0
+    fireEvent.click(dialog.getByRole('button', { name: '建立互動房間' }))
+    fireEvent.click(dialog.getByRole('button', { name: '關閉視窗' }))
+    send({ kind: 'claim_member', clientId: 'x', manualName: 'x', teamId: 'A' })
+    const { members } = received.findLast((m) => m.kind === 'roster_sync')!.roster
+    if (!members[0].isCaptain) {
+      send({ kind: 'roster_command', command: { action: 'toggle_captain', memberId: idOf('x') } })
+    }
+    send({ kind: 'roster_request' })
+  }
+
+  it('a new room starts a new race: no old guesses, back to the cover', () => {
+    const page = setup()
+    page.click('翻開題目')
+    page.guess('a', '1243')
+    reopenRoom(page)
+    expect(page.content('x', 'A')).toEqual({ teamId: 'A', guesses: [] })
+    expect(page.lastState()).toMatchObject({ phase: 'standby', raceProgress: [] })
+  })
+
+  it('a secret set on the cover survives opening a new room', () => {
+    const page = setup()
+    reopenRoom(page)
+    page.click('翻開題目')
+    page.guess('x', '1234')
+    expect(page.lastState().raceProgress[0]).toMatchObject({ teamId: 'A', solved: true })
+  })
+
   it('sends the history again when a phone joins mid-race', () => {
     const { click, guess, content, received, send } = setup()
     click('翻開題目')

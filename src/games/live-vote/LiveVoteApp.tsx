@@ -22,7 +22,7 @@ import {
 import { ActionButton } from '../../platform/ActionButton'
 import { GamePageLayout } from '../../platform/GamePageLayout'
 import { LIVE_VOTE_GAME_ID } from '../../platform/games'
-import { getHostRoom, subscribeHostRoster } from '../../platform/hostRoom'
+import { getHostRoom, subscribeRoomOpened } from '../../platform/hostRoom'
 import { ProjectorControlCard } from '../../platform/ProjectorControlCard'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
 import { SwitchTrack } from '../../platform/SwitchTrack'
@@ -317,13 +317,9 @@ export function LiveVoteApp({
   }, [])
 
   // A new room is a new match: nobody carries an elimination into it
-  const hasRoomRef = useRef(Boolean(getHostRoom()?.getRoster()))
   useEffect(
     () =>
-      subscribeHostRoster((roster) => {
-        const isOpened = roster !== null && !hasRoomRef.current
-        hasRoomRef.current = roster !== null
-        if (!isOpened) return
+      subscribeRoomOpened(() => {
         resetElimination()
         openedWithRef.current = new Set()
         const current = stageStateRef.current

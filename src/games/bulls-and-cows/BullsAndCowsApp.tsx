@@ -6,6 +6,7 @@ import { BULLS_AND_COWS_GAME_ID } from '../../platform/games'
 import {
   getHostRoom,
   subscribeHostRoster,
+  subscribeRoomOpened,
   subscribeRoomSyncRequest,
 } from '../../platform/hostRoom'
 import { ModeToggleBar } from '../../platform/ModeToggleBar'
@@ -460,6 +461,14 @@ export function BullsAndCowsApp({
       setPhase('standby')
     }
   }
+
+  // A race in progress belongs to the last room; a secret set on the cover is for the next one
+  useEffect(() =>
+    subscribeRoomOpened(() => {
+      refusalsRef.current.clear()
+      if (playMode === 'race' && phase !== 'standby') startNewRound(digitLength)
+    }),
+  )
 
   const handleStartPlay = () => {
     setPhase('playing')
