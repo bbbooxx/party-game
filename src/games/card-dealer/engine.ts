@@ -204,8 +204,13 @@ export function dealIn(state: CardGameState, candidate: CardCandidate): CardGame
   }
 }
 
+export function canGiveCard(state: CardGameState, player: CardPlayer): boolean {
+  return (
+    state.phase === 'playing' && state.deck.length > 0 && player.hand.length < MAX_HAND_SIZE
+  )
+}
+
 function giveCard(state: CardGameState, player: CardPlayer, drawn: number): CardGameState {
-  if (player.hand.length >= MAX_HAND_SIZE) return state
   const next = patchPlayer(state, player.id, { hand: [...player.hand, state.deck[0]], drawn })
   return { ...next, deck: state.deck.slice(1) }
 }
@@ -217,7 +222,7 @@ export function drawCard(
   drawLimit: number,
 ): CardGameState {
   const player = state.players.find((p) => p.id === playerId)
-  if (!player || state.phase !== 'playing' || state.deck.length === 0) return state
+  if (!player || !canGiveCard(state, player)) return state
   if (
     player.hand.length !== have ||
     player.drawn >= drawLimit ||
@@ -231,7 +236,7 @@ export function drawCard(
 /** The host ignores the draw limit (not MAX_HAND_SIZE), and it does not use up the player's draws. */
 export function giveCardByHost(state: CardGameState, playerId: string): CardGameState {
   const player = state.players.find((p) => p.id === playerId)
-  if (!player || state.phase !== 'playing' || state.deck.length === 0) return state
+  if (!player || !canGiveCard(state, player)) return state
   return giveCard(state, player, player.drawn)
 }
 

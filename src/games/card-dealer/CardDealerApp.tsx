@@ -30,6 +30,7 @@ import {
   assignRemainingPiles,
   canDealIn,
   canFlipCommunity,
+  canGiveCard,
   createLobbyState,
   deal,
   dealIn,
@@ -418,7 +419,7 @@ export function CardDealerApp({
                         <ActionButton
                           size="sm"
                           aria-label={`幫 ${p.name} 補一張`}
-                          disabled={game.deck.length === 0 || p.hand.length >= MAX_HAND_SIZE}
+                          disabled={!canGiveCard(game, p)}
                           onClick={() => guard(() => commit((s) => giveCardByHost(s, p.id)), p.id)}
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
