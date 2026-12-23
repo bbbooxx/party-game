@@ -28,7 +28,7 @@
 ### 1. 主持人開房設定（`RoomProjectionModal`）
 - 啟用分組 Switch（`SwitchTrack`），開啟時可選 **2～5 組**（`A/B/C/D/E`）。
 - 預建名單 textarea：一行一個名字；支援 `王小明,A`（或全形逗號 `，`）指定預設組別。
-- 開房後保留：QR Code、房間代碼、開放搶答／舉手順序、**開啟組別與分數管理視窗**（`?room=XXXXXX&mode=roster`）按鈕、關閉房間。
+- 開房後保留：QR Code、房間代碼、開放搶答／舉手順序、**開啟組別與分數管理視窗**（`?room=XXXX&mode=roster`）按鈕、關閉房間。
 
 ### 2. 名單認領與併發仲裁（`roomRoster.ts` + `roomSync.ts`）
 - 每個成員具備：`id`、`name`、`teamId: TeamId | null`、`isCaptain: boolean`、`isManual: boolean`（手動輸入加入者為 `true`，預建名單為 `false`）、`claimedByClientId: string | null`、`score: number`（不分組時使用）。
@@ -44,7 +44,7 @@
 - 加入後常駐頂部身分列：色點＋姓名＋組別（含「隊長」標記）＋（若公開分數則顯示）組別／個人分數＋**`離開房間`** 按鈕。
 - **舉手搶答 (`ViewerBuzzPanel`) 與現場投票 (`LiveVoteStage`)**：移除原本手動填寫暱稱欄位，直接使用已認領身分與組別顏色。
 
-### 4. 獨立管理頁（`?room=XXXXXX&mode=roster`，`RosterManagerView`）
+### 4. 獨立管理頁（`?room=XXXX&mode=roster`，`RosterManagerView`）
 - 延用 `GamePageLayout` 與卡片視覺 tokens。
 - 頂部控制：
   - **`觀眾端顯示分數`** Switch（`SwitchTrack`）

@@ -10,7 +10,7 @@ export interface QrDisplayWindowProps {
 }
 
 /**
- * Pure standalone QR display window (?mode=qr&room=XXXXXX) that the host
+ * Pure standalone QR display window (?mode=qr&room=XXXX) that the host
  * can drag onto a projector or TV so everyone can scan and join at once.
  */
 export function QrDisplayWindow({ roomId }: QrDisplayWindowProps) {

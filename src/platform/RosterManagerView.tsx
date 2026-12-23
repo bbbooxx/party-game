@@ -59,7 +59,7 @@ const ROOM_STATUS_META: Record<
 }
 
 /**
- * Standalone host roster & scoring page (`?room=XXXXXX&mode=roster`).
+ * Standalone host roster & scoring page (`?room=XXXX&mode=roster`).
  * Organized into 4 sections:
  * 1. 投影與場控 (room projector launcher, show scores, buzz control)
  * 2. 戰績與頒獎 (podium mode selector, preview, project podium)
